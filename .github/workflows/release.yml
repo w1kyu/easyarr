@@ -1,0 +1,104 @@
+name: Release
+
+# Push a tag vX.Y.Z on the release commit (docs/dev/release.md). This workflow builds nothing: it
+# ships exactly the images the `Umbrel app` stack test passed with (D-085).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # the GitHub release
+  actions: read # check the CI runs of the tagged commit
+  packages: write # add the version tag to the tested images
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Check, sync the store, publish the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: The tag matches umbrel-app.yml
+        run: |
+          version="$(sed -n "s/^version: *//p" umbrel/w1kyu-easyarr/umbrel-app.yml | tr -d "\"' ")"
+          if [[ "v${version}" != "${GITHUB_REF_NAME}" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} but umbrel-app.yml says version ${version}"
+            exit 1
+          fi
+
+      - name: Every image is pinned by digest
+        run: |
+          unpinned="$(grep -E '^\s*image:' umbrel/w1kyu-easyarr/docker-compose.yml | grep -v '@sha256:' || true)"
+          if [[ -n "${unpinned}" ]]; then
+            echo "::error::Images without a digest:"; echo "${unpinned}"; exit 1
+          fi
+
+      - name: CI and the stack test are green for this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The stack test runs only when umbrel/, dev/ or e2e/ change: check the newest such commit.
+          stack_sha="$(git log -1 --format=%H -- umbrel dev e2e .github/workflows/umbrel-app.yml)"
+          ok() { # <workflow file> <sha>
+            local c
+            c="$(gh run list --workflow "$1" --commit "$2" --json conclusion,status \
+              --jq '[.[] | select(.status == "completed")][0].conclusion // "none"')"
+            echo "$1 @ ${2::7}: ${c}"
+            [[ "$c" == "success" ]]
+          }
+          ok ci.yml "${GITHUB_SHA}" && ok umbrel-app.yml "${stack_sha}" || {
+            echo "::error::Wait until CI and Umbrel app are green, then delete and push the tag again."
+            exit 1
+          }
+
+      - name: Sync the store (w1kyu/umbrel-app-store)
+        env:
+          STORE_PUSH_TOKEN: ${{ secrets.STORE_PUSH_TOKEN }}
+        run: |
+          if [[ -z "${STORE_PUSH_TOKEN}" ]]; then
+            echo "::error::Secret STORE_PUSH_TOKEN is missing (docs/dev/release.md → One-time setup). Run scripts/sync-store.sh by hand, then re-run this job."
+            exit 1
+          fi
+          git clone --quiet --branch master \
+            "https://x-access-token:${STORE_PUSH_TOKEN}@github.com/w1kyu/umbrel-app-store.git" store
+          git -C store config user.name w1kyu
+          git -C store config user.email main@w1kyu.dev
+          scripts/sync-store.sh store
+
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the tested images with the version (no rebuild)
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -oE 'ghcr\.io/w1kyu/easyarr(-vpn)?:[^@ ]+@sha256:[0-9a-f]{64}' umbrel/w1kyu-easyarr/docker-compose.yml |
+            sort -u | while read -r ref; do
+              repo="${ref%%:*}"
+              docker buildx imagetools create -t "${repo}:${version}" "${repo}@${ref##*@}"
+              echo "${repo}:${version} → ${ref##*@}"
+            done
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - > notes.md <<'PY'
+          import re
+          text = open("umbrel/w1kyu-easyarr/umbrel-app.yml").read()
+          m = re.search(r"^releaseNotes: >-\n((?:  .*\n|\n)+)", text, re.M)
+          notes = " ".join(l.strip() for l in m.group(1).splitlines() if l.strip()) if m else ""
+          print("## What's new\n\n" + notes + "\n\nUpdate EasyArr from the Umbrel App Store (w1kyu Apps).\n")
+          PY
+          # 0.0.x are test releases (docs/dev/release.md → Versions).
+          pre=(); [[ "${GITHUB_REF_NAME}" == v0.0.* ]] && pre=(--prerelease)
+          gh release create "${GITHUB_REF_NAME}" --title "EasyArr ${GITHUB_REF_NAME}" \
+            --notes-file notes.md --generate-notes --verify-tag "${pre[@]}"
