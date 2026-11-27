@@ -38,7 +38,14 @@ repo: https://github.com/w1kyu/easyarr
 support: https://github.com/w1kyu/easyarr/issues
 
 port: 39000
-gallery: []
+# Community stores show these URLs as they are (umbreld app-repository.ts); 1280×800 = 16:10.
+gallery:
+  - https://raw.githubusercontent.com/w1kyu/easyarr/main/docs/images/home.jpg
+  - https://raw.githubusercontent.com/w1kyu/easyarr/main/docs/images/setup-welcome.jpg
+  - https://raw.githubusercontent.com/w1kyu/easyarr/main/docs/images/setup-vpn-connected.jpg
+  - https://raw.githubusercontent.com/w1kyu/easyarr/main/docs/images/setup-finish.jpg
+  - https://raw.githubusercontent.com/w1kyu/easyarr/main/docs/images/settings-backups.jpg
+  - https://raw.githubusercontent.com/w1kyu/easyarr/main/docs/images/ai-help.jpg
 path: ''
 
 defaultUsername: ''
