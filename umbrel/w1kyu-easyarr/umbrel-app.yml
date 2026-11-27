@@ -5,11 +5,11 @@ storage:
 category: media
 name: EasyArr
 icon: https://raw.githubusercontent.com/w1kyu/easyarr/main/assets/icon.svg
-version: '0.0.19'
+version: '0.0.20'
 tagline: Your own Netflix-style media setup, wired up for you
 description: >-
-  ⚠️ PREVIEW — not ready for everyday use yet. Setup wizard, dashboard, settings and backups work;
-  in-app help and diagnostics are still being built.
+  ⚠️ PREVIEW — not ready for everyday use yet. Setup wizard, dashboard, settings, backups, in-app
+  help and diagnostics work; it still needs more real-world testing.
 
 
   EasyArr sets up a complete media automation stack on your Umbrel and connects everything for
@@ -28,10 +28,8 @@ description: >-
 
   Jellyfin opens on port 39096 and the request page on port 39055 of your Umbrel.
 releaseNotes: >-
-  New and better guides: Getting started, a FAQ, watching away from home with Tailscale, family
-  accounts and how EasyArr works, with screenshots. Help (top right) now has a search, the guides
-  are grouped, and "What's this?" links open the right section. Sonarr, Radarr, Lidarr and
-  Prowlarr no longer send anonymous usage statistics to their developers.
+  Fixes: the VPN log in Advanced → Logs shows Gluetun's lines again, and the log box opens at the
+  newest line. EasyArr no longer shows a "search site check failed" error every 5 minutes.
 
 developer: w1kyu
 website: https://github.com/w1kyu/easyarr
