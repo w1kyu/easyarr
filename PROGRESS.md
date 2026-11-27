@@ -8,7 +8,9 @@
 started, FAQ, Tailscale, family accounts, how it works, architecture, release), README, screenshots,
 help search + navigation + section links, Markdown lint + link checks (D-077 – D-081).
 Owner tests of phases 06–09 and v0.0.16 are still open too. 2026-11-16: log viewer fix (D-082).
-Next prompt: `prompts/11-release.md` (after the owner's phase 09 + 10 tests).
+2026-11-27: v0.0.20 released; **phase 11 started**: upgrade test, Renovate, release workflow, release
+checklist, license audit, gallery (D-083 – D-085). v0.1.0 tag waits for the owner tests + fresh-install
+checklist. Next: finish `prompts/11-release.md` (owner setup steps, then tag v0.1.0).
 
 ## Phase status
 | Phase | Title | Status | Notes |
@@ -24,7 +26,7 @@ Next prompt: `prompts/11-release.md` (after the owner's phase 09 + 10 tests).
 | 08 | Backup & restore | 🟨 built (owner test pending) | v0.0.17; backuptest green (amd64 + arm64) |
 | 09 | Diagnostics + AI help | 🟨 built (owner test pending) | v0.0.18; redaction unit tests, e2e (prompt + zip after a full first run), stack test (zip with real service logs) |
 | 10 | Documentation | 🟨 built (owner test pending) | v0.0.19; markdownlint + offline link/anchor check in lint, Links workflow; help e2e also on the stack |
-| 11 | Release v0.1.0 | ⬜ todo | |
+| 11 | Release v0.1.0 | 🟨 in progress | tasks 1–6b done (v0.0.20); v0.1.0 tag + announcement wait for owner tests, `STORE_PUSH_TOKEN`, Renovate app |
 
 Legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked
 
@@ -82,6 +84,10 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-11-15 — Servarr `AnalyticsEnabled` defaults to true and isn't written to config.xml until changed (D-081). — https://github.com/Sonarr/Sonarr/blob/cab419ade8ac7fcab5bf80394ee492abd35d5f5a/src/NzbDrone.Core/Configuration/ConfigFileProvider.cs#L227
 - 2026-11-09 — The compose restart policy isn't involved in restores: Servarr restarts in a new process, Jellyfin in-process → `restart: on-failure` stays (SPEC §11 [VERIFY]). (D-071)
 
+- 2026-11-27 — umbrelOS app update = stop → copy only `docker-compose.yml`, `*.template`, `exports.sh`, `torrc`, `hooks` (then `umbrel-app.yml`) → pull → start; `data/` is never copied on update → D-083 upgrade test. — https://github.com/getumbrel/umbrel/blob/1cd9cd68ca46854fbeb5fbe02d89edba984c3fa4/packages/umbreld/source/modules/apps/legacy-compat/app-script#L866-L904
+- 2026-11-27 — Gallery entries of community-store apps are used as given (only the official store prefixes `umbrel-apps-gallery`) → full https URLs in `gallery:`. — https://github.com/getumbrel/umbrel/blob/1cd9cd68ca46854fbeb5fbe02d89edba984c3fa4/packages/umbreld/source/modules/apps/app-repository.ts#L189-L192
+- 2026-11-27 — Seerr music: `music` branch 1 ahead / 193 behind `develop`; v3.5.2 (2026-11-12) has no music/Lidarr notes → still waiting. — https://github.com/seerr-team/seerr/releases/tag/v3.5.2
+
 ## Open [VERIFY] items
 Copy from SPEC as they get resolved. Highest priority first:
 - [x] Umbrel compose: `depends_on` conditions, restart policies allowed, `APP_SEED`, container naming for `APP_HOST`
@@ -134,7 +140,6 @@ Copy from SPEC as they get resolved. Highest priority first:
 - Password reset + account change belong in Settings (phase 07); docs viewer polish in phase 10.
 - The template's comment says the store name shows as "<name> App Store" (→ "w1kyu Apps App Store");
   current umbrelOS UI shows `meta.name` as-is in the menu. Owner: check how it looks after adding the store.
-- Add a Renovate config (planned in phase 11) — could also bump GitHub Actions versions.
 - umbrelOS 2.0 `folderAccess:` could let users point EasyArr's media folder at an external drive / NAS
   (v2 scope, SPEC §1 non-goals) — much easier than planned.
 - umbrelOS 2.0 `environment:` manifest settings could expose a few safe knobs (e.g. TZ) in Umbrel's app settings.
@@ -150,6 +155,28 @@ Copy from SPEC as they get resolved. Highest priority first:
   via slskd/SABnzbd itself, so it would replace Lidarr, not sit on top: re-check once v3 settles.
 
 ## Session log
+### 2026-11-27 — v0.0.20 released; phase 11 started (Claude Code on the Mac)
+- Released **v0.0.20** (pin `sha-86980e5`: VPN log viewer, indexer re-test via `/health`, D-082):
+  `Umbrel app` green on 7abe8dd (leak, wiring, backup on amd64 + arm64); store synced from 7abe8dd.
+  The manifest description no longer says help and diagnostics are "still being built".
+- Phase 11 (no owner input needed):
+  - Task 4: `dev/stack.sh upgradetest` + `upgrade` job in `Umbrel app` (D-083): previous release →
+    wizard + wiring → user changes (Sonarr tag, deleted qBittorrent connection) → umbrelOS-style
+    update → state, secrets, API key, Jellyfin login, tag kept; deleted stays deleted; 2nd run 0 changes.
+  - Task 2: `renovate.json` (D-084). Task 3: `release.yml` on tags + `scripts/pin-image.sh` (D-085);
+    `image.yml`/`vpn-image.yml` no longer build on tags. Docs: `docs/dev/release.md`.
+  - Task 5: `docs/dev/release-checklist.md`. Task 1: gallery (6 screenshots, full URLs), Umbrel linter
+    0 errors. Task 6b: license audit (34/34 unmodified vendored files byte-identical to upstream,
+    LICENSE verbatim) + new `scripts/check-licenses.mjs` in `pnpm lint` (294 prod packages OK).
+  - Task 6 name check, Umbrel email draft, announcement drafts: report https://vh1fy8evqwt2.postplan.dev
+- Verified: lint, typecheck, 345 unit tests locally; pin script reproduces the current pins; license
+  check fails on an unreviewed package. CI on 000f4cf: see the end of this entry.
+- **Owner to do:** (1) v0.0.20 test below + open owner tests; (2) secret `STORE_PUSH_TOKEN`
+  (docs/dev/release.md → One-time setup); (3) install the Renovate GitHub app; (4) decide the name,
+  send the Umbrel email (report §2, §4).
+- Next: after the owner tests, run `docs/dev/release-checklist.md` on a fresh install → bump to
+  0.1.0 (description without "PREVIEW") → tag `v0.1.0` → "Ideas / later" → GitHub issues → announce.
+
 ### 2026-11-16 — Fix: log viewer (VPN log empty, Servarr search-site check 404) (Claude Code on the Mac)
 - Owner report: "the logs don't work". Checked the live install (v0.0.19) through SSH: every log
   source answered, but **VPN** (the viewer's default) was always empty and **EasyArr**'s own log

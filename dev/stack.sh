@@ -615,10 +615,15 @@ upgradetest() {
   install_package
   compose up -d
   wait_healthy 900
+  # A fresh install: the wizard accepts steps only in order (no skipping, D-053).
+  check "welcome" ok json_post wizard/welcome '{"started":true}'
+  check "system check" ok json_post wizard/system '{"acknowledgedProblems":true}'
   check "account" ok json_post wizard/account "{\"username\":\"$user\",\"password\":\"$pass\"}"
   check "download method: both" ok json_post wizard/download '{"method":"both"}'
   wiring_run "$first"
   check "v${from}: every wiring step worked (except offline: $OFFLINE_STEPS)" ok test -z "$(wiring_failed_steps "$first")"
+  # An empty stream (e.g. a refused run) has no failed steps either: check the result too.
+  check "v${from}: Sonarr has qBittorrent + SABnzbd" ok sonarr_has_both_clients
 
   echo "== Changes the user makes in v${from}"
   check "add a tag in Sonarr" ok arr_post sonarr 8989 /api/v3/tag '{"label":"upgrade-marker"}'
