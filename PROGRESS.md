@@ -155,6 +155,44 @@ Copy from SPEC as they get resolved. Highest priority first:
   via slskd/SABnzbd itself, so it would replace Lidarr, not sit on top: re-check once v3 settles.
 
 ## Session log
+### 2026-11-27 (afternoon) — Owner tests run by the agent on the owner's Umbrel (Claude Code on the Mac)
+- Updated EasyArr 0.0.19 → 0.0.20 through the Umbrel MCP (by IP: `umbrel.local` takes 10 s to
+  resolve, so the MCP times out at session start). Tested through an SSH tunnel to the dashboard
+  container, then uninstall → reinstall (MCP, App Store access granted by the owner) → full wizard →
+  restore of an encrypted backup. Safety copy of the old app data: `~/easyarr-safety-20261127.tgz`.
+- **Pass:** v0.0.20 log test (VPN lines, no 404 spam, opens at bottom); v0.0.12 dashboard (5/5);
+  v0.0.16 UI (logo, VPN/Downloads chips, posters, "More options below"), must-have languages
+  (checklist Done, "none you need" −10000, profile language Any; dubs scored, not refused), season
+  packs +1000 / min upgrade 1001; v0.0.17 encrypted download, wrong-password message, restore of
+  Jellyfin users + watched state + Sonarr/Radarr/Lidarr/Prowlarr + VPN + account (identical to a
+  baseline); v0.0.18 AI help prompt + diagnostics zip (no keys, passwords, username, LAN/home IP),
+  phone-size dialog, Copy on plain HTTP; v0.0.19 help search, "What's this?" section, screenshots;
+  v0.0.8 wizard incl. "EasyArr notices a new search site", legal request (Sintel, CC-BY) →
+  downloaded → imported → in Jellyfin within ~3 min.
+- **Bugs found (open):**
+  1. Restore onto a running/finished install: Seerr keeps the old Jellyfin token → `jellyseerr.setup`
+     401 `INVALID_AUTH_TOKEN`; Repair and restart don't fix it (fixed by hand: fresh Seerr config).
+  2. After restore, Radarr/Sonarr indexers hold the backup's Prowlarr key, Prowlarr runs with the
+     fresh install's key → every search 401, indexers disabled, `prowlarr.apps` reports 0 changes
+     (fixed by hand: Prowlarr ApplicationIndexerSync forceSync). The restore keeps fresh API keys.
+  3. Reinstall with existing media: `POST /Library/VirtualFolders?refreshLibrary=true` times out
+     (Jellyfin scans 600+ GB) → Finish shows "Jellyfin isn't answering yet… may still be starting"
+     (wrong text); Try again works.
+  4. A fresh install makes an automatic backup at once (without Jellyfin: `/Backup/Create` → 500)
+     and rotation deletes the oldest backup of the previous install.
+  5. Port forwarding: Gluetun's first NAT-PMP call failed after a start; state stays "waiting"
+     forever, no retry/hint. VPN reconnect fixes it.
+  6. Settings → VPN shows a stale "last test" (old IP, "port forwarding is off") and wizard text
+     ("You can skip this and add a VPN later in Settings"); lastTest stores PF as off.
+  7. `recent` (Jellyfin posters) caches `null` 60 s after Jellyfin starts; tile says Running.
+  8. Gluetun's masked key (`abc...xyz=`, 6 of 44 chars) shows in the VPN log viewer.
+  9. Radarr/Sonarr rename is off, so files keep release names (`[ UIndex.org ]`); docs promise renaming.
+  10. Seerr "Open in Sonarr" uses `http://umbrel.local:39000/...` (fails via IP/Tailscale) and only
+      appears after Seerr's daily Sonarr scan.
+- Not run: Usenet (no accounts); "show without season pack" (no legal show on the owner's sites);
+  pasting the AI prompt into Claude by the owner; GitHub private vulnerability reporting (owner).
+- Report: see the owner's chat (Postplan link).
+
 ### 2026-11-27 — v0.0.20 released; phase 11 started (Claude Code on the Mac)
 - Released **v0.0.20** (pin `sha-86980e5`: VPN log viewer, indexer re-test via `/health`, D-082):
   `Umbrel app` green on 7abe8dd (leak, wiring, backup on amd64 + arm64); store synced from 7abe8dd.
