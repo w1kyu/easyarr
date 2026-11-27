@@ -170,7 +170,9 @@ Copy from SPEC as they get resolved. Highest priority first:
     LICENSE verbatim) + new `scripts/check-licenses.mjs` in `pnpm lint` (294 prod packages OK).
   - Task 6 name check, Umbrel email draft, announcement drafts: report https://vh1fy8evqwt2.postplan.dev
 - Verified: lint, typecheck, 345 unit tests locally; pin script reproduces the current pins; license
-  check fails on an unreviewed package. CI on 000f4cf: see the end of this entry.
+  check fails on an unreviewed package. CI + `Umbrel app` green on b9f6da5: stack (amd64 + arm64) and
+  `UPGRADE TEST PASSED (v0.0.19 → v0.0.20)` after one fix (fresh installs need welcome + system first).
+  Fresh clone + frozen install + lint/typecheck/tests green on b9f6da5.
 - **Owner to do:** (1) v0.0.20 test below + open owner tests; (2) secret `STORE_PUSH_TOKEN`
   (docs/dev/release.md → One-time setup); (3) install the Renovate GitHub app; (4) decide the name,
   send the Umbrel email (report §2, §4).
