@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter \"./dashboard/*\" dev",
-    "lint": "eslint . && prettier --check . && node scripts/check-vendor.mjs && node scripts/llms-txt.mjs --check && markdownlint-cli2 && node scripts/check-docs.mjs",
+    "lint": "eslint . && prettier --check . && node scripts/check-vendor.mjs && node scripts/check-licenses.mjs && node scripts/llms-txt.mjs --check && markdownlint-cli2 && node scripts/check-docs.mjs",
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck && tsc -p e2e/tsconfig.json",
     "test": "vitest run",
@@ -17,6 +17,7 @@
     "docs:shots": "DOCS_SHOTS=1 playwright test -c e2e/playwright.config.ts --project docs-shots",
     "build": "pnpm -r build",
     "check:vendor": "node scripts/check-vendor.mjs",
+    "check:licenses": "node scripts/check-licenses.mjs",
     "llms": "node scripts/llms-txt.mjs"
   },
   "devDependencies": {

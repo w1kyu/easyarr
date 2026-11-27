@@ -35,5 +35,12 @@ FlareSolverr, Recyclarr, Unpackerr, Cleanuparr). Each one keeps its own license;
 as unmodified upstream images (except the VPN wrapper, which builds on Gluetun). The list with
 each project's license is in the README under [Credits](README.md#credits).
 
-npm dependencies of the dashboard keep their own licenses; CI will check they are compatible
-(no GPL/AGPL code bundled into the dashboard).
+npm dependencies of the dashboard keep their own licenses. CI checks that every production
+dependency uses a permissive license (no GPL/AGPL/LGPL code bundled into the dashboard):
+`scripts/check-licenses.mjs`, part of `pnpm lint`.
+
+## 4. In the Docker image
+
+The dashboard image carries these notices in `/licenses/`: `LICENSE` (MIT), `NOTICE.md` (this
+file), `umbrelOS-LICENSE.md` and `umbrelOS-PROVENANCE.md`. The dashboard links them in the footer
+and under **Settings → About** (**Licenses**).
