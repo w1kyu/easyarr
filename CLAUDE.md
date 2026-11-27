@@ -77,7 +77,10 @@ pnpm typecheck
 pnpm test           # unit tests (vitest, all dashboard/* packages)
 pnpm test:e2e       # Playwright wizard e2e (after pnpm build; E2E_BASE_URL=… for the stack)
 pnpm build
-dev/stack.sh up|wait|leaktest|down   # full Umbrel stack locally (Docker), see docs/dev/development.md
+dev/stack.sh up|wait|leaktest|wiretest|backuptest|upgradetest|down
+                    # full Umbrel stack locally (Docker), see docs/dev/development.md
+scripts/pin-image.sh [easyarr|easyarr-vpn] <sha>   # pin a build by digest (release, D-085)
+scripts/sync-store.sh                              # store sync by hand (release.yml does it on tags)
 ```
 Node 26 (`.nvmrc`), pnpm 12, TypeScript 6.0 (see D-021).
 

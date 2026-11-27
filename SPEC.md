@@ -612,8 +612,10 @@ Checks: markdownlint + offline link/anchor/image check in `pnpm lint`; external 
 ### CI (GitHub Actions)
 - Lint + typecheck + unit tests (server, web, shared).
 - Integration: spin up real Sonarr/Radarr/Prowlarr/qBittorrent/SABnzbd/Jellyfin containers, run wiring
-  twice (idempotency), run backup → wipe → restore → compare.
-- Build multi-arch images (buildx, QEMU) → push to GHCR on tags.
+  twice (idempotency), run backup → wipe → restore → compare, and update from the previous release
+  with user changes in place (D-083).
+- Build multi-arch images (buildx, QEMU) → push to GHCR on every `main` push (`sha-<short>`). A release
+  tag re-tags the tested, pinned images; it never rebuilds them (D-085).
 - Generate `llms.txt`; check docs links.
 - License check: every file in `vendor/umbrel/` is listed in PROVENANCE.md; no vendored code outside
   `vendor/`; dependency licenses compatible (no GPL/AGPL npm deps bundled into the dashboard).
@@ -624,8 +626,10 @@ Fresh install → wizard (each VPN group) → request a test item → update fro
 
 ### Versioning & updates
 - SemVer. `umbrel-app.yml` version + releaseNotes every release.
-- Renovate PRs for image digests; each merged bump = patch release after CI passes.
-- Release workflow syncs `umbrel/w1kyu-easyarr/` into `w1kyu/umbrel-app-store` (PR or direct commit).
+- Renovate PRs for image digests (D-084); merged bumps ship with the next patch release.
+- Release workflow (tag `vX.Y.Z`, `release.yml`) checks the runs, syncs `umbrel/w1kyu-easyarr/` into
+  `w1kyu/umbrel-app-store` (direct commit) and publishes the GitHub release (D-085,
+  `docs/dev/release.md`). Manual checklist: `docs/dev/release-checklist.md`.
 
 ---
 
