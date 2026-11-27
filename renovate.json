@@ -1,0 +1,76 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "EasyArr dependency updates. Why each rule exists: DECISIONS.md D-084.",
+  "extends": ["config:recommended", "docker:pinDigests", "helpers:pinGitHubActionDigestsToSemver"],
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 6am on monday"],
+  "labels": ["dependencies"],
+  "prConcurrentLimit": 8,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on the first day of the month"]
+  },
+  "packageRules": [
+    {
+      "description": "Our own images are pinned by the release process (docs/dev/release.md), not by Renovate.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/w1kyu/**"],
+      "enabled": false
+    },
+    {
+      "description": "The stack's apps: one PR per app, so a bad update can be held back alone.",
+      "matchManagers": ["docker-compose"],
+      "matchFileNames": ["umbrel/w1kyu-easyarr/docker-compose.yml"],
+      "commitMessagePrefix": "chore(umbrel):",
+      "addLabels": ["umbrel-app"]
+    },
+    {
+      "description": "linuxserver Jellyfin tags look like version-12.4ubu2604.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["linuxserver/jellyfin"],
+      "versioning": "regex:^version-(?<major>\\d+)\\.(?<minor>\\d+)(\\.(?<patch>\\d+))?ubu(?<compatibility>\\d+)$"
+    },
+    {
+      "description": "Digest-only bumps (same tag, rebuilt image) of the stack's apps merge themselves after every check passes. Never the VPN.",
+      "matchManagers": ["docker-compose"],
+      "matchUpdateTypes": ["digest"],
+      "automerge": true
+    },
+    {
+      "description": "Gluetun guards the kill switch: always a person, always the leak test (CLAUDE.md).",
+      "matchPackageNames": ["qmcgaw/gluetun"],
+      "automerge": false,
+      "addLabels": ["vpn"]
+    },
+    {
+      "description": "Dev tooling patches merge themselves after CI passes.",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "matchUpdateTypes": ["patch", "digest"],
+      "automerge": true
+    },
+    {
+      "description": "Group npm minor/patch updates into one weekly PR.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm minor and patch"
+    },
+    {
+      "description": "TypeScript stays on the newest version typescript-eslint supports (D-021).",
+      "matchPackageNames": ["typescript", "typescript-eslint", "@typescript-eslint/**"],
+      "groupName": "typescript",
+      "automerge": false
+    },
+    {
+      "description": "Node majors move together: .nvmrc, package.json engines and the image (D-021).",
+      "matchPackageNames": ["node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "GitHub Actions in one PR.",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    }
+  ]
+}
