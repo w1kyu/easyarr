@@ -57,6 +57,7 @@ dev/stack.sh wait       # wait until all healthchecks pass
 dev/stack.sh leaktest   # kill switch + reachability checks
 dev/stack.sh wiretest   # wizard via the API, wiring against the real services, idempotency
 dev/stack.sh backuptest # backup, change, restore
+dev/stack.sh upgradetest # on a fresh stack (reset first): previous release → update → nothing lost
 dev/stack.sh logs -f sonarr
 dev/stack.sh down       # stop (keeps dev/data)
 dev/stack.sh reset      # stop and delete dev/data
@@ -74,8 +75,8 @@ The *arr apps, qBittorrent and SABnzbd aren't published. Open them through the d
 for example <http://localhost:39000/apps/sonarr/>.
 
 CI (`.github/workflows/umbrel-app.yml`) runs Umbrel's official app linter, plus
-`up → wait → leaktest → wizard e2e → wiretest → backuptest` on both amd64 and arm64 for every
-change under `umbrel/`, `dev/` or `e2e/`. CI has no working VPN, so only steps that need the
+`up → wait → leaktest → wizard e2e → wiretest → backuptest` on both amd64 and arm64, and
+`upgradetest` on amd64, for every change under `umbrel/`, `dev/` or `e2e/`. CI has no working VPN, so only steps that need the
 internet (the Recyclarr sync) may fail there.
 
 ## 4. Test on a real Umbrel

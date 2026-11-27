@@ -8,6 +8,9 @@
 #                           real services, check the result and that a second run changes nothing
 #   dev/stack.sh backuptest back up the wired stack, wipe app-data, start fresh, restore, compare
 #                           (run after wiretest)
+#   dev/stack.sh upgradetest [ref]
+#                           install the previous release (or git ref), set it up, update it to
+#                           umbrel/ like umbrelOS does, check nothing was lost (run on a fresh stack)
 #   dev/stack.sh ps|logs    docker compose ps / logs
 #   dev/stack.sh down       stop and remove containers (keeps dev/data)
 #   dev/stack.sh reset      down + delete dev/data (uses Docker to remove root-owned files)
@@ -16,6 +19,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_ID="w1kyu-easyarr"
 PACKAGE_DIR="${ROOT}/umbrel/${APP_ID}"
+DEV_OVERRIDE="${ROOT}/dev/docker-compose.dev.yml"
 DEV_DATA="${ROOT}/dev/data"
 BUSYBOX="busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4"
 
@@ -30,7 +34,7 @@ export APP_PROXY_PORT="39000"
 compose() {
   docker compose -p "${APP_ID}" \
     -f "${PACKAGE_DIR}/docker-compose.yml" \
-    -f "${ROOT}/dev/docker-compose.dev.yml" "$@"
+    -f "${DEV_OVERRIDE}" "$@"
 }
 
 c() { echo "${APP_ID}_$1_1"; }
@@ -555,6 +559,105 @@ PY
   echo "BACKUP TEST PASSED"
 }
 
+# The last commit of the release before the one in umbrel/: the parent of the commit that set
+# the current version.
+previous_release_ref() {
+  local set_current
+  set_current="$(git -C "${ROOT}" log -G '^version:' --format=%H -n 1 -- "umbrel/${APP_ID}/umbrel-app.yml")"
+  echo "${set_current}^"
+}
+manifest_version() { sed -n "s/^version: *//p" "$1/umbrel-app.yml" | tr -d "\"' "; }
+
+# Fingerprint of every stored secret: compared before and after, never printed.
+secrets_fingerprint() { stored_secrets | sha256sum | cut -d' ' -f1; }
+
+jellyfin_login_ok() { # <user> <password>
+  curl -fsS -m 15 -o /dev/null -H 'content-type: application/json' \
+    -H 'Authorization: MediaBrowser Client="stack-test", Device="ci", DeviceId="stack-test", Version="1"' \
+    -d "{\"Username\":\"$1\",\"Pw\":\"$2\"}" http://localhost:39096/Users/AuthenticateByName
+}
+
+# What an umbrelOS app update does (umbreld app.ts update() + legacy-compat app-script
+# pre-patch-update): stop the app, copy docker-compose.yml, hooks and umbrel-app.yml (never data/),
+# run hooks/pre-start, start the app.
+umbrel_update_to() { # <package dir>
+  compose down
+  PACKAGE_DIR="$1"
+  DEV_OVERRIDE="${ROOT}/dev/docker-compose.dev.yml"
+  local hook="${PACKAGE_DIR}/hooks/pre-start"
+  if [[ -x "$hook" ]]; then
+    if [[ $(id -u) -eq 0 ]]; then
+      APP_DATA_DIR="${APP_DATA_DIR}" bash "$hook"
+    else
+      sudo -n env APP_DATA_DIR="${APP_DATA_DIR}" bash "$hook"
+    fi
+  fi
+  compose up -d --remove-orphans
+}
+
+upgradetest() {
+  local api=http://localhost:39000/api ref old from to first second third
+  local user=easyarr pass='Tidy-Kettle-Orbit-42' # test fixture, not a real secret
+  ref="${1:-$(previous_release_ref)}"
+  old="$(mktemp -d)"
+  first="$(mktemp)"
+  second="$(mktemp)"
+  third="$(mktemp)"
+  # The old release with the dev override of its time (it names the services that release had).
+  git -C "${ROOT}" archive "$ref" "umbrel/${APP_ID}" dev/docker-compose.dev.yml | tar -x -C "$old"
+  from="$(manifest_version "$old/umbrel/${APP_ID}")"
+  to="$(manifest_version "${ROOT}/umbrel/${APP_ID}")"
+  json_post() { curl -fsS -m 20 -H 'content-type: application/json' -d "$2" "$api/$1" >/dev/null; }
+
+  echo "== Install v${from} ($(git -C "${ROOT}" rev-parse --short "$ref")) and set it up"
+  PACKAGE_DIR="$old/umbrel/${APP_ID}"
+  DEV_OVERRIDE="$old/dev/docker-compose.dev.yml"
+  install_package
+  compose up -d
+  wait_healthy 900
+  check "account" ok json_post wizard/account "{\"username\":\"$user\",\"password\":\"$pass\"}"
+  check "download method: both" ok json_post wizard/download '{"method":"both"}'
+  wiring_run "$first"
+  check "v${from}: every wiring step worked (except offline: $OFFLINE_STEPS)" ok test -z "$(wiring_failed_steps "$first")"
+
+  echo "== Changes the user makes in v${from}"
+  check "add a tag in Sonarr" ok arr_post sonarr 8989 /api/v3/tag '{"label":"upgrade-marker"}'
+  check "delete Sonarr's qBittorrent connection" ok arr_delete sonarr 8989 "/api/v3/downloadclient/$(sonarr_qbittorrent_id)"
+  local keys_before sonarr_key_before
+  keys_before="$(secrets_fingerprint)"
+  sonarr_key_before="$(config_xml_key sonarr | sha256sum)"
+
+  echo "== Update to v${to} like umbrelOS does"
+  umbrel_update_to "${ROOT}/umbrel/${APP_ID}"
+  wait_healthy 900
+
+  echo "== Nothing was lost"
+  check "init leaves the updated install alone" ok init_is_idempotent
+  check "state.json is on the current schema" ok same \
+    "$(docker exec "$(c dashboard)" node -p "require('/easyarr/state.json').schemaVersion")" \
+    "$(sed -n 's/^export const STATE_SCHEMA_VERSION = \([0-9]*\);/\1/p' "${ROOT}/dashboard/server/src/state/schema.ts")"
+  check "the wizard answers are kept" ok url_has "$api/wizard" '"method":"both"'
+  check "every stored secret is unchanged" ok same "$(secrets_fingerprint)" "$keys_before"
+  check "Sonarr kept its API key" ok same "$(config_xml_key sonarr | sha256sum)" "$sonarr_key_before"
+  check "Jellyfin login with the wizard's password still works" ok jellyfin_login_ok "$user" "$pass"
+  check "Sonarr's tag is still there" ok arr_has sonarr 8989 /api/v3/tag upgrade-marker
+
+  echo "== Wiring after the update only adds what's missing (SPEC §10.2)"
+  wiring_run "$second"
+  check "no failed steps" ok test -z "$(wiring_failed_steps "$second")"
+  check "the deleted qBittorrent connection stays deleted" fail sonarr_has_qbittorrent
+  check "... and says so" ok stream_has_note "$second" deleted_by_user
+  wiring_run "$third"
+  check "a second run changes nothing" ok test "$(wiring_changes "$third")" -eq 0
+
+  rm -rf "$old" "$first" "$second" "$third"
+  if [[ $fail -ne 0 ]]; then
+    echo "UPGRADE TEST FAILED"
+    return 1
+  fi
+  echo "UPGRADE TEST PASSED (v${from} → v${to})"
+}
+
 case "${1:-}" in
   up)
     install_package
@@ -564,6 +667,7 @@ case "${1:-}" in
   leaktest) leaktest ;;
   wiretest) wiretest ;;
   backuptest) backuptest ;;
+  upgradetest) upgradetest "${2:-}" ;;
   ps) compose ps -a ;;
   logs)
     shift
@@ -575,7 +679,7 @@ case "${1:-}" in
     docker run --rm -v "${ROOT}/dev:/dev-root" "${BUSYBOX}" rm -rf /dev-root/data
     ;;
   *)
-    sed -n '2,11p' "$0"
+    sed -n '2,14p' "$0"
     exit 2
     ;;
 esac

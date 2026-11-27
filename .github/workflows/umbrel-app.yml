@@ -88,3 +88,23 @@ jobs:
       - name: Tear down
         if: always()
         run: dev/stack.sh down
+
+  upgrade:
+    # Upgrade safety (phase 11): the previous release, set up and changed by the user, updated to
+    # the pinned images like umbrelOS does. amd64 only: the update path is the same on arm64.
+    name: Update from the previous release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the previous release's package comes from git history
+      - name: Previous release → set up → update → check
+        run: dev/stack.sh upgradetest
+      - name: Show state and logs
+        if: always()
+        run: |
+          dev/stack.sh ps
+          dev/stack.sh logs --no-color --tail 80
+      - name: Tear down
+        if: always()
+        run: dev/stack.sh down
