@@ -164,7 +164,12 @@ Copy from SPEC as they get resolved. Highest priority first:
   to both as <username>"; Finish tour names the username; troubleshooting + two-jellyfins docs.
   Unit tests (hint set, other branding kept, user text kept, not re-applied on repair); stack
   wiretest checks `/Branding/Configuration`.
-- Next: image build → pin → `Umbrel app` run → release; owner test below.
+- Released **v0.0.21** (pin `sha-a1f0600`): `Umbrel app` green on 4c8f945 (leak, wiring incl. the
+  new Jellyfin check, backup, upgrade; amd64 + arm64); fresh clone + frozen install green; store
+  synced by hand (`STORE_PUSH_TOKEN` still missing); first GitHub release via `release.yml` (tag on
+  6b13e8e). Fixed `release.yml`: without the token, a re-run now skips the sync when the store
+  already has the version (before, the documented fallback could never pass).
+- Owner still to do: `STORE_PUSH_TOKEN` (docs/dev/release.md → One-time setup).
 - Owner test (after the update):
   - [ ] Open Jellyfin (port 39096): under the sign-in form it says to use the username and password
         from the EasyArr setup.
