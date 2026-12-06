@@ -5,7 +5,7 @@ storage:
 category: media
 name: EasyArr
 icon: https://raw.githubusercontent.com/w1kyu/easyarr/main/assets/icon.svg
-version: '0.0.20'
+version: '0.0.21'
 tagline: Your own Netflix-style media setup, wired up for you
 description: >-
   ⚠️ PREVIEW — not ready for everyday use yet. Setup wizard, dashboard, settings, backups, in-app
@@ -28,8 +28,8 @@ description: >-
 
   Jellyfin opens on port 39096 and the request page on port 39055 of your Umbrel.
 releaseNotes: >-
-  Fixes: the VPN log in Advanced → Logs shows Gluetun's lines again, and the log box opens at the
-  newest line. EasyArr no longer shows a "search site check failed" error every 5 minutes.
+  Signing in is clearer: Jellyfin's sign-in page now says to use the username and password from the
+  EasyArr setup, and the EasyArr home screen shows your username under Watch and Request.
 
 developer: w1kyu
 website: https://github.com/w1kyu/easyarr
