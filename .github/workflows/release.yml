@@ -62,6 +62,13 @@ jobs:
           STORE_PUSH_TOKEN: ${{ secrets.STORE_PUSH_TOKEN }}
         run: |
           if [[ -z "${STORE_PUSH_TOKEN}" ]]; then
+            # Synced by hand already (scripts/sync-store.sh)? The store is public: check its version.
+            version="${GITHUB_REF_NAME#v}"
+            store="$(curl -fsS https://raw.githubusercontent.com/w1kyu/umbrel-app-store/master/w1kyu-easyarr/umbrel-app.yml)" || store=""
+            if grep -qE "^version: ['\"]?${version//./\\.}['\"]?$" <<<"${store}"; then
+              echo "::warning::No STORE_PUSH_TOKEN, but the store already has ${version} (synced by hand). Skipping the sync."
+              exit 0
+            fi
             echo "::error::Secret STORE_PUSH_TOKEN is missing (docs/dev/release.md → One-time setup). Run scripts/sync-store.sh by hand, then re-run this job."
             exit 1
           fi

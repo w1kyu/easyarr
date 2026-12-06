@@ -34,7 +34,8 @@ The `Release` workflow pushes to the store repo, which `GITHUB_TOKEN` can't do. 
    secret**. Name: `STORE_PUSH_TOKEN`, value: the token.
 
 Without the secret, the workflow stops before the store sync and tells you to run
-`scripts/sync-store.sh` by hand.
+`scripts/sync-store.sh` by hand. After that, re-run the job: it sees that the store already has the
+version and skips the sync.
 
 ## Steps
 
