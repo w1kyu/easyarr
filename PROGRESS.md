@@ -155,6 +155,22 @@ Copy from SPEC as they get resolved. Highest priority first:
   via slskd/SABnzbd itself, so it would replace Lidarr, not sit on top: re-check once v3 settles.
 
 ## Session log
+### 2026-12-06 — Fix: "Jellyfin says there's no account" (Claude Code on the Mac)
+- Owner report. Checked on the owner's Umbrel (SSH, read-only): Jellyfin has one user, the wizard
+  account; Jellyfin's log shows one denied login, for the username "EasyArr". A login with the
+  wizard account + stored password returned 200 (test session logged out). Cause: our texts said
+  "your EasyArr account", and Jellyfin hides its user list, so nothing showed the right name.
+- Fix (D-086): `jellyfin.loginHint` sets Jellyfin's login-page text once; dashboard line "Sign in
+  to both as <username>"; Finish tour names the username; troubleshooting + two-jellyfins docs.
+  Unit tests (hint set, other branding kept, user text kept, not re-applied on repair); stack
+  wiretest checks `/Branding/Configuration`.
+- Next: image build → pin → `Umbrel app` run → release; owner test below.
+- Owner test (after the update):
+  - [ ] Open Jellyfin (port 39096): under the sign-in form it says to use the username and password
+        from the EasyArr setup.
+  - [ ] EasyArr home screen: under Watch/Request it says "Sign in to both as <your name>".
+  - [ ] Sign in to Jellyfin with that name and your EasyArr password.
+
 ### 2026-11-27 (afternoon) — Owner tests run by the agent on the owner's Umbrel (Claude Code on the Mac)
 - Updated EasyArr 0.0.19 → 0.0.20 through the Umbrel MCP (by IP: `umbrel.local` takes 10 s to
   resolve, so the MCP times out at session start). Tested through an SSH tunnel to the dashboard

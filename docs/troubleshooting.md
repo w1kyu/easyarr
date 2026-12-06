@@ -98,8 +98,13 @@ is wrong. See [Usenet explained](usenet-101.md).
 
 ### I can't sign in to Jellyfin or Jellyseerr
 
-Use the username and password you chose in the setup's **Account** step. Family members get their
-own accounts, see [Family accounts](family-accounts.md).
+Use the username and password you chose in the setup's **Account** step. The username is **not**
+"EasyArr": it's the name you typed in that step. EasyArr shows it under the **Watch** and
+**Request** tiles on the home screen, and in **Settings → Account**.
+
+Jellyfin doesn't list the users on its sign-in page. That's normal: type the username yourself.
+
+Family members get their own accounts, see [Family accounts](family-accounts.md).
 
 ### My TV or phone can't find the Jellyfin server
 

@@ -530,6 +530,30 @@ describe('wiring steps', () => {
     });
   });
 
+  it("puts a sign-in hint on Jellyfin's login page once, keeps other branding and the user's own text", async () => {
+    const { world: w, run } = setup();
+    await run();
+    expect(w.jf.branding).toEqual({
+      SplashscreenEnabled: false,
+      LoginDisclaimer: expect.stringContaining(
+        'username and password you chose in the EasyArr setup',
+      ),
+    });
+    // The user clears or rewrites it: EasyArr never puts it back, not even on repair.
+    w.jf.branding = { SplashscreenEnabled: true, LoginDisclaimer: 'Family server' };
+    const again = await run('repair');
+    expect(again.failed).toEqual([]);
+    expect(w.jf.branding).toEqual({ SplashscreenEnabled: true, LoginDisclaimer: 'Family server' });
+  });
+
+  it('leaves a login text that was already in Jellyfin before the first run', async () => {
+    const w = new World();
+    w.jf.branding = { SplashscreenEnabled: false, LoginDisclaimer: 'Ask Dad for an account' };
+    const { run } = setup(w);
+    await run();
+    expect(w.jf.branding['LoginDisclaimer']).toBe('Ask Dad for an account');
+  });
+
   it('a Jellyfin set up with another account is a clear error, and other steps still run', async () => {
     const w = new World();
     w.jf.wizardDone = true;

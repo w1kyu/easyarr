@@ -233,7 +233,7 @@ export function Tour({ view }: { view: WizardView }) {
               {i + 1}. {t(`finish.tour.${key}.title`)}
             </span>
             <span className="text-13 leading-relaxed text-white/65">
-              {t(`finish.tour.${key}.body`)}
+              {t(`finish.tour.${key}.body`, { username: view.account?.username ?? '' })}
             </span>
             {href && (
               <a

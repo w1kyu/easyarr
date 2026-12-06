@@ -41,6 +41,7 @@ import { AiHelpButton } from '~/features/support/ai-help';
 import { useSetMode, useStatus } from './status-api';
 import { StuckList } from './stuck';
 import { WarningsBanner } from './warnings';
+import { useWizard } from '~/features/wizard/wizard-api';
 
 const JELLYFIN_PORT = getService('jellyfin').publishedPort ?? 39096;
 const REQUEST_PORT = getService('jellyseerr').publishedPort ?? 39055;
@@ -50,6 +51,8 @@ export function Dashboard() {
   const { t } = useTranslation();
   const status = useStatus();
   const setMode = useSetMode();
+  // Jellyfin's login wants the account's name, not "EasyArr" (owner test 2026-12-06).
+  const username = useWizard().data?.account?.username;
   // Set when the user switches to Advanced here (not when the page opens in Advanced).
   const [justOpened, setJustOpened] = useState(false);
   const advancedRef = useRef<HTMLDivElement>(null);
@@ -120,6 +123,11 @@ export function Dashboard() {
           testId="tile-request"
         />
       </div>
+      {username && (
+        <p className="-mt-2 px-1 text-13 text-white/60" data-testid="sign-in-as">
+          {t('dash.signInAs', { username })}
+        </p>
+      )}
 
       <StatusStrip view={view} />
       <Downloads view={view} />

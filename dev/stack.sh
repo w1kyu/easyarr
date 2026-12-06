@@ -345,6 +345,7 @@ wiretest() {
   check "prowlarr knows sonarr, radarr, lidarr" ok prowlarr_has_three_apps
   check "qBittorrent has the tv/movies/music categories" ok qbittorrent_has_categories
   check "Jellyfin's first-run wizard is done" ok url_has http://localhost:39096/System/Info/Public '"StartupWizardCompleted":true'
+  check "Jellyfin's sign-in page says which login to use" ok url_has http://localhost:39096/Branding/Configuration 'chose in the EasyArr setup'
   check "the request page is set up" ok url_has http://localhost:39055/api/v1/settings/public '"initialized":true'
   check "Seerr links to Radarr through the dashboard" ok seerr_radarr_link_ok
   check "the dashboard status sees Sonarr running" ok url_has http://localhost:39000/api/status '"id":"sonarr","state":"ok"'

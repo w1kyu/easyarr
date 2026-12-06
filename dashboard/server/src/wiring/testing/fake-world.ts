@@ -417,6 +417,8 @@ export class World {
     keys: [] as Json[],
     libs: [] as Json[],
     encoding: { HardwareAccelerationType: 'none', Other: 1 } as Json,
+    /** Real fresh-install answer: unset fields are left out. */
+    branding: { SplashscreenEnabled: false } as Json,
     /** The admin's playback settings (Jellyfin 10.11 UserConfiguration defaults). */
     userConfig: {
       AudioLanguagePreference: null,
@@ -758,6 +760,11 @@ export class World {
     if (path === '/System/Configuration/encoding') {
       if (m === 'GET') return [200, this.jf.encoding];
       this.jf.encoding = b;
+      return [204, undefined];
+    }
+    if (path === '/System/Configuration/branding') {
+      if (m === 'GET') return [200, this.jf.branding];
+      this.jf.branding = b; // replaces the whole object, like Jellyfin
       return [204, undefined];
     }
     return undefined;

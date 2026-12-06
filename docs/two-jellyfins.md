@@ -13,7 +13,8 @@ Most people only need one. If you don't use the other Jellyfin for anything else
 
 1. Open the Umbrel App Store → **Jellyfin** → **Uninstall**.
 2. On your TV, phone or tablet, connect the Jellyfin app to `http://umbrel.local:39096`
-   (EasyArr's Jellyfin) and sign in with your EasyArr account.
+   (EasyArr's Jellyfin) and sign in with your EasyArr username and password (the ones from the
+   setup's **Account** step).
 
 If you want to keep both, that's fine too. EasyArr keeps working. Just remember which one has
 which movies, and use port **39096** for the ones EasyArr downloads.

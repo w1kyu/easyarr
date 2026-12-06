@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { APP_NAME } from '@easyarr/shared';
 import { HttpClient, ServiceError } from '../http.js';
 
 /**
@@ -41,6 +42,16 @@ export type VirtualFolder = z.infer<typeof virtualFolderSchema>;
 /** The encoding options are posted back whole: keep every field we don't touch. */
 const encodingSchema = z.looseObject({ HardwareAccelerationType: z.string() });
 export type EncodingOptions = z.infer<typeof encodingSchema>;
+
+/** Branding options (login page text, custom CSS, splash screen); posted back whole like encoding. */
+const brandingSchema = z.looseObject({ LoginDisclaimer: z.string().nullish() });
+export type BrandingOptions = z.infer<typeof brandingSchema>;
+
+/**
+ * Shown under Jellyfin's sign-in form (Markdown). The page is public, so it names no username.
+ * Written into Jellyfin, not the dashboard: English like the rest of Jellyfin's setup by EasyArr.
+ */
+export const JELLYFIN_LOGIN_HINT = `Sign in with the **username and password you chose in the ${APP_NAME} setup**. You can find your username in ${APP_NAME} → Settings → Account.`;
 
 export type JellyfinCollection = 'movies' | 'tvshows' | 'music';
 
@@ -252,6 +263,21 @@ export class JellyfinClient {
 
   async setEncoding(apiKey: string, options: EncodingOptions): Promise<void> {
     await this.http.json('/System/Configuration/encoding', undefined, {
+      method: 'POST',
+      headers: this.auth(apiKey),
+      body: options,
+    });
+  }
+
+  /** Jellyfin leaves out unset fields: a fresh install answers `{"SplashscreenEnabled":false}`. */
+  branding(apiKey: string): Promise<BrandingOptions> {
+    return this.http.json('/System/Configuration/branding', brandingSchema, {
+      headers: this.auth(apiKey),
+    });
+  }
+
+  async setBranding(apiKey: string, options: BrandingOptions): Promise<void> {
+    await this.http.json('/System/Configuration/branding', undefined, {
       method: 'POST',
       headers: this.auth(apiKey),
       body: options,

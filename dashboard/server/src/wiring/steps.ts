@@ -14,6 +14,7 @@ import { BazarrClient, languageProfile } from './services/bazarr.js';
 import { CleanuparrApi, type CleanuparrArr } from './services/cleanuparr.js';
 import {
   hardwareAcceleration,
+  JELLYFIN_LOGIN_HINT,
   JellyfinClient,
   type GpuVendor,
   type JellyfinCollection,
@@ -748,6 +749,15 @@ export function buildSteps(deps: StepDeps): {
           applyPlaybackLanguages(c, ctx.plan.audio, ctx.plan.subtitles),
         );
         return changed;
+      });
+      // A hint under Jellyfin's sign-in form: the login is the account from the setup, not the
+      // app's name (owner test 2026-12-06: "EasyArr" was typed as the username). Public page, so
+      // no username in it. Set once; a text the user wrote stays.
+      await ctx.once('jellyfin.loginHint', async () => {
+        const current = await j.branding(apiKey);
+        if (current.LoginDisclaimer?.trim()) return false;
+        await j.setBranding(apiKey, { ...current, LoginDisclaimer: JELLYFIN_LOGIN_HINT });
+        return true;
       });
       if (ctx.plan.gpu) {
         await ctx.once('jellyfin.hardwareAcceleration', async () => {
