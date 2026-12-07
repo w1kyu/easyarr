@@ -82,7 +82,7 @@ check() { # check <description> <expect: ok|fail> <command...>
     echo "PASS  $desc"
   else
     echo "FAIL  $desc (expected $expect, got $got)"
-    if [[ "$expect" == ok ]]; then sed 's/^/      /' "${TMPDIR:-/tmp}/easyarr-check.err" | tail -5; fi
+    if [[ "$expect" == ok ]]; then sed 's/^/      /' "${TMPDIR:-/tmp}/easyarr-check.err" | tail -20; fi
     fail=1
   fi
 }
@@ -458,7 +458,7 @@ jellyfin_get() {
 # the answer. Tries 5 times, 20 s apart, because the apps can still be busy right after a restore
 # or a forced Prowlarr sync (slow arm64 runners).
 arr_testall_ok() {
-  local app=$1 port=$2 path=$3 out
+  local app=$1 port=$2 path=$3 out first=""
   for _ in 1 2 3 4 5; do
     # shellcheck disable=SC2016 # expanded inside the container
     out="$(docker exec "$(c "$app")" sh -c \
@@ -467,9 +467,13 @@ arr_testall_ok() {
     if python3 -c 'import json,sys; r=json.load(sys.stdin); sys.exit(0 if r and all(x.get("isValid") for x in r) else 1)' <<<"$out" 2>/dev/null; then
       return 0
     fi
+    [[ -n "$first" ]] || first="$out"
     sleep 20
   done
-  echo "     ${out:0:1500}"
+  # check() shows the last 20 lines of stderr.
+  echo "first answer: ${first:0:2000}" >&2
+  echo "last answer: ${out:0:2000}" >&2
+  docker logs --tail 300 "$(c "$app")" 2>&1 | grep -E '\|(Warn|Error|Fatal)\|' | tail -15 >&2 || true
   return 1
 }
 ledger_keys() {
