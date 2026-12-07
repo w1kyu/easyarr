@@ -505,6 +505,7 @@
   "wiring.problem.recyclarr": "Couldn't fetch the quality profiles from the TRaSH guides. That needs the internet through the VPN — check that the VPN is connected, then try again.",
   "wiring.problem.prowlarrIndexer": "Prowlarr couldn't add your indexer ({{details}}). Check the address and API key in the Usenet step, and that the VPN is connected.",
   "wiring.problem.notAnswering": "{{service}} isn't answering yet. It may still be starting (this can take a few minutes after an install or update) — try again in a moment.",
+  "wiring.problem.busy": "{{service}} is taking a long time to answer. It's probably busy, for example scanning the media you already have. Wait a few minutes, then try again.",
   "wiring.problem.auth": "{{service}} didn't accept EasyArr's login. Restarting EasyArr in the Umbrel app store usually fixes this.",
   "wiring.problem.rejected": "{{service}} refused a setting: {{details}}",
   "wiring.problem.unexpected": "{{service}} answered something EasyArr didn't expect. Try again; if it keeps happening, get help.",

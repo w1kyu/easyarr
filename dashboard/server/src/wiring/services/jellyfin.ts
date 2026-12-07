@@ -209,6 +209,10 @@ export class JellyfinClient {
       method: 'POST',
       headers: this.auth(apiKey),
       query: { name, collectionType: type, paths: path, refreshLibrary: true },
+      // The scan itself runs in the background, but Jellyfin first re-checks every library
+      // folder; with a scan of existing media already running that can take minutes (owner test
+      // 2026-11-27: 600+ GB). A retry finds the library by its path if it was made meanwhile.
+      timeoutMs: 5 * 60_000,
       body: {
         LibraryOptions: {
           Enabled: true,

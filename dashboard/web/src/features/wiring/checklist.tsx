@@ -106,6 +106,8 @@ export function useStepProblem() {
       case 'unreachable':
       case 'starting':
         return t('wiring.problem.notAnswering', { service });
+      case 'timeout':
+        return t('wiring.problem.busy', { service });
       case 'auth':
         return t('wiring.problem.auth', { service });
       case 'rejected':

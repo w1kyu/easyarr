@@ -138,7 +138,8 @@ export class ServarrNative {
     });
     await c.post('/system/restart', {}).catch((err: unknown) => {
       // The app may drop the connection while shutting down.
-      if (!(err instanceof ServiceError && err.code === 'unreachable')) throw err;
+      if (!(err instanceof ServiceError && (err.code === 'unreachable' || err.code === 'timeout')))
+        throw err;
     });
     await until(
       'the restart',

@@ -5,7 +5,8 @@ import type { z } from 'zod';
  * (web: `wiring.error.<code>`).
  */
 export type ServiceErrorCode =
-  | 'unreachable' // connection refused / timeout / DNS: the service isn't running (yet)
+  | 'unreachable' // connection refused / DNS: the service isn't running (yet)
+  | 'timeout' // it took the connection but didn't answer in time: busy (e.g. scanning media)
   | 'starting' // it answers, but isn't ready (503, migrations)
   | 'auth' // 401/403: API key or password not accepted
   | 'rejected' // 400/409/422: the service refused what we sent (validation)
@@ -89,7 +90,7 @@ export class HttpClient {
     return url;
   }
 
-  /** Raw response; network failures become ServiceError('unreachable'). */
+  /** Raw response; network failures become ServiceError('unreachable'), slow answers 'timeout'. */
   async raw(path: string, options: RequestOptions = {}): Promise<Response> {
     const headers: Record<string, string> = {
       accept: 'application/json',
@@ -115,9 +116,10 @@ export class HttpClient {
         signal: AbortSignal.timeout(options.timeoutMs ?? this.opts.timeoutMs ?? 15_000),
       });
     } catch (err) {
+      const timedOut = err instanceof Error && err.name === 'TimeoutError';
       throw new ServiceError(
         this.service,
-        'unreachable',
+        timedOut ? 'timeout' : 'unreachable',
         `${options.method ?? 'GET'} ${path}: ${(err as Error).message}`,
       );
     }
