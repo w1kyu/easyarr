@@ -279,6 +279,48 @@ describe('creating backups', () => {
     expect(await svc.due()).toBe(false);
   });
 
+  it('waits a day after the install, and never rotates out the backups of an earlier install', async () => {
+    const a = path.join(root, 'a');
+    // Installed and finished on 9 Nov at 05:00 Berlin, after the 04:00 backup time.
+    await finishedInstall(a, new Date('2026-11-09T04:00:00Z'));
+    const backups = path.join(a, 'backups');
+    await fs.mkdir(backups, { recursive: true });
+    // Two automatic backups of the install before it (the folder in Home survives an uninstall).
+    const before = new Date('2026-11-01T03:00:00Z');
+    for (const name of [
+      'easyarr-backup-2026-10-31-0400.easyarr',
+      'easyarr-backup-2026-11-01-0400.easyarr',
+    ]) {
+      await fs.writeFile(path.join(backups, name), 'old');
+      await fs.utimes(path.join(backups, name), before, before);
+    }
+    let now = new Date('2026-11-09T04:05:00Z');
+    const { svc } = service(a, { now: () => now });
+    await svc.saveSettings({
+      enabled: true,
+      hour: 4,
+      minute: 0,
+      keep: 1,
+      timeZone: 'Europe/Berlin',
+    });
+    expect(await svc.due()).toBe(false); // right after Finish: no backup yet
+    now = new Date('2026-11-09T22:59:00Z'); // 23:59 Berlin, same day
+    expect(await svc.due()).toBe(false);
+    now = new Date('2026-11-10T03:00:00Z'); // 04:00 Berlin, the next day
+    expect(await svc.due()).toBe(true);
+    await svc.runAutomatic();
+    await fs.utimes(path.join(backups, 'easyarr-backup-2026-11-10-0400.easyarr'), now, now);
+    now = new Date('2026-11-11T03:00:00Z');
+    await svc.runAutomatic();
+    await fs.utimes(path.join(backups, 'easyarr-backup-2026-11-11-0400.easyarr'), now, now);
+    // keep = 1 applies to this install's backups only; the earlier install's files stay.
+    expect((await svc.files()).map((f) => f.name).sort()).toEqual([
+      'easyarr-backup-2026-10-31-0400.easyarr',
+      'easyarr-backup-2026-11-01-0400.easyarr',
+      'easyarr-backup-2026-11-11-0400.easyarr',
+    ]);
+  });
+
   it('refuses file names that could leave the backups folder', async () => {
     const { svc } = service(root);
     expect(await apiCode(svc.readFile('../state.json'))).toBe('invalid_name');
@@ -330,6 +372,7 @@ describe('restoring', () => {
   it('brings the setup back on a fresh install, keeping its own API keys', async () => {
     const file = await backupFromA('a long password');
     const b = await freshB();
+    const installedAt = (await stateStore(b).load()).value.createdAt;
     const { svc, native, vpn, wiring } = service(b);
     await svc.saveUpload(file);
     const events: RestoreEvent[] = [];
@@ -363,6 +406,8 @@ describe('restoring', () => {
     const secrets = (await secretsStore(b).load()).value;
     expect(state.wizard.completedSteps).toContain('finish');
     expect(state.account?.username).toBe('owner');
+    // The install time stays this device's (rotation must not see A's old backups as its own).
+    expect(state.createdAt).toBe(installedAt);
     // Restored services keep their ledger; services set up fresh (Bazarr, qBittorrent) are wired anew.
     expect(state.wiring.ledger.map((e) => e.key)).toEqual([
       'sonarr.rootfolder',

@@ -38,7 +38,9 @@ encrypted (AES-256), so anyone who finds it can't read them.
 ## Automatic backups
 
 EasyArr makes a backup every day at 04:00 (your time) and keeps the newest 7. You can change the
-time and how many to keep in **Settings → Backups**, or turn them off.
+time and how many to keep in **Settings → Backups**, or turn them off. The first automatic backup
+comes on the day after you install EasyArr. Automatic backups from an earlier install of EasyArr
+stay in the folder until you delete them.
 
 Automatic backups stay on your Umbrel, without a password, in **Files → Home → EasyArr → backups**. That
 protects you from mistakes and broken apps, but not from a broken Umbrel. To keep a copy somewhere

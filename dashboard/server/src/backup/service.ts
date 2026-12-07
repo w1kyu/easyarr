@@ -227,11 +227,17 @@ export class BackupService {
     }
   }
 
-  /** Keeps the newest `keep` automatic backups; files the user put there by other names stay. */
+  /**
+   * Keeps the newest `keep` automatic backups of this install. Files the user put there by other
+   * names stay, and so do automatic backups older than this install: after an uninstall the
+   * backups folder in Home survives, and those files are the only copy of the old setup (D-089).
+   */
   private async prune(): Promise<void> {
     const { value: state } = await stateStore(this.opts.stateDir).load();
     const keep = this.settingsFrom(state).keep;
-    const auto = (await this.files()).filter((f) => AUTO_NAME.test(f.name));
+    const auto = (await this.files()).filter(
+      (f) => AUTO_NAME.test(f.name) && f.createdAt >= state.createdAt,
+    );
     for (const f of auto.slice(keep)) {
       await fs.unlink(path.join(this.opts.backupsDir, f.name)).catch(() => undefined);
     }
@@ -349,7 +355,11 @@ export class BackupService {
     });
   }
 
-  /** Is an automatic backup due? Once a day, at or after the chosen time (catches missed runs). */
+  /**
+   * Is an automatic backup due? Once a day, at or after the chosen time (catches missed runs).
+   * Never on the day of the install: right after Finish the apps are still busy (Jellyfin answered
+   * its backup request with 500 in the owner test) and there is nothing worth keeping yet (D-089).
+   */
   async due(): Promise<boolean> {
     if (this.busy) return false;
     const { value: state } = await stateStore(this.opts.stateDir).load();
@@ -359,6 +369,9 @@ export class BackupService {
     if (!s.enabled) return false;
     const now = localParts(this.now(), s.timeZone);
     if (s.lastAuto?.day === now.day) return false;
+    if (!s.lastAuto && localParts(new Date(state.createdAt), s.timeZone).day === now.day) {
+      return false;
+    }
     return now.hour * 60 + now.minute >= s.hour * 60 + s.minute;
   }
 
@@ -556,7 +569,9 @@ export class BackupService {
         await stateFile.save(
           prune({
             ...backup.state,
-            // The automatic-backup schedule belongs to this device, not the file.
+            // The install time and the automatic-backup schedule belong to this device, not the
+            // file (the install time decides which automatic backups rotation may delete, D-089).
+            createdAt: currentState.createdAt,
             ...(currentState.backups ? { backups: currentState.backups } : {}),
           }),
         );
