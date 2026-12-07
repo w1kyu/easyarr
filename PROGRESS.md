@@ -10,7 +10,8 @@ help search + navigation + section links, Markdown lint + link checks (D-077 –
 Owner tests of phases 06–09 and v0.0.16 are still open too. 2026-11-16: log viewer fix (D-082).
 2026-11-27: v0.0.20 released; **phase 11 started**: upgrade test, Renovate, release workflow, release
 checklist, license audit, gallery (D-083 – D-085). v0.1.0 tag waits for the owner tests + fresh-install
-checklist. Next: finish `prompts/11-release.md` (owner setup steps, then tag v0.1.0).
+checklist. 2026-12-07: v0.0.22 fixes the 10 bugs of the 2026-11-27 owner test (D-087 – D-093).
+Next: owner tests v0.0.22, then finish `prompts/11-release.md` (owner setup steps, then tag v0.1.0).
 
 ## Phase status
 | Phase | Title | Status | Notes |
@@ -26,7 +27,7 @@ checklist. Next: finish `prompts/11-release.md` (owner setup steps, then tag v0.
 | 08 | Backup & restore | 🟨 built (owner test pending) | v0.0.17; backuptest green (amd64 + arm64) |
 | 09 | Diagnostics + AI help | 🟨 built (owner test pending) | v0.0.18; redaction unit tests, e2e (prompt + zip after a full first run), stack test (zip with real service logs) |
 | 10 | Documentation | 🟨 built (owner test pending) | v0.0.19; markdownlint + offline link/anchor check in lint, Links workflow; help e2e also on the stack |
-| 11 | Release v0.1.0 | 🟨 in progress | tasks 1–6b done (v0.0.20); v0.1.0 tag + announcement wait for owner tests, `STORE_PUSH_TOKEN`, Renovate app |
+| 11 | Release v0.1.0 | 🟨 in progress | tasks 1–6b done (v0.0.20); owner-test bugs fixed (v0.0.22); v0.1.0 tag + announcement wait for owner tests, `STORE_PUSH_TOKEN`, Renovate app |
 
 Legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked
 
@@ -87,6 +88,7 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-11-27 — umbrelOS app update = stop → copy only `docker-compose.yml`, `*.template`, `exports.sh`, `torrc`, `hooks` (then `umbrel-app.yml`) → pull → start; `data/` is never copied on update → D-083 upgrade test. — https://github.com/getumbrel/umbrel/blob/1cd9cd68ca46854fbeb5fbe02d89edba984c3fa4/packages/umbreld/source/modules/apps/legacy-compat/app-script#L866-L904
 - 2026-11-27 — Gallery entries of community-store apps are used as given (only the official store prefixes `umbrel-apps-gallery`) → full https URLs in `gallery:`. — https://github.com/getumbrel/umbrel/blob/1cd9cd68ca46854fbeb5fbe02d89edba984c3fa4/packages/umbreld/source/modules/apps/app-repository.ts#L189-L192
 - 2026-11-27 — Seerr music: `music` branch 1 ahead / 193 behind `develop`; v3.5.2 (2026-11-12) has no music/Lidarr notes → still waiting. — https://github.com/seerr-team/seerr/releases/tag/v3.5.2
+- 2026-12-07 — Servarr restart after a restore is unsafe. Prowlarr 2.7.0 (and Radarr/Lidarr) restart inside the same process (`Bootstrap.RunHostUntilShutdown`) and call `SQLiteConnection.ClearAllPools()` only when the process ends; `DatabaseRestorationService` deletes the DB and moves the restored one in, so pooled connections keep writing to the deleted file. Sonarr 4.0.20 instead spawns a new process (`AppLifetime`) while s6 starts one too ("address already in use"). linuxserver's `svc-<app>` is a longrun without a `finish` script, so s6 starts the app again after `/system/shutdown` → EasyArr shuts down instead (D-093). — https://github.com/Prowlarr/Prowlarr/blob/0dc20d8495bad9951c3fafe53f32b6e1c70fcf3b/src/NzbDrone.Host/Bootstrap.cs#L123-L143, https://github.com/Sonarr/Sonarr/blob/cab419ade8ac7fcab5bf80394ee492abd35d5f5a/src/NzbDrone.Host/AppLifetime.cs#L72-L77, https://github.com/linuxserver/docker-prowlarr/tree/94f137feda36c01e4df6eec49e1ba350b2474d6a/root/etc/s6-overlay/s6-rc.d/svc-prowlarr
 
 ## Open [VERIFY] items
 Copy from SPEC as they get resolved. Highest priority first:
@@ -155,6 +157,54 @@ Copy from SPEC as they get resolved. Highest priority first:
   via slskd/SABnzbd itself, so it would replace Lidarr, not sit on top: re-check once v3 settles.
 
 ## Session log
+### 2026-12-07 — v0.0.22: the 10 bugs from the 2026-11-27 owner test (Claude Code on the Mac)
+- Fixed all ten bugs from the owner test run (list in the 2026-11-27 afternoon entry):
+  1. Restore onto a finished install: Seerr gets a working Jellyfin key and its admin is linked to
+     the restored Jellyfin user again (D-090). Side effect: Seerr's scheduled jobs run twice until
+     Seerr restarts (only once, after such a restore).
+  2. After a restore, Prowlarr runs a forced `ApplicationIndexerSync`, so Sonarr/Radarr/Lidarr get
+     Prowlarr's current key (D-091).
+  3. A slow Jellyfin on Finish is "busy", not "still starting"; new libraries get 5 minutes.
+  4. First automatic backup the day after install; rotation never deletes an earlier install's
+     backups; a restore keeps the device's install date (D-089).
+  5. Port forwarding without a port 3 min after connect → EasyArr reconnects (3× max, then 6 h
+     pause) (D-088).
+  6. Settings → VPN tests the VPN again on open and keeps the port-forwarding state; no wizard text.
+  7. Jellyfin posters: a missing answer is asked again after 5 s instead of cached for 60 s.
+  8. Gluetun's half-masked keys (`abc...xyz=`) are masked fully in logs and diagnostics.
+  9. Sonarr/Radarr/Lidarr rename files, turned on once (D-087).
+  10. Not fixable in EasyArr: Seerr stores one address per app and runs on its own port. Documented
+      in troubleshooting ("Open in Sonarr" in Jellyseerr doesn't open).
+- Stack test: `backuptest` now also restores onto a second, finished install (other username) and
+  checks Seerr's library sync, Seerr's admin link, the forced Prowlarr sync and Prowlarr's app tests.
+  The old test only restored onto an unfinished install, which is why CI missed bugs 1 and 2.
+- Found by the first `Umbrel app` run of v0.0.22 (arm64): Bazarr fails to save settings when the
+  container ID looks like a number (Dynaconf reads `123e45678901` as `inf`) → fixed hostname on the
+  `vpn` service (D-092). The Prowlarr `/testall` check now prints the answer and retries (it ran
+  right after the forced sync on the slow arm64 runner).
+- Two more stack-test failures that came and went, found with new diagnostics (key fingerprints
+  and Seerr's log on failure):
+  - After a restore, Prowlarr kept the backup's keys for Sonarr/Radarr although EasyArr had fixed
+    them. Servarr's restart runs inside the same process with pooled SQLite connections to the
+    deleted database file, so writes got lost; Sonarr 4 starts a second process. The restore now
+    shuts the app down and s6 starts it again (D-093).
+  - Seerr sometimes refuses the first sessions after its very first sign-in → up to 4 more
+    sign-ins (2/5/10/20 s).
+- Released **v0.0.22** (pin `sha-405b0d9`, tag on fccf7c1). `Umbrel app` run 47835367879 green on
+  amd64 + arm64 (leak, wiring, backup tests passed); store synced (umbrel-app-store ba123ec).
+- Owner test (after the update to v0.0.22):
+  - [ ] Download a new movie or episode: the file in Files → EasyArr → media has a clean name
+        (e.g. `Sintel (2010) WEBDL-1080p.mkv`), not the release name.
+  - [ ] Settings → VPN: the test runs when you open the page and shows today's IP and port.
+  - [ ] Restart EasyArr: if port forwarding stays "waiting" for more than ~4 minutes, it reconnects
+        by itself (VPN log: "reconnecting the VPN to ask again").
+  - [ ] Restore a backup onto this finished install: afterwards sign in to Jellyseerr with your
+        account; you are the admin (Settings visible), requests reach Sonarr/Radarr, and a search
+        in Radarr finds releases (no 401 in Radarr → System → Status).
+  - [ ] The home screen shows Jellyfin posters shortly after a restart.
+  - [ ] VPN log viewer: no `abc...xyz=` key parts.
+  - [ ] Backups: the list still has the backups of the earlier install after the next nightly backup.
+
 ### 2026-12-06 — Fix: "Jellyfin says there's no account" (Claude Code on the Mac)
 - Owner report. Checked on the owner's Umbrel (SSH, read-only): Jellyfin has one user, the wizard
   account; Jellyfin's log shows one denied login, for the username "EasyArr". A login with the
@@ -190,7 +240,7 @@ Copy from SPEC as they get resolved. Highest priority first:
   phone-size dialog, Copy on plain HTTP; v0.0.19 help search, "What's this?" section, screenshots;
   v0.0.8 wizard incl. "EasyArr notices a new search site", legal request (Sintel, CC-BY) →
   downloaded → imported → in Jellyfin within ~3 min.
-- **Bugs found (open):**
+- **Bugs found (all fixed in v0.0.22, see 2026-12-07):**
   1. Restore onto a running/finished install: Seerr keeps the old Jellyfin token → `jellyseerr.setup`
      401 `INVALID_AUTH_TOKEN`; Repair and restart don't fix it (fixed by hand: fresh Seerr config).
   2. After restore, Radarr/Sonarr indexers hold the backup's Prowlarr key, Prowlarr runs with the
