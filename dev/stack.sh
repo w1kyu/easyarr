@@ -473,7 +473,7 @@ arr_testall_ok() {
   # check() shows the last 20 lines of stderr.
   echo "first answer: ${first:0:2000}" >&2
   echo "last answer: ${out:0:2000}" >&2
-  docker logs --tail 300 "$(c "$app")" 2>&1 | grep -E '\|(Warn|Error|Fatal)\|' | tail -15 >&2 || true
+  docker logs --tail 300 "$(c "$app")" 2>&1 | grep -E '\[(Warn|Error|Fatal)\]|\|(Warn|Error|Fatal)\|' | tail -15 >&2 || true
   return 1
 }
 ledger_keys() {
