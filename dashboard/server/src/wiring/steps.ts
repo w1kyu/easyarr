@@ -22,7 +22,7 @@ import {
 import { QBITTORRENT_DEFAULTS, QbittorrentApi } from './services/qbittorrent.js';
 import { qualityProfileName, recyclarrConfig, type RecyclarrFiles } from './services/recyclarr.js';
 import { SabnzbdApi } from './services/sabnzbd.js';
-import { MEDIA_SERVER_NOT_CONFIGURED, SeerrClient } from './services/seerr.js';
+import { JELLYFIN, MEDIA_SERVER_NOT_CONFIGURED, SeerrClient } from './services/seerr.js';
 import { usenetIndexerPreset, usenetProviderPreset } from '@easyarr/shared';
 import {
   fieldValue,
@@ -822,6 +822,60 @@ export function buildSteps(deps: StepDeps): {
     return apiKey;
   };
 
+  /**
+   * Seerr's link to Jellyfin after a restore onto a set-up install (owner test 2026-11-27, D-090).
+   * The restored Jellyfin database has the backup's users and API keys, so (1) Seerr's admin still
+   * points to the Jellyfin user id of the install before, and (2) the "Seerr" API key Seerr uses
+   * is gone: Jellyfin refuses it, and every library sync fails with 401 INVALID_AUTH_TOKEN.
+   * (1) Seerr has no route to change a user's Jellyfin id; its setup login does it ("editing admin
+   *     user") while the media server type is "not configured". That login also makes a new
+   *     Jellyfin API key and clears Seerr's Jellyfin host, which EasyArr then writes back.
+   * (2) A key Jellyfin refuses is replaced with Jellyfin's newest "Seerr" key (made if missing).
+   * Only for Seerr's link to EasyArr's Jellyfin; (1) only when the admin's Jellyfin user is gone
+   * (an admin the user linked to another existing Jellyfin user stays as it is).
+   */
+  const repairSeerrJellyfin = async (ctx: StepContext, apiKey: string): Promise<void> => {
+    const s = seerr();
+    const j = jellyfin();
+    const linked = await s.jellyfinSettings(apiKey);
+    if (linked.ip !== containerName('jellyfin')) return; // pointed elsewhere by the user
+    const jfKey = await jellyfinKey(ctx);
+    const { username, password } = await deps.account();
+    const admin = await s.user(apiKey, 1);
+    const users = await j.users(jfKey);
+    const norm = (id: string) => id.replace(/-/g, '').toLowerCase();
+    const adminId = admin.jellyfinUserId ? norm(admin.jellyfinUserId) : null;
+    if (
+      adminId &&
+      !users.some((u) => norm(u.Id) === adminId) &&
+      users.some((u) => u.Name.toLowerCase() === username.toLowerCase())
+    ) {
+      ctx.log?.warn(
+        "Seerr's admin points to a Jellyfin user from before the restore; linking again",
+      );
+      await s.setMediaServerType(apiKey, MEDIA_SERVER_NOT_CONFIGURED);
+      try {
+        await s.loginWithJellyfin(username, password, 'relink');
+      } catch (err) {
+        await s.setMediaServerType(apiKey, JELLYFIN); // as before: Seerr keeps working
+        throw err;
+      }
+      await s.setJellyfinSettings(apiKey, {
+        ip: linked.ip,
+        port: linked.port,
+        useSsl: linked.useSsl ?? false,
+        urlBase: linked.urlBase ?? '',
+      });
+      ctx.changed();
+      return;
+    }
+    if (linked.apiKey && (await j.keyWorks(linked.apiKey))) return;
+    ctx.log?.warn('Jellyfin refuses the API key Seerr uses; giving Seerr a working one');
+    const { key } = await j.ensureApiKey(jfKey, 'Seerr');
+    await s.setJellyfinSettings(apiKey, { apiKey: key });
+    ctx.changed();
+  };
+
   const jellyseerrSetup: WiringStep = {
     id: 'jellyseerr.setup',
     service: 'jellyseerr',
@@ -835,6 +889,7 @@ export function buildSteps(deps: StepDeps): {
     async run(ctx) {
       const apiKey = await seerrKey(ctx);
       const s = seerr();
+      await repairSeerrJellyfin(ctx, apiKey);
       // Movies + shows libraries: enabled once each; a library the user switches off stays off.
       for (const lib of await s.syncLibraries(apiKey)) {
         await ctx.once(`jellyseerr.library.${lib.id}`, async () => {

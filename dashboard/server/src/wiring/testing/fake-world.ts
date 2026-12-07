@@ -223,6 +223,9 @@ export class FakeServarr {
       });
       return [201, this.commands.add({ name: 'Backup', status: 'completed' })];
     }
+    if (res === 'command' && m === 'POST') {
+      return [201, this.commands.add({ ...(body as Json), status: 'completed' })];
+    }
     if (res === 'command' && m === 'GET' && id) {
       const c = this.commands.items.find((x) => x['id'] === Number(id));
       return c ? [200, c] : [404, ''];
@@ -423,6 +426,8 @@ export class World {
   jf = {
     wizardDone: false,
     user: null as null | { name: string; pw: string },
+    /** The user's id: a restored database brings back the id of the install it came from. */
+    userId: 'u1',
     keys: [] as Json[],
     libs: [] as Json[],
     encoding: { HardwareAccelerationType: 'none', Other: 1 } as Json,
@@ -447,6 +452,8 @@ export class World {
    * the same folder (D-070). Unset = Backup/Create fails like a missing folder.
    */
   jfBackupsDir: string | null = null;
+  /** EasyArr's account (a restore brings back the backup's). */
+  accountName = 'owner';
   seerr = {
     type: 4,
     initialized: false,
@@ -456,6 +463,12 @@ export class World {
     libs: [{ id: 'lib1', name: 'Movies', enabled: false, type: 'movie' }] as Json[],
     sonarr: new Collection(),
     radarr: new Collection(),
+    /** settings.jellyfin: host + the Jellyfin API key Seerr made for itself. */
+    jellyfin: { ip: '', port: 8096, useSsl: false, urlBase: '', apiKey: '' } as Json,
+    /** User 1 (admin): the Jellyfin user it is linked to. */
+    admin: null as null | { jellyfinUserId: string; jellyfinUsername: string },
+    /** Who the last Jellyfin login signed in as (1 = admin, 2 = a new non-admin user). */
+    session: 0,
   };
   cu = {
     setup: false,
@@ -683,7 +696,7 @@ export class World {
     }
     if (path === '/Users/AuthenticateByName') {
       return this.jf.user?.name === b['Username'] && this.jf.user?.pw === b['Pw']
-        ? [200, { AccessToken: 'session', User: { Id: 'u1', Name: b['Username'] } }]
+        ? [200, { AccessToken: 'session', User: { Id: this.jf.userId, Name: b['Username'] } }]
         : [401, ''];
     }
     if (!authed) return [401, ''];
@@ -745,11 +758,11 @@ export class World {
       return [204, undefined];
     }
     if (path === '/Users' && m === 'GET')
-      return [200, this.jf.user ? [{ Id: 'u1', Name: this.jf.user.name }] : []];
-    if (path === '/Users/u1' && m === 'GET')
-      return [200, { Id: 'u1', Configuration: this.jf.userConfig }];
+      return [200, this.jf.user ? [{ Id: this.jf.userId, Name: this.jf.user.name }] : []];
+    if (path === `/Users/${this.jf.userId}` && m === 'GET')
+      return [200, { Id: this.jf.userId, Configuration: this.jf.userConfig }];
     if (path === '/Users/Configuration' && m === 'POST') {
-      if (q.get('userId') !== 'u1') return [404, ''];
+      if (q.get('userId') !== this.jf.userId) return [404, ''];
       this.jf.userConfig = b; // replaces the whole object, like Jellyfin
       return [204, undefined];
     }
@@ -783,17 +796,56 @@ export class World {
     const b = body as Json;
     if (path === '/api/v1/settings/public')
       return [200, { initialized: this.seerr.initialized, mediaServerType: this.seerr.type }];
+    // Seerr v3.5.1 server/routes/auth.ts POST /jellyfin.
     if (path === '/api/v1/auth/jellyfin') {
-      if (this.seerr.type === 4 && !b['hostname']) return [500, { message: 'no hostname' }];
-      if (this.seerr.type !== 4 && b['hostname'])
-        return [500, { message: 'hostname already configured' }];
+      const sj = this.seerr.jellyfin;
+      if (sj['ip'] !== '' && b['hostname'])
+        return [500, { error: 'Jellyfin hostname already configured' }];
+      if (sj['ip'] === '' && !b['hostname']) return [500, { error: 'No hostname provided.' }];
       if (this.jf.user?.name !== b['username'] || this.jf.user?.pw !== b['password'])
-        return [401, { message: 'bad login' }];
-      this.seerr.type = 2;
-      return [200, { id: 1 }];
+        return [401, { message: 'INVALID_CREDENTIALS' }];
+      if (this.seerr.type === 4) {
+        if (b['serverType'] !== 2) return [500, { message: 'NO_ADMIN_USER' }];
+        // Creates (or edits) admin user 1, makes a Jellyfin API key "Seerr", stores the host
+        // from the body (blank when none was sent).
+        this.seerr.admin = {
+          jellyfinUserId: this.jf.userId,
+          jellyfinUsername: b['username'] as string,
+        };
+        const key = `jf-key-${this.jf.keys.length + 1}`;
+        this.jf.keys.push({ AppName: 'Seerr', AccessToken: key, DateCreated: '2026-11-02' });
+        this.seerr.jellyfin = {
+          ...sj,
+          ip: (b['hostname'] as string | undefined) ?? '',
+          port: (b['port'] as number | undefined) ?? 8096,
+          apiKey: key,
+        };
+        this.seerr.type = 2;
+        this.seerr.session = 1;
+        return [200, { id: 1 }];
+      }
+      // Users are found by their Jellyfin user id; an unknown id becomes a new, non-admin user.
+      this.seerr.session = this.seerr.admin?.jellyfinUserId === this.jf.userId ? 1 : 2;
+      return [200, { id: this.seerr.session }];
     }
-    const ok = h.get('cookie') === 'connect.sid=abc' || h.get('x-api-key') === this.seerr.apiKey;
+    const ok =
+      (h.get('cookie') === 'connect.sid=abc' && this.seerr.session === 1) ||
+      h.get('x-api-key') === this.seerr.apiKey;
     if (!ok) return [403, ''];
+    const jfKeyOk = (key: unknown) => this.jf.keys.some((k) => k['AccessToken'] === key);
+    if (path === '/api/v1/settings/main' && m === 'POST') {
+      Object.assign(this.seerr, b['mediaServerType'] ? { type: b['mediaServerType'] } : {});
+      return [200, {}];
+    }
+    if (path === '/api/v1/settings/jellyfin') {
+      if (m === 'GET') return [200, this.seerr.jellyfin];
+      // Tests Jellyfin's /System/Info with the merged settings before it saves.
+      const next = { ...this.seerr.jellyfin, ...b };
+      if (next['ip'] === '' || !jfKeyOk(next['apiKey'])) return [401, { message: 'INVALID_URL' }];
+      this.seerr.jellyfin = next;
+      return [200, {}];
+    }
+    if (path === '/api/v1/user/1') return [200, { id: 1, ...this.seerr.admin }];
     if (path === '/api/v1/settings/main') {
       if (this.seerr.refuseNextSession) {
         this.seerr.refuseNextSession = false;
@@ -801,7 +853,10 @@ export class World {
       }
       return [200, { apiKey: this.seerr.apiKey }];
     }
-    if (path === '/api/v1/settings/jellyfin/library/sync') return [200, this.seerr.libs];
+    if (path === '/api/v1/settings/jellyfin/library/sync') {
+      if (!jfKeyOk(this.seerr.jellyfin['apiKey'])) return [401, { message: 'INVALID_AUTH_TOKEN' }];
+      return [200, this.seerr.libs];
+    }
     if (path.startsWith('/api/v1/settings/jellyfin/library/')) {
       const lib = this.seerr.libs.find((l) => l['id'] === path.split('/').pop());
       if (lib) lib['enabled'] = true;
@@ -943,7 +998,7 @@ export class World {
       saveKey: async (name, value) => {
         this.keys[name] = value;
       },
-      account: async () => ({ username: 'owner', password: 'correct horse' }),
+      account: async () => ({ username: this.accountName, password: 'correct horse' }),
       gpu: async () => ({ vendor: 'intel', device: '/dev/dri/renderD128' }),
       usenetSecret: async (kind, id) => this.usenetSecrets[kind][id],
       fetch: this.fetch,

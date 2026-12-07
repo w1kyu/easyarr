@@ -134,11 +134,11 @@ export class JellyfinClient {
     }
   }
 
-  /** EasyArr's own API key: reuse the newest one named "EasyArr", else create one. */
-  async ensureApiKey(token: string): Promise<{ key: string; created: boolean }> {
+  /** An app's API key (EasyArr's own by default): reuse the newest one named `app`, else create one. */
+  async ensureApiKey(token: string, app = 'EasyArr'): Promise<{ key: string; created: boolean }> {
     const find = async () => {
       const keys = await this.http.json('/Auth/Keys', keysSchema, { headers: this.auth(token) });
-      return keys.Items.filter((k) => k.AppName === 'EasyArr').sort((a, b) =>
+      return keys.Items.filter((k) => k.AppName === app).sort((a, b) =>
         String(b.DateCreated ?? '').localeCompare(String(a.DateCreated ?? '')),
       )[0]?.AccessToken;
     };
@@ -146,7 +146,7 @@ export class JellyfinClient {
     if (existing) return { key: existing, created: false };
     await this.http.json('/Auth/Keys', undefined, {
       method: 'POST',
-      query: { app: 'EasyArr' },
+      query: { app },
       headers: this.auth(token),
     });
     const key = await find();
@@ -225,13 +225,14 @@ export class JellyfinClient {
     });
   }
 
+  users(apiKey: string): Promise<{ Id: string; Name: string }[]> {
+    return this.http.json('/Users', z.array(z.looseObject({ Id: z.string(), Name: z.string() })), {
+      headers: this.auth(apiKey),
+    });
+  }
+
   async userByName(apiKey: string, name: string): Promise<{ Id: string } | undefined> {
-    const users = await this.http.json(
-      '/Users',
-      z.array(z.looseObject({ Id: z.string(), Name: z.string() })),
-      { headers: this.auth(apiKey) },
-    );
-    return users.find((u) => u.Name.toLowerCase() === name.toLowerCase());
+    return (await this.users(apiKey)).find((u) => u.Name.toLowerCase() === name.toLowerCase());
   }
 
   /**

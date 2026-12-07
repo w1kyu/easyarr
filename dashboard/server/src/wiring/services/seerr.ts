@@ -7,7 +7,7 @@ import { HttpClient, ServiceError } from '../http.js';
  * EasyArr uses Seerr's API key (X-Api-Key acts as user 1).
  */
 export const MEDIA_SERVER_NOT_CONFIGURED = 4;
-const JELLYFIN = 2;
+export const JELLYFIN = 2;
 
 const publicSettingsSchema = z.object({
   initialized: z.boolean(),
@@ -37,6 +37,22 @@ const testResultSchema = z.object({
   rootFolders: z.array(z.object({ id: z.number(), path: z.string() })),
 });
 
+// GET /settings/jellyfin returns the stored Jellyfin API key unmasked (admin only).
+const jellyfinSettingsSchema = z.looseObject({
+  ip: z.string(),
+  port: z.number(),
+  useSsl: z.boolean().nullish(),
+  urlBase: z.string().nullish(),
+  apiKey: z.string().nullish(),
+});
+export type SeerrJellyfinSettings = z.infer<typeof jellyfinSettingsSchema>;
+
+const userSchema = z.looseObject({
+  id: z.number(),
+  jellyfinUserId: z.string().nullish(),
+  jellyfinUsername: z.string().nullish(),
+});
+
 export interface ServarrTarget {
   hostname: string;
   port: number;
@@ -63,14 +79,18 @@ export class SeerrClient {
   /**
    * Logs in with the Jellyfin account and returns the session cookie. On first run (`firstRun`)
    * this creates Seerr's admin and connects Jellyfin; sending the host again later is an error.
+   * `'relink'`: while the media server type is "not configured", Seerr links admin user 1 to this
+   * Jellyfin account again and makes a new Jellyfin API key (auth.ts "editing admin user").
    */
   async loginWithJellyfin(
     username: string,
     password: string,
-    jellyfin: { hostname: string; port: number } | null,
+    jellyfin: { hostname: string; port: number } | 'relink' | null,
   ): Promise<string> {
     const body: Record<string, unknown> = { username, password };
-    if (jellyfin) {
+    if (jellyfin === 'relink') {
+      body['serverType'] = JELLYFIN;
+    } else if (jellyfin) {
       Object.assign(body, {
         hostname: jellyfin.hostname,
         port: jellyfin.port,
@@ -191,6 +211,43 @@ export class SeerrClient {
       method: 'PUT',
       headers: { 'x-api-key': apiKey },
       body: rest,
+    });
+  }
+
+  /** Seerr's Jellyfin connection, including the Jellyfin API key it uses. */
+  jellyfinSettings(apiKey: string): Promise<SeerrJellyfinSettings> {
+    return this.http.json('/api/v1/settings/jellyfin', jellyfinSettingsSchema, {
+      headers: { 'x-api-key': apiKey },
+    });
+  }
+
+  /**
+   * Changes Seerr's Jellyfin connection (merged into the stored one). Seerr first asks Jellyfin's
+   * /System/Info with the result and saves nothing if that fails. Seerr's own settings page sends
+   * `apiKey` the same way (SettingsJellyfin.tsx).
+   */
+  async setJellyfinSettings(
+    apiKey: string,
+    body: { ip?: string; port?: number; useSsl?: boolean; urlBase?: string; apiKey?: string },
+  ): Promise<void> {
+    await this.http.json('/api/v1/settings/jellyfin', undefined, {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey },
+      body,
+    });
+  }
+
+  user(apiKey: string, id: number) {
+    return this.http.json(`/api/v1/user/${String(id)}`, userSchema, {
+      headers: { 'x-api-key': apiKey },
+    });
+  }
+
+  async setMediaServerType(apiKey: string, type: number): Promise<void> {
+    await this.http.json('/api/v1/settings/main', undefined, {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey },
+      body: { mediaServerType: type },
     });
   }
 

@@ -188,6 +188,48 @@ describe('wiring steps', () => {
     expect(world.keys['jellyseerr']).toBe('seerr-key');
   });
 
+  it('links Seerr to Jellyfin again after a restore from another install (D-090)', async () => {
+    const { world: w, run } = setup();
+    await run();
+    const jellyfinHost = w.seerr.jellyfin['ip'];
+    // Jellyfin's database now comes from the backup: another user id, the old install's keys.
+    w.jf.userId = 'u9';
+    if (w.jf.user) w.jf.user.name = 'owner-before'; // the backup's account may have another name
+    w.accountName = 'owner-before';
+    w.jf.keys = [
+      { AppName: 'EasyArr', AccessToken: 'old-easyarr-key', DateCreated: '2026-10-01' },
+      { AppName: 'Seerr', AccessToken: 'old-seerr-key', DateCreated: '2026-10-01' },
+    ];
+    const r = await run();
+    expect(r.failed).toEqual([]);
+    expect(w.seerr.admin?.jellyfinUserId).toBe('u9');
+    expect(w.seerr.type).toBe(2);
+    expect(w.seerr.jellyfin['ip']).toBe(jellyfinHost);
+    expect(w.jf.keys.map((k) => k['AccessToken'])).toContain(w.seerr.jellyfin['apiKey']);
+    // The owner signs in to Seerr as its admin, not as a new user.
+    const login = w.jellyseerr(
+      'POST',
+      '/api/v1/auth/jellyfin',
+      new URLSearchParams(),
+      { username: w.jf.user?.name, password: w.jf.user?.pw },
+      new Headers(),
+    );
+    expect(login).toEqual([200, { id: 1 }]);
+    expect((await run()).changes).toBe(0);
+  });
+
+  it('gives Seerr a working Jellyfin key when Jellyfin refuses the one it has (D-090)', async () => {
+    const { world: w, run } = setup();
+    await run();
+    w.jf.keys = w.jf.keys.filter((k) => k['AppName'] !== 'Seerr');
+    const r = await run();
+    expect(r.failed).toEqual([]);
+    const seerrKeys = w.jf.keys.filter((k) => k['AppName'] === 'Seerr');
+    expect(seerrKeys.map((k) => k['AccessToken'])).toEqual([w.seerr.jellyfin['apiKey']]);
+    expect(w.seerr.admin?.jellyfinUserId).toBe('u1');
+    expect((await run()).changes).toBe(0);
+  });
+
   it('fills in a missing Seerr link URL once (older installs) and keeps one the user set', async () => {
     const { world: w, store, run } = setup();
     await run();
