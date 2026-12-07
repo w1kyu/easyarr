@@ -458,8 +458,8 @@ export class World {
     type: 4,
     initialized: false,
     apiKey: 'seerr-key',
-    /** The first session after the first sign-in is refused once (seen after a restore, CI). */
-    refuseNextSession: false,
+    /** How many sessions Seerr refuses after the first sign-in (seen after a restore, CI). */
+    refuseSessions: 0,
     libs: [{ id: 'lib1', name: 'Movies', enabled: false, type: 'movie' }] as Json[],
     sonarr: new Collection(),
     radarr: new Collection(),
@@ -847,8 +847,8 @@ export class World {
     }
     if (path === '/api/v1/user/1') return [200, { id: 1, ...this.seerr.admin }];
     if (path === '/api/v1/settings/main') {
-      if (this.seerr.refuseNextSession) {
-        this.seerr.refuseNextSession = false;
+      if (this.seerr.refuseSessions > 0 && !h.get('x-api-key')) {
+        this.seerr.refuseSessions--;
         return [403, { message: 'You do not have permission to access this endpoint' }];
       }
       return [200, { apiKey: this.seerr.apiKey }];

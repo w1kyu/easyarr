@@ -179,13 +179,22 @@ describe('wiring steps', () => {
     expect(Object.values(w.cu.seekerInstances).every((i) => i['enabled'] === true)).toBe(true);
   });
 
-  it('signs in to Seerr again when it refuses the very first session', async () => {
+  it('signs in to Seerr again while it refuses the first sessions', async () => {
     const world = new World();
-    world.seerr.refuseNextSession = true;
+    world.seerr.refuseSessions = 3;
     const { run } = setup(world);
     const r = await run();
     expect(r.failed).toEqual([]);
     expect(world.keys['jellyseerr']).toBe('seerr-key');
+  });
+
+  it('gives up on Seerr after four more sign-ins', async () => {
+    const world = new World();
+    world.seerr.refuseSessions = 5;
+    const { run } = setup(world);
+    const r = await run();
+    expect(r.failed).toMatchObject([{ step: 'jellyseerr.setup' }]);
+    expect(world.keys['jellyseerr']).toBeUndefined();
   });
 
   it('links Seerr to Jellyfin again after a restore from another install (D-090)', async () => {

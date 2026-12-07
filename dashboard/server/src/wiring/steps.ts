@@ -807,16 +807,24 @@ export function buildSteps(deps: StepDeps): {
       firstRun ? { hostname: containerName('jellyfin'), port: 8096 } : null,
     );
     if (firstRun) ctx.changed();
+    // Seen in CI right after Seerr's very first sign-in (fresh Seerr after a restore): Seerr
+    // refused the new admin's session, sometimes also the session of a sign-in 2 s later. Seerr is
+    // set up by then, so a later sign-in gets a good session. Up to 4 more, ~37 s in total.
+    const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const waits = firstRun ? [2000, 5000, 10_000, 20_000] : [];
+    let session = cookie;
     let apiKey: string;
-    try {
-      apiKey = await s.apiKey(cookie);
-    } catch (err) {
-      // Seen once right after Seerr's very first sign-in (fresh Seerr after a restore): the new
-      // admin's session was refused. A second sign-in (Seerr is set up by then) gets a good one.
-      if (!(firstRun && err instanceof ServiceError && err.code === 'auth')) throw err;
-      ctx.log?.warn('Seerr refused the first session; signing in again');
-      await (deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms))))(2000);
-      apiKey = await s.apiKey(await s.loginWithJellyfin(username, password, null));
+    for (let attempt = 0; ; attempt++) {
+      try {
+        apiKey = await s.apiKey(session);
+        break;
+      } catch (err) {
+        const wait = waits[attempt];
+        if (wait === undefined || !(err instanceof ServiceError && err.code === 'auth')) throw err;
+        ctx.log?.warn(`Seerr refused the session; signing in again in ${wait / 1000} s`);
+        await sleep(wait);
+        session = await s.loginWithJellyfin(username, password, null);
+      }
     }
     await deps.saveKey('jellyseerr', apiKey);
     return apiKey;
