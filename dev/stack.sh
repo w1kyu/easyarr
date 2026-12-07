@@ -476,6 +476,53 @@ PY
 }
 same() { [[ "$1" == "$2" ]]; }
 
+# Restores the uploaded backup (password Backup-Pass-2026) and prints each step.
+run_restore() { # <stream file>
+  curl -sS -N -m 1800 -X POST -H 'content-type: application/json' \
+    -d '{"source":{"kind":"upload"},"password":"Backup-Pass-2026"}' \
+    http://localhost:39000/api/backup/restore >"$1"
+  python3 - "$1" <<'PY'
+import json, sys
+for line in open(sys.argv[1]):
+    if line.startswith("data: "):
+        e = json.loads(line[6:])
+        if e.get("type") == "step" and e["state"] != "running":
+            err = e.get("error") or {}
+            print(f"   {e['state']:7} {e['step']:12} {e.get('note', '')} {' — '.join([err.get('message', ''), *err.get('details', [])]) if err else ''}")
+        elif e.get("type") in ("end", "error"):
+            print(f"   {e}")
+PY
+}
+# Seerr asks Jellyfin for its libraries with the Jellyfin key Seerr stored (401 when it is gone).
+seerr_library_sync_ok() {
+  local out
+  out="$(curl -fsS -m 60 -X POST -H "X-Api-Key: $(secret_key jellyseerr)" \
+    http://localhost:39055/api/v1/settings/jellyfin/library/sync)"
+  grep -q '"id"' <<<"$out"
+}
+# Seerr's admin (user 1) is linked to a Jellyfin user id that Jellyfin has.
+seerr_admin_linked() {
+  local admin users
+  admin="$(curl -fsS -m 20 -H "X-Api-Key: $(secret_key jellyseerr)" http://localhost:39055/api/v1/user/1)"
+  users="$(jellyfin_get /Users)"
+  python3 -c '
+import json, sys
+a = json.loads(sys.argv[1]); users = json.loads(sys.argv[2])
+n = lambda s: (s or "").replace("-", "").lower()
+sys.exit(0 if a.get("jellyfinUserId") and any(n(u["Id"]) == n(a["jellyfinUserId"]) for u in users) else 1)
+' "$admin" "$users"
+}
+prowlarr_forced_sync_done() {
+  local out
+  out="$(arr_get prowlarr 9696 /api/v1/command)"
+  python3 -c '
+import json, sys
+c = json.load(sys.stdin)
+sys.exit(0 if any(x.get("name") == "ApplicationIndexerSync" and (x.get("body") or {}).get("forceSync")
+                  and x.get("status") == "completed" for x in c) else 1)
+' <<<"$out"
+}
+
 backuptest() {
   local api=http://localhost:39000/api dir before_ledger before_clients before_libs
   dir="$(mktemp -d)"
@@ -513,19 +560,7 @@ backuptest() {
   wrong="$(curl -sS -m 120 -H 'content-type: application/json' \
     -d '{"source":{"kind":"upload"},"password":"wrong-password"}' "$api/backup/inspect")"
   check "a wrong password says so" ok grep -q '"wrong_password"' <<<"$wrong"
-  curl -sS -N -m 1800 -X POST -H 'content-type: application/json' \
-    -d '{"source":{"kind":"upload"},"password":"Backup-Pass-2026"}' "$api/backup/restore" >"$dir/restore.sse"
-  python3 - "$dir/restore.sse" <<'PY'
-import json, sys
-for line in open(sys.argv[1]):
-    if line.startswith("data: "):
-        e = json.loads(line[6:])
-        if e.get("type") == "step" and e["state"] != "running":
-            err = e.get("error") or {}
-            print(f"   {e['state']:7} {e['step']:12} {e.get('note', '')} {' — '.join([err.get('message', ''), *err.get('details', [])]) if err else ''}")
-        elif e.get("type") in ("end", "error"):
-            print(f"   {e}")
-PY
+  run_restore "$dir/restore.sse"
   for step in easyarr sonarr radarr lidarr prowlarr jellyfin connections; do
     check "restore step $step" ok same "$(restore_step_state "$dir/restore.sse" "$step")" 'done'
   done
@@ -555,7 +590,40 @@ PY
   check "qBittorrent has the tv/movies/music categories" ok qbittorrent_has_categories
   check "init stays idempotent after a restore" ok init_is_idempotent
 
-  rm -rf "$dir" "$again"
+  echo "== Restore onto an install that is already set up (owner test 2026-11-27, D-090, D-091)"
+  # Another account and its own Jellyfin user, Seerr admin and Prowlarr key: the restore brings
+  # back the backup's Jellyfin users and keys and the backup's indexers in Sonarr/Radarr/Lidarr.
+  compose down
+  docker run --rm -v "${UMBREL_ROOT}:/umbrel" "${BUSYBOX}" rm -rf "/umbrel/app-data/${APP_ID}"
+  install_package
+  compose up -d
+  wait_healthy 900
+  local second
+  second="$(mktemp)"
+  json_post() { curl -fsS -m 20 -H 'content-type: application/json' -d "$2" "$api/$1" >/dev/null; }
+  check "second install: welcome" ok json_post wizard/welcome '{"started":true}'
+  check "second install: system check" ok json_post wizard/system '{"acknowledgedProblems":true}'
+  # Test fixture, not a real secret.
+  check "second install: another account" ok json_post wizard/account '{"username":"second","password":"Other-Install-Pass-8"}'
+  check "second install: download method" ok json_post wizard/download '{"method":"both"}'
+  wiring_run "$second"
+  check "second install: every wiring step worked (except offline: $OFFLINE_STEPS)" ok test -z "$(wiring_failed_steps "$second")"
+  check "second install: the request page is set up" ok url_has http://localhost:39055/api/v1/settings/public '"initialized":true'
+  check "upload the backup again" ok curl -fsS -m 120 -o /dev/null -X POST -H 'content-type: application/octet-stream' \
+    -H 'x-easyarr-upload: 1' --data-binary "@$dir/backup.easyarr" "$api/backup/upload"
+  run_restore "$dir/restore2.sse"
+  for step in easyarr sonarr radarr lidarr prowlarr jellyfin connections; do
+    check "restore onto a set-up install: step $step" ok same "$(restore_step_state "$dir/restore2.sse" "$step")" 'done'
+  done
+  wiring_run "$second"
+  check "wiring check: every step worked (except offline: $OFFLINE_STEPS)" ok test -z "$(wiring_failed_steps "$second")"
+  check "same wiring ledger as the backup" ok same "$(ledger_keys)" "$before_ledger"
+  check "Seerr reads Jellyfin's libraries (its Jellyfin key works)" ok seerr_library_sync_ok
+  check "Seerr's admin is a Jellyfin user that exists" ok seerr_admin_linked
+  check "Prowlarr wrote its indexers into the apps again (forced sync)" ok prowlarr_forced_sync_done
+  check "Prowlarr's apps pass their test (keys fixed)" ok arr_testall_ok prowlarr 9696 /api/v1/applications
+
+  rm -rf "$dir" "$again" "$second"
   if [[ $fail -ne 0 ]]; then
     echo "BACKUP TEST FAILED"
     return 1

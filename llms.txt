@@ -1957,6 +1957,16 @@ Some devices don't understand `umbrel.local`. Use your Umbrel's IP address inste
 Away from home, Jellyfin only works through Tailscale, see
 [Remote access with Tailscale](https://github.com/w1kyu/easyarr/blob/main/docs/remote-access-tailscale.md).
 
+### "Open in Sonarr" in Jellyseerr doesn't open
+
+Jellyseerr's **Open in Sonarr** and **Open in Radarr** buttons go to `umbrel.local`. Jellyseerr
+can store only one address for each app, so the buttons don't work when you opened Jellyseerr
+through an IP address or through Tailscale. Open Sonarr or Radarr from the EasyArr home screen
+instead.
+
+The buttons show up only after Jellyseerr's daily check of Sonarr and Radarr. A new request may
+have no button for up to a day. That's normal.
+
 ### Videos stop and buffer
 
 Your Umbrel may have to convert the video while it plays (**transcoding**), which needs a lot of
