@@ -34,7 +34,8 @@ releaseNotes: >-
   working. The first automatic backup comes the day after install and never deletes backups of an
   earlier install. EasyArr reconnects the VPN when port forwarding gets no port. Settings → VPN tests
   the VPN again when you open it. Jellyfin posters and a slow Jellyfin after a reinstall show
-  correctly. The VPN log no longer shows parts of your VPN key.
+  correctly. The VPN log no longer shows parts of your VPN key. Bazarr no longer fails at random
+  to save its settings.
 
 developer: w1kyu
 website: https://github.com/w1kyu/easyarr

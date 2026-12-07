@@ -454,10 +454,23 @@ jellyfin_get() {
   curl -fsS -m 15 -H "Authorization: MediaBrowser Token=\"$(secret_key jellyfin)\"" "http://localhost:39096$1"
 }
 # Every provider of that kind passes the app's own connection test (keys are right).
+# Servarr answers /testall with 400 + the results when one test fails, so no `curl -f` here: print
+# the answer. Tries 5 times, 20 s apart, because the apps can still be busy right after a restore
+# or a forced Prowlarr sync (slow arm64 runners).
 arr_testall_ok() {
-  local out
-  out="$(arr_post "$1" "$2" "$3/testall" '{}')"
-  python3 -c 'import json,sys; r=json.load(sys.stdin); bad=[x for x in r if not x.get("isValid")]; print(bad); sys.exit(1 if bad or not r else 0)' <<<"$out"
+  local app=$1 port=$2 path=$3 out
+  for _ in 1 2 3 4 5; do
+    # shellcheck disable=SC2016 # expanded inside the container
+    out="$(docker exec "$(c "$app")" sh -c \
+      'k=$(sed -n "s:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p" /config/config.xml); curl -sS -m 60 -X POST -H "X-Api-Key: $k" -H "content-type: application/json" -d "{}" "http://localhost:$0/apps/$1$2/testall"' \
+      "$port" "$app" "$path" 2>&1)" || true
+    if python3 -c 'import json,sys; r=json.load(sys.stdin); sys.exit(0 if r and all(x.get("isValid") for x in r) else 1)' <<<"$out" 2>/dev/null; then
+      return 0
+    fi
+    sleep 20
+  done
+  echo "     ${out:0:1500}"
+  return 1
 }
 ledger_keys() {
   curl -fsS -m 20 http://localhost:39000/api/wiring | python3 -c 'import json,sys; print(" ".join(sorted(e["key"] for e in json.load(sys.stdin)["ledger"])))'

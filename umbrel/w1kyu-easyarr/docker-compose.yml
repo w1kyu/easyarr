@@ -61,6 +61,10 @@ services:
   vpn:
     image: ghcr.io/w1kyu/easyarr-vpn:sha-b25bbf7@sha256:77e91cabd0c424d43c7216e284edaa70227f3de36d976897b059ad61629e5407
     restart: on-failure
+    # The apps that share this network also get this hostname. Without it, they get the random
+    # container ID, and Bazarr can't start or save its settings when that ID looks like a number
+    # (e.g. 123e45678901, D-092).
+    hostname: vpn
     cap_add:
       - NET_ADMIN
     devices:
