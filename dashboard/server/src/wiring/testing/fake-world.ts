@@ -131,7 +131,10 @@ export class FakeServarr {
       [`${this.app}.db`]: strToU8(JSON.stringify(db)),
     });
   }
-  /** POST /system/restart: a new process, which applies a pending restore first. */
+  /**
+   * POST /system/shutdown: the process exits and s6 starts a new one, which applies a pending
+   * restore first. (No /system/restart: EasyArr must not use it after a restore, D-093.)
+   */
   restart(): void {
     this.restarts += 1;
     this.startTime = new Date(Date.parse(this.startTime) + 60_000 * this.restarts).toISOString();
@@ -199,7 +202,7 @@ export class FakeServarr {
         return [200, { restartRequired: true }];
       }
     }
-    if (res === 'system' && id === 'restart' && m === 'POST') {
+    if (res === 'system' && id === 'shutdown' && m === 'POST') {
       this.restart();
       return [200, {}];
     }

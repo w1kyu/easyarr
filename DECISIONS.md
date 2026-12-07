@@ -468,3 +468,19 @@ Sources: Sonarr v4.0.20.3012 / Radarr v6.4.4.10685 `CustomFormats/Specifications
 ### D-092 — The VPN container has a fixed hostname (2026-12-07)
 **Decision:** The `vpn` service in the Umbrel compose sets `hostname: vpn`. The apps that share its network (`network_mode: service:vpn`) get the same hostname. Container names and DNS names don't change.
 **Why:** The `Umbrel app` arm64 run on 97fb2ce failed in `bazarr.setup`: `general.hostname must is_type_of <class 'str'> but it is inf`. Bazarr 1.6.2 sets `general.hostname` to `platform.node()` and checks that it is a string ([config.py](https://github.com/morpheus65535/bazarr/blob/8c68f16a1e12f8e7985baeb73fb4199b5149108a/bazarr/app/config.py#L89)). Without a hostname, that is the random 12-character container ID. Dynaconf (bundled with Bazarr) reads a default like `123e45678901` as a float (`inf`) and `123456789012` as an int (reproduced with Bazarr's own `libs/`), so saving settings fails for about 1 in 100 container starts, on real Umbrels too. With a fixed hostname, the default is always a string. An existing config whose stored hostname fails the check is reset to the default by Bazarr's start-up loop ([config.py](https://github.com/morpheus65535/bazarr/blob/8c68f16a1e12f8e7985baeb73fb4199b5149108a/bazarr/app/config.py#L539-L556)), so existing installs recover after the update.
+
+### D-093 — A Servarr restore ends with a shutdown, not a restart (2026-12-07)
+**Decision:** `ServarrNative.restore` calls `POST /system/shutdown` after the restore upload, not
+`/system/restart`. s6 in the linuxserver image starts the app again; EasyArr waits for the new
+`startTime` as before.
+**Why:** The `Umbrel app` arm64 run on 5af0b45 failed "Prowlarr's apps pass their test" after a
+restore onto a set-up install. Key fingerprints showed that Prowlarr's database still held the
+backup's keys for Sonarr and Radarr, but this install's key for Lidarr: `fixConnectionKeys` had
+written all three. Prowlarr (and Radarr/Lidarr) restart inside the same process and keep pooled
+SQLite connections to the database file that the restore deletes, so some writes after the restart
+go to the deleted file. Sonarr 4 spawns a second process while s6 also starts one (the "address
+already in use" seen in the logs). A shutdown ends the process (pools cleared), and s6 starts one
+clean process. Sources: Verified facts 2026-12-07.
+**Trade-off:** EasyArr relies on s6 to start the app again. The linuxserver `svc-<app>` services
+have no `finish` script, and the stack test proves the restart on both arches. If an app does not
+come back, the restore step fails with a timeout instead of losing data silently.

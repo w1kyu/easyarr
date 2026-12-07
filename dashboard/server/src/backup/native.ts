@@ -118,9 +118,12 @@ export class ServarrNative {
   }
 
   /**
-   * Uploads the zip (its config.xml re-keyed to this install's API key first, D-071), restarts the
-   * app and waits until the new process answers. Servarr's restart starts a new process inside the
-   * container, so the compose restart policy plays no part.
+   * Uploads the zip (its config.xml re-keyed to this install's API key first, D-071), shuts the
+   * app down and waits until the new process answers: s6 in the linuxserver image starts the app
+   * again, and the new process puts the restored database in place.
+   * Not Servarr's restart (D-093): Prowlarr, Radarr and Lidarr restart inside the same process and
+   * keep pooled SQLite connections to the database file the restore deletes, so some later writes
+   * (EasyArr's key fixes) are lost. Sonarr 4 starts a second process while s6 starts one too.
    */
   async restore(zip: Buffer, apiKey: string): Promise<void> {
     const c = this.client;
@@ -136,7 +139,7 @@ export class ServarrNative {
       body: form,
       timeoutMs: 10 * 60_000,
     });
-    await c.post('/system/restart', {}).catch((err: unknown) => {
+    await c.post('/system/shutdown', {}).catch((err: unknown) => {
       // The app may drop the connection while shutting down.
       if (!(err instanceof ServiceError && (err.code === 'unreachable' || err.code === 'timeout')))
         throw err;
