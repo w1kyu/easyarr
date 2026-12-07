@@ -134,6 +134,20 @@ describe('redactText: patterns from real service logs', () => {
     expect(red('PrivateKey yJ8sN2rQ4tV6wX8zA0bC2dE4fG6hI8jK0lM2nO4pQ0Y= bad')).toBe(
       `PrivateKey ${R('key')} bad`,
     );
+    // Gluetun's own half-masked keys (gosettings.ObfuscateKey), owner test 2026-11-27.
+    expect(red('|   |   ├── Private key: wOE...NA=')).toBe(`|   |   ├── Private key: ${R('key')}`);
+    expect(red('├── Pre-shared key: ab...yz')).toBe(`├── Pre-shared key: ${R('key')}`);
+    expect(red('├── Encrypted key: x/Q...k== (key passhrapse [set])')).toBe(
+      `├── Encrypted key: ${R('key')} (key passhrapse [set])`,
+    );
+    expect(red('DEBUG [wireguard] Wireguard client private key: a+b...c9=')).toBe(
+      `DEBUG [wireguard] Wireguard client private key: ${R('key')}`,
+    );
+    expect(red('├── Public IP API: ipinfo (token ab1...f9z)')).toBe(
+      `├── Public IP API: ipinfo (token ${R('key')})`,
+    );
+    // Ordinary text with dots stays.
+    expect(red('Connecting... done. Loading...')).toBe('Connecting... done. Loading...');
     expect(red('OPENVPN_PASSWORD="s3cr3t pass" OPENVPN_USER=p1234567')).toBe(
       `OPENVPN_PASSWORD="${R('password')} pass" OPENVPN_USER=${R('username')}`,
     );

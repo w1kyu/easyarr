@@ -7,7 +7,7 @@
  * 1. Known values: every secret, username and host EasyArr itself stores (API keys, passwords,
  *    VPN keys, Usenet hosts, …) is masked wherever it appears.
  * 2. Patterns: things EasyArr doesn't know but that look sensitive in any log line — `password=…`,
- *    `Authorization: …`, credentials in URLs, WireGuard keys, PEM blocks, long hex keys, e-mail
+ *    `Authorization: …`, credentials in URLs, WireGuard keys (also Gluetun's `abc...xyz`), PEM blocks, long hex keys, e-mail
  *    addresses, public IP addresses and the host names of external services.
  *
  * Pure string code: runs on the server (logs, diagnostics) and in the browser (the text the user
@@ -176,6 +176,11 @@ const QBT_KEY = /\bqbt_[A-Za-z0-9]{28}\b/g;
 const JWT = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
 /** WireGuard keys: 32 bytes base64 = 43 characters + "=". */
 const WG_KEY = /(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=(?![A-Za-z0-9+/=])/g;
+/**
+ * Gluetun prints secrets half-masked (`gosettings.ObfuscateKey`: up to 3 leading + 3 trailing
+ * characters, e.g. `Private key: wOE...NA=`). 6 of 44 characters still narrow the key down.
+ */
+const OBFUSCATED = /(?<=^|[\s(:=])[^\s.()]{1,3}\.\.\.[^\s.()]{1,3}(?=$|[\s),])/gm;
 /** Servarr/SABnzbd/Jellyfin API keys and tokens: 32+ hex digits (not image digests). */
 const HEX_KEY = /(?<![0-9a-f:])(?<!sha256:)(?<!sha1:)[0-9a-f]{32,}(?![0-9a-f])/gi;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
@@ -245,6 +250,7 @@ export function redactText(text: string, opts: RedactOptions = {}): string {
   out = out.replace(QBT_KEY, redacted('apikey'));
   out = out.replace(JWT, redacted('token'));
   out = out.replace(WG_KEY, redacted('key'));
+  out = out.replace(OBFUSCATED, redacted('key'));
   out = out.replace(HEX_KEY, redacted('token'));
   out = out.replace(EMAIL, redacted('email'));
   out = out.replace(URL_HOST, (m, scheme: string, host: string) => {
