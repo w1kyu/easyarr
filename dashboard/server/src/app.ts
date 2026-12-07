@@ -23,6 +23,7 @@ import { collectSystemInfo, diskSpace } from './system/check.js';
 import { VPN_LOG_MAX_BYTES, VpnFiles } from './vpn/files.js';
 import { GluetunClient } from './vpn/gluetun.js';
 import { proxyRoutes } from './proxy/routes.js';
+import { PortForwardRetry } from './vpn/pf-retry.js';
 import { PortSync, QbittorrentClient } from './vpn/port-sync.js';
 import { vpnRoutes } from './vpn/routes.js';
 import { VpnService } from './vpn/service.js';
@@ -64,6 +65,7 @@ export interface Services {
   lock: Mutex;
   vpn: VpnService;
   portSync: PortSync;
+  pfRetry?: PortForwardRetry;
   /** Un-pauses search sites after an outage (server.ts starts its timer). */
   indexers?: IndexerHealer;
   /** Searches again for missing movies/episodes (server.ts starts its timer, D-067). */
@@ -104,9 +106,10 @@ export function createServices(
     baseUrl: config.gluetunUrl ?? 'http://127.0.0.1:8000',
     apiKey: async () => (await secretsStore(config.stateDir).load()).value.apiKeys['gluetun'],
   });
+  const vpnFiles = new VpnFiles(config.vpnDir ?? path.join(config.stateDir, 'vpn'));
   const vpn = new VpnService({
     stateDir: config.stateDir,
-    files: new VpnFiles(config.vpnDir ?? path.join(config.stateDir, 'vpn')),
+    files: vpnFiles,
     gluetun,
     lock,
     homeIpUrls: config.homeIpUrls ?? [],
@@ -117,6 +120,11 @@ export function createServices(
     new QbittorrentClient(config.qbittorrentUrl ?? 'http://127.0.0.1:8090'),
     logger,
   );
+  const pfRetry = new PortForwardRetry({
+    status: () => vpn.status(),
+    reload: () => vpnFiles.requestReload(),
+    ...(logger ? { log: logger } : {}),
+  });
   const canReach = async () => {
     const { connection } = await vpn.status();
     if (connection === 'connected') return true;
@@ -176,7 +184,7 @@ export function createServices(
     collectSystemInfo: collect,
     ...(logger ? { log: logger } : {}),
   });
-  return { lock, vpn, portSync, indexers, recheck, stuck, wiring, backup };
+  return { lock, vpn, portSync, pfRetry, indexers, recheck, stuck, wiring, backup };
 }
 
 export interface BuildAppOptions {

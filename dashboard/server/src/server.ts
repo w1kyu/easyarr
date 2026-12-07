@@ -26,6 +26,7 @@ export async function startServer(config: ServeConfig): Promise<void> {
   const app = await buildApp({ config, logger: log, services, logBuffer });
   // Keep qBittorrent's port equal to the VPN's forwarded port (SPEC §5.4).
   services.portSync.start();
+  services.pfRetry?.start();
   // Search sites paused after an outage come back within minutes, not hours.
   services.indexers?.start();
   // Monitored movies/episodes that never started downloading get searched again (D-067).
@@ -50,6 +51,7 @@ export async function startServer(config: ServeConfig): Promise<void> {
   const close = async (signal: string) => {
     log.info({ signal }, 'shutting down');
     services.portSync.stop();
+    services.pfRetry?.stop();
     services.indexers?.stop();
     services.recheck?.stop();
     services.stuck?.stop();

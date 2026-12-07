@@ -72,6 +72,10 @@ private trackers.
 
 Without port forwarding, torrents still work — just slower.
 
+If the VPN is connected but still shows **Waiting for a port** after 3 minutes, EasyArr reconnects
+the VPN to ask again (at most 3 times, then again after 6 hours). If it never gets a port, check
+that your plan and the chosen location support port forwarding.
+
 ## Which provider?
 
 This isn't a ranking. Every provider below works with EasyArr. If you use torrents, port
