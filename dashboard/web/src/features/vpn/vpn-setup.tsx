@@ -66,9 +66,16 @@ function initialForm(provider: VpnProvider, saved: VpnConfigView | null): FormSt
 
 /**
  * VPN setup (SPEC §9.1): pick a provider, follow its guide next to the form, connect, test.
- * Used by wizard step 5 and (later) Settings → VPN.
+ * Used by wizard step 5 and Settings → VPN. `retestOnOpen` (Settings) tests the saved VPN again
+ * right away instead of showing the stored result, which may be days old (IP, port forwarding).
  */
-export function VpnSetup({ onTested }: { onTested?: (result: VpnTestView | null) => void }) {
+export function VpnSetup({
+  onTested,
+  retestOnOpen = false,
+}: {
+  onTested?: (result: VpnTestView | null) => void;
+  retestOnOpen?: boolean;
+}) {
   const { t } = useTranslation();
   const config = useQuery({ queryKey: VPN_CONFIG_KEY, queryFn: api.vpnConfig });
   const [provider, setProvider] = useState<VpnProvider | null>(null);
@@ -96,6 +103,7 @@ export function VpnSetup({ onTested }: { onTested?: (result: VpnTestView | null)
       provider={current}
       saved={saved}
       onChangeProvider={() => setPicking(true)}
+      retestOnOpen={retestOnOpen && saved?.provider === current.id && saved.lastTest !== null}
       {...(onTested ? { onTested } : {})}
     />
   );
@@ -106,21 +114,25 @@ function ProviderSetup({
   saved,
   onChangeProvider,
   onTested,
+  retestOnOpen,
 }: {
   provider: VpnProvider;
   saved: VpnConfigView | null;
   onChangeProvider: () => void;
   onTested?: (result: VpnTestView | null) => void;
+  retestOnOpen: boolean;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [form, setForm] = useState<FormState>(() => initialForm(provider, saved));
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
-  const [phase, setPhase] = useState<'edit' | 'connecting' | 'done'>('edit');
+  const [phase, setPhase] = useState<'edit' | 'connecting' | 'done'>(
+    retestOnOpen ? 'connecting' : 'edit',
+  );
   const [result, setResult] = useState<VpnTestView | null>(
     saved?.provider === provider.id ? saved.lastTest : null,
   );
-  const [startedAt, setStartedAt] = useState(0);
+  const [startedAt, setStartedAt] = useState(() => (retestOnOpen ? Date.now() : 0));
   const [seconds, setSeconds] = useState(0);
   const [showGuide, setShowGuide] = useState(false);
   const sameAsSaved = saved?.provider === provider.id && saved.protocol === form.protocol;

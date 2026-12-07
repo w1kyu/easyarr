@@ -15,6 +15,17 @@ export const vpnTestResultSchema = z.object({
   country: z.string().nullable(),
   /** true = VPN IP differs from the home IP, false = same (leak!), null = couldn't check. */
   homeIpHidden: z.boolean().nullable(),
+  /**
+   * Port forwarding at test time. Missing in tests saved before v0.0.22 (they were shown as "off"
+   * by mistake; owner test 2026-11-27).
+   */
+  portForwarding: z
+    .object({
+      mode: z.enum(['off', 'auto', 'static']),
+      port: z.number().int().nullable(),
+      state: z.enum(['off', 'active', 'waiting']),
+    })
+    .optional(),
 });
 export type VpnTestResult = z.infer<typeof vpnTestResultSchema>;
 

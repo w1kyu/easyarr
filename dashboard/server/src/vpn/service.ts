@@ -350,6 +350,7 @@ export class VpnService {
           publicIp: result.publicIp,
           country: result.country,
           homeIpHidden: result.homeIpHidden,
+          portForwarding: result.portForwarding,
         };
         await store.save({ ...value, vpn: { ...value.vpn, lastTest } });
       }
@@ -419,7 +420,12 @@ function toConfigView(state: State, secretFields: Record<string, string>): VpnCo
           publicIp: t.publicIp,
           country: t.country,
           homeIpHidden: t.homeIpHidden,
-          portForwarding: { mode: 'off', port: null, state: 'off' },
+          // Old tests didn't keep it: "waiting" claims nothing ("off" was wrong when it was on).
+          portForwarding: t.portForwarding ?? {
+            mode: st.portForwarding ? 'auto' : 'off',
+            port: null,
+            state: st.portForwarding ? 'waiting' : 'off',
+          },
           problemLine: null,
         }
       : null,

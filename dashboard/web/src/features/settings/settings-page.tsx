@@ -208,7 +208,7 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
 
       {phase === 'edit' ? (
         <>
-          <Form formId={FORM_ID} view={view} onSaved={(next) => void apply(next)} />
+          <Form formId={FORM_ID} view={view} onSaved={(next) => void apply(next)} inSettings />
           <footer className="flex border-t border-white/8 pt-5">
             <Button
               type="submit"

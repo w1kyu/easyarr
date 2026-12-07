@@ -23,7 +23,7 @@ import { useSaveErrorText, useSaveStep, type StepFormProps } from '../wizard-api
  * Step 5: connect a VPN and pass the connection test, or skip with an honest warning (SPEC §8, §9).
  * Skipping keeps the kill switch closed, so nothing leaks — downloads just don't work yet.
  */
-export function VpnStep({ formId, onSaved }: StepFormProps) {
+export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) {
   const { t } = useTranslation();
   const save = useSaveStep('vpn');
   const errorText = useSaveErrorText();
@@ -36,7 +36,7 @@ export function VpnStep({ formId, onSaved }: StepFormProps) {
 
   return (
     <>
-      <VpnSetup onTested={setTested} />
+      <VpnSetup onTested={setTested} retestOnOpen={inSettings} />
       <form
         id={formId}
         onSubmit={(e) => {
@@ -53,7 +53,8 @@ export function VpnStep({ formId, onSaved }: StepFormProps) {
           >
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-300" aria-hidden />
             <span>
-              {t('wizard.vpn.skipNote')} <WhatsThis slug="vpn/README" />
+              {t(inSettings ? 'settings.vpn.offNote' : 'wizard.vpn.skipNote')}{' '}
+              <WhatsThis slug="vpn/README" />
             </span>
           </p>
         )}

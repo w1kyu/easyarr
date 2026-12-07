@@ -360,7 +360,11 @@ describe('VPN test + wizard step 5', () => {
       country: 'Netherlands',
       homeIpHidden: true,
     });
-    expect((await get(app, '/api/vpn/config')).config.lastTest).toMatchObject({ ok: true });
+    // The stored result keeps port forwarding as tested (it used to come back as "off").
+    expect((await get(app, '/api/vpn/config')).config.lastTest).toEqual({
+      ...res.json(),
+      problemLine: null,
+    });
     expect((await postJson(app, '/api/wizard/vpn', { mode: 'configured' })).statusCode).toBe(200);
     // Changing the settings needs a new test.
     await postJson(app, '/api/vpn/config', proton({ locations: ['Switzerland'] }));

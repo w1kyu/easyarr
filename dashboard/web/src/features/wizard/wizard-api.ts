@@ -57,4 +57,6 @@ export interface StepFormProps {
   formId: string;
   view: WizardView;
   onSaved: (view: WizardView) => void;
+  /** Shown in Settings (the setup is done), not in the wizard: some steps word things differently. */
+  inSettings?: boolean;
 }

@@ -194,6 +194,7 @@
   "wizard.vpn.title": "Protect your downloads with a VPN",
   "wizard.vpn.intro": "Downloads go through a VPN so your internet provider and other people only see the VPN, never your home address. Pick your VPN, follow the short guide, then press Connect.",
   "wizard.vpn.skip": "Skip for now",
+  "settings.vpn.offNote": "Downloading stays switched off until the VPN passes the test.",
   "wizard.vpn.skipNote": "Not ready yet? You can skip this and add a VPN later in Settings — but until then, downloading stays switched off.",
   "wizard.vpn.skipTitle": "Skip the VPN for now?",
   "wizard.vpn.skipBody": "EasyArr never downloads without a VPN. Until you connect one, Sonarr, Radarr, Prowlarr and the download apps can't reach the internet, so nothing will download. Jellyfin and everything you already have keep working. Nothing leaks — downloads are blocked, not sent unprotected.",

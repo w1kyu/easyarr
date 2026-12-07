@@ -288,6 +288,13 @@ test('settings: a change is saved and applied with the live checklist', async ({
   expect(wizard.answers.library.quality).toBe('small');
   // Still set up: home is the dashboard, not the wizard's Finish step.
   expect(wizard.next).toBeNull();
+
+  // Settings → VPN tests the saved VPN again instead of showing an old result, in Settings words.
+  const retest = page.waitForResponse((r) => r.url().endsWith('/api/vpn/test'));
+  await page.goto('/settings/vpn');
+  await retest;
+  await expect(page.getByTestId('vpn-result')).toHaveAttribute('data-ok', 'true');
+  await expect(page.getByText('You can skip this')).toHaveCount(0);
   await page.getByRole('link', { name: 'Home' }).last().click();
   await expect(page.getByTestId('tile-watch')).toBeVisible();
 
