@@ -85,13 +85,20 @@ export async function officialJellyfinInstalled(): Promise<boolean> {
 class Cached<T> {
   private value: { at: number; v: T } | null = null;
   private pending: Promise<T> | null = null;
+  /**
+   * @param nullTtlMs how long a `null` answer ("service not answering yet") is kept. Short, so a
+   *   service that just started shows up at once instead of after a full TTL (owner test
+   *   2026-11-27: no posters for a minute after Jellyfin had started).
+   */
   constructor(
     private readonly ttlMs: number,
     private readonly load: () => Promise<T>,
     private readonly now: () => number,
+    private readonly nullTtlMs = ttlMs,
   ) {}
   async get(): Promise<T> {
-    if (this.value && this.now() - this.value.at < this.ttlMs) return this.value.v;
+    const ttl = this.value?.v === null ? this.nullTtlMs : this.ttlMs;
+    if (this.value && this.now() - this.value.at < ttl) return this.value.v;
     this.pending ??= this.load().then(
       (v) => {
         this.value = { at: this.now(), v };
@@ -152,7 +159,7 @@ export class StatusService {
     this.probes = new Cached(4_000, () => this.probeAll(), this.now);
     this.latest = new Cached(6 * 3600_000, opts.latestVersion ?? (async () => null), this.now);
     this.official = new Cached(10 * 60_000, opts.officialJellyfin ?? (async () => false), this.now);
-    this.recent = new Cached(60_000, () => jellyfinRecent(opts), this.now);
+    this.recent = new Cached(60_000, () => jellyfinRecent(opts), this.now, 5_000);
     this.subtitles = new Cached(
       10 * 60_000,
       async () => {

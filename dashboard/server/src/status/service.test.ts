@@ -139,6 +139,23 @@ describe('StatusService', () => {
     expect(await svc.image('../../etc/passwd')).toBeNull();
   });
 
+  it('asks Jellyfin again after 5 s when it had no answer (not after the full minute)', async () => {
+    const { svc, world, tick } = setup();
+    const key = world.keys['jellyfin'];
+    delete world.keys['jellyfin']; // Jellyfin is still starting: no key yet
+    world.jf.items = [{ Id: 'f'.repeat(32), Name: 'Sintel', Type: 'Movie' }];
+    expect((await svc.view()).recent).toBeNull();
+    world.keys['jellyfin'] = key;
+    tick(2_000);
+    expect((await svc.view()).recent).toBeNull();
+    tick(4_000);
+    expect((await svc.view()).recent).toHaveLength(1);
+    // A real answer is kept for the full minute.
+    world.jf.items = [];
+    tick(30_000);
+    expect((await svc.view()).recent).toHaveLength(1);
+  });
+
   it('warns: VPN down (without blaming every VPN-side app), low disk, update, two Jellyfins', async () => {
     const world = new World();
     // Everything behind the VPN stops answering while the VPN is down.
