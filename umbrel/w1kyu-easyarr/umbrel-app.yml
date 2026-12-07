@@ -5,7 +5,7 @@ storage:
 category: media
 name: EasyArr
 icon: https://raw.githubusercontent.com/w1kyu/easyarr/main/assets/icon.svg
-version: '0.0.21'
+version: '0.0.22'
 tagline: Your own Netflix-style media setup, wired up for you
 description: >-
   ⚠️ PREVIEW — not ready for everyday use yet. Setup wizard, dashboard, settings, backups, in-app
@@ -28,8 +28,13 @@ description: >-
 
   Jellyfin opens on port 39096 and the request page on port 39055 of your Umbrel.
 releaseNotes: >-
-  Signing in is clearer: Jellyfin's sign-in page now says to use the username and password from the
-  EasyArr setup, and the EasyArr home screen shows your username under Watch and Request.
+  Fixes from the owner test run. Sonarr, Radarr and Lidarr now rename files to clean names
+  (to turn it off: Sonarr → Settings → Media Management → Rename Episodes, the same in Radarr and
+  Lidarr). A restore onto an install that is already set up now keeps Jellyseerr and the search sites
+  working. The first automatic backup comes the day after install and never deletes backups of an
+  earlier install. EasyArr reconnects the VPN when port forwarding gets no port. Settings → VPN tests
+  the VPN again when you open it. Jellyfin posters and a slow Jellyfin after a reinstall show
+  correctly. The VPN log no longer shows parts of your VPN key.
 
 developer: w1kyu
 website: https://github.com/w1kyu/easyarr
