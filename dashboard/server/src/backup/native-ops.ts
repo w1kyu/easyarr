@@ -68,7 +68,12 @@ export function realNativeOps(opts: RealNativeOpsOptions): NativeOps {
     async fixConnections(restored, keys) {
       const apps: Partial<Record<ServarrApp, ServarrClient>> = {};
       for (const id of restored) if (isServarr(id)) apps[id] = servarr(id, keys);
-      return fixConnectionKeys(apps, keys);
+      // Any restored *arr app: its indexers (or Prowlarr's view of them) come from the backup.
+      const sync =
+        keys['prowlarr'] && restored.some(isServarr)
+          ? (apps.prowlarr ?? servarr('prowlarr', keys))
+          : undefined;
+      return fixConnectionKeys(apps, keys, sync, opts.waits);
     },
   };
 }

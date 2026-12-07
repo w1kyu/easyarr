@@ -100,10 +100,16 @@ describe('Servarr backups', () => {
     const n = await fixConnectionKeys(
       { sonarr: client(b, 'sonarr'), prowlarr: client(b, 'prowlarr') },
       b.keys,
+      client(b, 'prowlarr'),
+      instant,
     );
-    expect(n).toBe(2);
+    expect(n).toBe(3);
     expect(fieldValue(sab(), 'apiKey')).toBe(b.keys['sabnzbd']);
     expect(fieldValue(app(), 'apiKey')).toBe(b.keys['sonarr']);
+    // Prowlarr writes its indexers into the apps again, with this install's key (D-091).
+    expect(b.arr.prowlarr.commands.items).toContainEqual(
+      expect.objectContaining({ name: 'ApplicationIndexerSync', forceSync: true }),
+    );
   });
 });
 

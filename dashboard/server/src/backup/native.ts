@@ -203,6 +203,9 @@ export function servarrZipApiKey(zip: Buffer): string | null {
 export async function fixConnectionKeys(
   apps: Partial<Record<ServarrApp, ServarrClient>>,
   keys: Record<string, string>,
+  /** Set when an *arr app came back from a backup: Prowlarr then pushes its indexers again. */
+  syncProwlarr?: ServarrClient,
+  waits: Waits = {},
 ): Promise<number> {
   let changed = 0;
   const setField = (p: Provider, name: string, value: string): Provider => ({
@@ -236,7 +239,39 @@ export async function fixConnectionKeys(
       changed += 1;
     }
   }
+  if (syncProwlarr) {
+    await forceProwlarrSync(syncProwlarr, waits);
+    changed += 1;
+  }
   return changed;
+}
+
+/**
+ * The indexers inside restored Sonarr/Radarr/Lidarr still hold the backup's Prowlarr API key,
+ * while Prowlarr keeps this install's key: every search fails with 401 (owner test 2026-11-27).
+ * Prowlarr compares indexers without their (masked) key, so a normal sync changes nothing; a
+ * forced `ApplicationIndexerSync` writes every indexer again (D-091, Prowlarr v2.7.0
+ * Applications/Sonarr/Sonarr.cs `UpdateIndexer`: `!Equals(remote) || forceSync`).
+ */
+export async function forceProwlarrSync(prowlarr: ServarrClient, waits: Waits = {}): Promise<void> {
+  const cmd = await prowlarr.post(
+    '/command',
+    { name: 'ApplicationIndexerSync', forceSync: true },
+    commandSchema,
+  );
+  await until(
+    'the indexer sync to finish',
+    prowlarr.app,
+    async () => {
+      const s = await prowlarr.get(`/command/${cmd.id}`, commandSchema);
+      if (s.status === 'completed') return true;
+      if (['failed', 'aborted', 'cancelled', 'orphaned'].includes(s.status)) {
+        throw new ServiceError(prowlarr.app, 'rejected', `indexer sync ${s.status}`);
+      }
+      return undefined;
+    },
+    waits,
+  );
 }
 
 /** Jellyfin's built-in backup, handed over through its backups folder (mounted into the dashboard). */
