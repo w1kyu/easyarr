@@ -94,6 +94,13 @@ const PORT: Record<ServarrApp, number> = {
 const STALL_RULE = 'EasyArr – stalled downloads';
 const local = (app: ServarrApp) => `http://localhost:${PORT[app]}${URL_BASE[app]}`;
 
+/** The naming config's "rename files" switch per app (`NamingConfigResource`). */
+const RENAME_FIELD = {
+  sonarr: 'renameEpisodes',
+  radarr: 'renameMovies',
+  lidarr: 'renameTracks',
+} as const;
+
 /** Same naming as the Recyclarr-managed Sonarr/Radarr profiles: "EasyArr (Balanced)". */
 const lidarrProfileName = (plan: WiringPlan) => qualityProfileName(plan.quality);
 
@@ -339,6 +346,15 @@ export function buildSteps(deps: StepDeps): {
         a.updateConfig('mediamanagement', (c) => {
           if (c['copyUsingHardlinks'] === true) return false;
           c['copyUsingHardlinks'] = true;
+          return true;
+        }),
+      );
+      // Renaming: files get clean names ("Movie (2024) Bluray-1080p.mkv") instead of the release
+      // name with site tags. Off by default in the apps; on once, then the user's (D-087).
+      await ctx.once(`${app}.rename`, () =>
+        a.updateConfig('naming', (c) => {
+          if (c[RENAME_FIELD[app]] === true) return false;
+          c[RENAME_FIELD[app]] = true;
           return true;
         }),
       );

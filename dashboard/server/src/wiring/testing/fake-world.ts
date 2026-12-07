@@ -39,6 +39,12 @@ export class Collection {
   }
 }
 
+const RENAME_FIELD: Record<string, string> = {
+  sonarr: 'renameEpisodes',
+  radarr: 'renameMovies',
+  lidarr: 'renameTracks',
+};
+
 export class FakeServarr {
   c: Record<string, Collection> = {};
   config: Record<string, Json> = {
@@ -72,6 +78,9 @@ export class FakeServarr {
   constructor(app: string, key: string) {
     this.app = app;
     this.key = key;
+    // Real fresh installs: renaming is off ("rename*": false), formats filled in.
+    const rename = RENAME_FIELD[app];
+    if (rename) this.config['naming'] = { id: 1, [rename]: false, replaceIllegalCharacters: true };
     for (const n of [
       'qualityprofile',
       'metadataprofile',

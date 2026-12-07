@@ -99,7 +99,11 @@ describe('wiring steps', () => {
         enableCompletedDownloadHandling: true,
         autoRedownloadFailed: true,
       });
+      expect(a.config['naming']).toMatchObject({ replaceIllegalCharacters: true });
     }
+    expect(w.arr.sonarr.config['naming']?.['renameEpisodes']).toBe(true);
+    expect(w.arr.radarr.config['naming']?.['renameMovies']).toBe(true);
+    expect(w.arr.lidarr.config['naming']?.['renameTracks']).toBe(true);
     const lidarrRoot = w.arr.lidarr.coll('rootfolder').items[0] as Json;
     const easyProfile = w.arr.lidarr
       .coll('qualityprofile')
@@ -244,12 +248,14 @@ describe('wiring steps', () => {
       copyUsingHardlinks: false,
       otherSetting: 'kept',
     };
+    w.arr.radarr.config['naming'] = { id: 1, renameMovies: false };
 
     expect((await run()).ok).toBe(true);
     expect(
       w.arr.sonarr.coll('downloadclient').items.some((c) => c['implementation'] === 'QBittorrent'),
     ).toBe(false);
     expect(w.arr.sonarr.config['mediamanagement']?.['copyUsingHardlinks']).toBe(false);
+    expect(w.arr.radarr.config['naming']?.['renameMovies']).toBe(false);
 
     expect((await run('repair')).ok).toBe(true);
     expect(

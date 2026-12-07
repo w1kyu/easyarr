@@ -343,6 +343,9 @@ wiretest() {
   check "radarr root folder /data/media/movies" ok arr_has radarr 7878 /api/v3/rootfolder '/data/media/movies'
   check "lidarr root folder /data/media/music" ok arr_has lidarr 8686 /api/v1/rootfolder '/data/media/music'
   check "prowlarr knows sonarr, radarr, lidarr" ok prowlarr_has_three_apps
+  check "sonarr renames files (D-087)" ok arr_has sonarr 8989 /api/v3/config/naming '"renameEpisodes": *true'
+  check "radarr renames files" ok arr_has radarr 7878 /api/v3/config/naming '"renameMovies": *true'
+  check "lidarr renames files" ok arr_has lidarr 8686 /api/v1/config/naming '"renameTracks": *true'
   check "qBittorrent has the tv/movies/music categories" ok qbittorrent_has_categories
   check "Jellyfin's first-run wizard is done" ok url_has http://localhost:39096/System/Info/Public '"StartupWizardCompleted":true'
   check "Jellyfin's sign-in page says which login to use" ok url_has http://localhost:39096/Branding/Configuration 'chose in the EasyArr setup'

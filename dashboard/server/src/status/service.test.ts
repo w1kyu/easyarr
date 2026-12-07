@@ -141,7 +141,7 @@ describe('StatusService', () => {
 
   it('asks Jellyfin again after 5 s when it had no answer (not after the full minute)', async () => {
     const { svc, world, tick } = setup();
-    const key = world.keys['jellyfin'];
+    const key = world.keys['jellyfin'] as string;
     delete world.keys['jellyfin']; // Jellyfin is still starting: no key yet
     world.jf.items = [{ Id: 'f'.repeat(32), Name: 'Sintel', Type: 'Movie' }];
     expect((await svc.view()).recent).toBeNull();
