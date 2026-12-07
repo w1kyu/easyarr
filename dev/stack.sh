@@ -473,8 +473,37 @@ arr_testall_ok() {
   # check() shows the last 20 lines of stderr.
   echo "first answer: ${first:0:2000}" >&2
   echo "last answer: ${out:0:2000}" >&2
-  docker logs --tail 300 "$(c "$app")" 2>&1 | grep -E '\[(Warn|Error|Fatal)\]|\|(Warn|Error|Fatal)\|' | tail -15 >&2 || true
+  docker logs --tail 300 "$(c "$app")" 2>&1 | grep -E '\[(Warn|Error|Fatal)\]|\|(Warn|Error|Fatal)\|' | tail -10 >&2 || true
+  if [[ "$app" == prowlarr ]]; then prowlarr_key_fingerprints >&2; fi
   return 1
+}
+# Which key does each side hold? Prints sha256 prefixes only, never a key.
+fp() { if [[ -n "$1" ]]; then printf %s "$1" | sha256sum | cut -c1-8; else echo none; fi; }
+prowlarr_key_fingerprints() {
+  local app db
+  db="$(mktemp -d)"
+  docker cp -q "$(c prowlarr):/config/prowlarr.db" "$db/" 2>/dev/null || true
+  docker cp -q "$(c prowlarr):/config/prowlarr.db-wal" "$db/" 2>/dev/null || true
+  for app in sonarr radarr lidarr; do
+    echo "keys $app: secrets=$(fp "$(secret_key "$app")") config.xml=$(fp "$(config_xml_key "$app")") prowlarr.db=$(fp "$(python3 - "$db/prowlarr.db" "$app" <<'PY' 2>/dev/null
+import json, sqlite3, sys
+con = sqlite3.connect(sys.argv[1])
+for impl, settings in con.execute("select Implementation, Settings from Applications"):
+    if impl.lower() == sys.argv[2]:
+        print(json.loads(settings).get("apiKey", ""))
+PY
+)")"
+  done
+  rm -rf "$db"
+}
+# Seerr's log when its wiring step failed: a restore removes the container, and its log with it.
+seerr_log_if_failed() { # <wiring sse file>
+  local failed
+  failed="$(wiring_failed_steps "$1")"
+  if grep -qx jellyseerr.setup <<<"$failed"; then
+    echo "      Seerr log (last 40 lines):"
+    docker logs --tail 40 "$(c jellyseerr)" 2>&1 | sed -E 's/\x1b\[[0-9;]*m//g; s/^/        /' || true
+  fi
 }
 ledger_keys() {
   curl -fsS -m 20 http://localhost:39000/api/wiring | python3 -c 'import json,sys; print(" ".join(sorted(e["key"] for e in json.load(sys.stdin)["ledger"])))'
@@ -590,6 +619,7 @@ backuptest() {
   again="$(mktemp)"
   wiring_run "$again"
   check "wiring check: every step worked (except offline: $OFFLINE_STEPS)" ok test -z "$(wiring_failed_steps "$again")"
+  seerr_log_if_failed "$again"
   check "the account came back" fail url_has "$api/wizard" '"account":null'
   check "same wiring ledger" ok same "$(ledger_keys)" "$before_ledger"
   check "same Sonarr download clients" ok same \
@@ -634,6 +664,7 @@ backuptest() {
   done
   wiring_run "$second"
   check "wiring check: every step worked (except offline: $OFFLINE_STEPS)" ok test -z "$(wiring_failed_steps "$second")"
+  seerr_log_if_failed "$second"
   check "same wiring ledger as the backup" ok same "$(ledger_keys)" "$before_ledger"
   check "Seerr reads Jellyfin's libraries (its Jellyfin key works)" ok seerr_library_sync_ok
   check "Seerr's admin is a Jellyfin user that exists" ok seerr_admin_linked
