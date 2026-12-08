@@ -200,6 +200,26 @@ export interface BuildAppOptions {
 /** "::ffff:10.21.0.1" → "10.21.0.1" */
 const normalizeIp = (ip: string | undefined) => (ip ?? '').replace(/^::ffff:/i, '');
 
+type GuardedArea = 'api' | 'apps';
+
+const areaOf = (pathname: string): GuardedArea | null => {
+  if (pathname.startsWith('/apps/')) return 'apps';
+  if (pathname.startsWith('/api/') && pathname !== '/api/health') return 'api';
+  return null;
+};
+
+/**
+ * Which guarded area a request belongs to: the API (except health) or the proxied service UIs.
+ * The route the router matched decides (its pattern, e.g. "/api/backup/files/:name"): the router
+ * decodes the path before it matches, so "/%61pi/wizard" reaches the "/api/wizard" handler
+ * although the raw URL doesn't start with "/api/" (D-097). The raw path only adds to that: it
+ * keeps unknown /api and /apps paths (404, or the static files' catch-all route) a refusal for
+ * other containers.
+ */
+export function guardedArea(route: string | undefined, rawUrl: string): GuardedArea | null {
+  return (route === undefined ? null : areaOf(route)) ?? areaOf(rawUrl.split('?')[0] ?? '');
+}
+
 export async function buildApp({
   config,
   logger,
@@ -234,9 +254,9 @@ export async function buildApp({
   });
 
   app.addHook('onRequest', async (request, reply) => {
-    const isApi = request.url.startsWith('/api/') && !request.url.startsWith('/api/health');
-    const isApp = request.url.startsWith('/apps/');
-    if (!isApi && !isApp) return;
+    const area = guardedArea(request.routeOptions.url, request.url);
+    if (area === null) return;
+    const isApp = area === 'apps';
     // Only Umbrel's app gateway (behind the Umbrel login) and loopback may use the API and the
     // proxied service UIs. Every Umbrel app shares one Docker network, so without this any other app
     // could read or change EasyArr's settings or reach Sonarr & co. through us. The socket address
@@ -258,7 +278,7 @@ export async function buildApp({
     // cross-site protection above still holds (D-072).
     if (
       request.method === 'POST' &&
-      request.url === UPLOAD_PATH &&
+      request.routeOptions.url === UPLOAD_PATH &&
       type === 'application/octet-stream' &&
       request.headers[UPLOAD_HEADER] === '1'
     ) {

@@ -67,7 +67,9 @@ upstream image, pinned by digest in `umbrel/w1kyu-easyarr/docker-compose.yml`.
 | `logger.ts` | pino logger that redacts every known secret; keeps the last 1000 lines for diagnostics. |
 
 The API only answers loopback and Umbrel's gateway (`NETWORK_IP` + 1), so other apps on the shared
-Docker network can't call it (D-041). State-changing calls must be JSON (D-038).
+Docker network can't call it (D-041). The check uses the route the router matched, not the raw
+URL, so encoded paths like `/%61pi/…` can't get around it (D-097). State-changing calls must be
+JSON (D-038).
 
 ### Web (`dashboard/web/src/`)
 
