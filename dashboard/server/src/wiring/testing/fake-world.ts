@@ -421,7 +421,11 @@ export class World {
   usenetSecrets = { servers: {} as Record<string, string>, indexers: {} as Record<string, string> };
   bz = {
     profiles: [] as Json[],
-    settings: {} as Record<string, string>,
+    /** Starts as init seeds config.yaml on a fresh install (init/bazarr-config.ts FIRST_RUN). */
+    settings: {
+      'settings-general-use_sonarr': 'false',
+      'settings-general-use_radarr': 'false',
+    } as Record<string, string>,
     enabled: [] as string[],
     wantedMovies: [] as Json[],
     wantedEpisodes: [] as Json[],
