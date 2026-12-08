@@ -317,6 +317,21 @@ describe('wizard API', () => {
     });
   });
 
+  it('step 6: an entry id that names an Object.prototype key has no saved secret', async () => {
+    const app = await make();
+    await finishThrough(app, 'download');
+    expect((await post(app, 'vpn', { mode: 'skipped' })).statusCode).toBe(200);
+    const res = await post(app, 'usenet', {
+      servers: [{ ...SERVER, id: 'constructor' }],
+      indexers: [{ ...INDEXER, id: 'constructor' }],
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().issues).toEqual([
+      { path: 'servers.0.password', message: 'wizard.error.usenetPasswordRequired' },
+      { path: 'indexers.0.apiKey', message: 'wizard.error.indexerApiKeyRequired' },
+    ]);
+  });
+
   it('step 7: "I added one" is checked against Prowlarr; "later" is always allowed', async () => {
     let indexers: unknown[] = [];
     const fake = http.createServer((req, res) => {

@@ -9,7 +9,12 @@ import {
   WIZARD_STEPS,
   libraryAnswersSchema,
 } from './wizard.js';
-import { usenetInputSchema, USENET_INDEXER_PRESETS, USENET_PROVIDER_PRESETS } from './usenet.js';
+import {
+  savedUsenetSecret,
+  usenetInputSchema,
+  USENET_INDEXER_PRESETS,
+  USENET_PROVIDER_PRESETS,
+} from './usenet.js';
 
 const issues = (input: unknown) => {
   const r = accountInputSchema.safeParse(input);
@@ -229,5 +234,15 @@ describe('usenet input', () => {
       expect(p.source).toMatch(/^https:\/\//);
     }
     for (const p of USENET_INDEXER_PRESETS) expect(p.url).toMatch(/^https:\/\/[^/]+$/);
+  });
+});
+
+describe('savedUsenetSecret', () => {
+  it('reads own keys only', () => {
+    expect(savedUsenetSecret({ news: 'pw' }, 'news')).toBe('pw');
+    for (const id of ['constructor', 'toString', '__proto__', 'missing']) {
+      expect(savedUsenetSecret({ news: 'pw' }, id)).toBeUndefined();
+    }
+    expect(savedUsenetSecret(undefined, 'news')).toBeUndefined();
   });
 });

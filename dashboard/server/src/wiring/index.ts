@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { serviceUrl, type ServiceId, type SystemInfo } from '@easyarr/shared';
+import { savedUsenetSecret, serviceUrl, type ServiceId, type SystemInfo } from '@easyarr/shared';
 import type { Logger } from 'pino';
 import { secretsStore, stateStore } from '../state/index.js';
 import type { Mutex } from '../state/mutex.js';
@@ -77,7 +77,8 @@ export function createWiring(opts: WiringOptions): WiringEngine {
       return null;
     },
     recyclarr: new RecyclarrFiles(opts.recyclarrDir),
-    usenetSecret: async (kind, id) => (await secrets.load()).value.usenet?.[kind][id],
+    usenetSecret: async (kind, id) =>
+      savedUsenetSecret((await secrets.load()).value.usenet?.[kind], id),
   };
   const { steps, health } = buildSteps(deps);
   return new WiringEngine({
