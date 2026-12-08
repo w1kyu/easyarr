@@ -1,5 +1,5 @@
 import type { ServiceId } from '@easyarr/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MAX_SEARCHES_PER_CHECK, MissingRecheck, type RecheckDeps } from './recheck.js';
 
 const NOW = Date.parse('2026-11-09T12:00:00Z');
@@ -54,6 +54,22 @@ function make(
 }
 
 describe('MissingRecheck (D-067)', () => {
+  it.each([
+    ['the state file', { hours: () => Promise.reject(new Error('state.json: bad JSON')) }],
+    ['the secrets file', { keys: () => Promise.reject(new Error('secrets.json: bad JSON')) }],
+    ['the app list', { used: () => Promise.reject(new Error('state.json: bad JSON')) }],
+  ])('a timer run whose read of %s fails resolves "failed" (no crash)', async (_, over) => {
+    const warn = vi.fn();
+    const { recheck } = make(fakeArr({}), {
+      ...over,
+      log: { warn, info: vi.fn() } as unknown as NonNullable<RecheckDeps['log']>,
+    });
+    await expect(recheck.runOnce()).resolves.toBe('failed');
+    expect(warn).toHaveBeenCalledOnce();
+    // The next run is not blocked by the failed one.
+    await expect(recheck.runOnce()).resolves.toBe('failed');
+  });
+
   it('searches missing movies again, skipping ones downloading, unreleased or searched lately', async () => {
     const arr = fakeArr({
       radarrMissing: [

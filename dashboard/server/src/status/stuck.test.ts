@@ -1,5 +1,5 @@
 import type { ServiceId } from '@easyarr/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { NONE_YOU_NEED } from '../wiring/languages.js';
 import { classify, STUCK_AFTER_MS, StuckFinder, type StuckDeps } from './stuck.js';
 
@@ -140,6 +140,21 @@ const sintel = {
 };
 
 describe('StuckFinder (D-068)', () => {
+  it.each([
+    ['the secrets file', { keys: () => Promise.reject(new Error('secrets.json: bad JSON')) }],
+    ['the app list', { used: () => Promise.reject(new Error('state.json: bad JSON')) }],
+    ['the reach check', { canReach: () => Promise.reject(new Error('state.json: bad JSON')) }],
+  ])('a timer run whose read of %s fails resolves "failed" (no crash)', async (_, over) => {
+    const warn = vi.fn();
+    const { finder } = make({
+      ...over,
+      log: { warn, info: vi.fn() } as unknown as NonNullable<StuckDeps['log']>,
+    });
+    await expect(finder.runOnce()).resolves.toBe('failed');
+    expect(warn).toHaveBeenCalledOnce();
+    await expect(finder.runOnce()).resolves.toBe('failed');
+  });
+
   it('asks Radarr why a missing movie has no download and offers English after confirmation', async () => {
     const { finder, data, posts, calls } = make();
     data.radarrMissing = [sintel];

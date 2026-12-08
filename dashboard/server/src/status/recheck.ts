@@ -35,7 +35,8 @@ export interface RecheckDeps extends ProbeDeps {
   sleep?: (ms: number) => Promise<void>;
 }
 
-export type RecheckResult = 'off' | 'skipped' | { searched: number };
+/** 'failed': EasyArr's own state or secrets could not be read (logged; the next run tries again). */
+export type RecheckResult = 'off' | 'skipped' | 'failed' | { searched: number };
 
 interface Missing {
   id: number;
@@ -92,6 +93,10 @@ export class MissingRecheck {
       }
       if (searched > 0) this.deps.log?.info({ searched }, 'searched again for missing items');
       return setting <= 0 && searched === 0 ? 'off' : { searched };
+    } catch (err) {
+      // Runs from a timer: a rejection here would end the process (unhandled rejection).
+      this.deps.log?.warn({ err: (err as Error).message }, 'missing re-search could not start');
+      return 'failed';
     } finally {
       this.running = false;
     }
