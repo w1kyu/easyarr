@@ -12,8 +12,9 @@ Owner tests of phases 06–09 and v0.0.16 are still open too. 2026-11-16: log vi
 checklist, license audit, gallery (D-083 – D-085). v0.1.0 tag waits for the owner tests + fresh-install
 checklist. 2026-12-07: v0.0.22 fixes the 10 bugs of the 2026-11-27 owner test (D-087 – D-093).
 2026-12-08: "Ideas / later" → GitHub issues #1–#11 (milestones v1.1, v2); read-only checks of
-v0.0.22 on the owner's Umbrel. Next: owner tests v0.0.22, then finish `prompts/11-release.md`
-(owner setup steps, then tag v0.1.0).
+v0.0.22 on the owner's Umbrel. 2026-12-08 (night): the agent ran every owner test on the real
+Umbrel incl. the release checklist; 3 restore bugs fixed (D-095, D-096). Next: release v0.0.23,
+owner setup steps, then tag v0.1.0 (`prompts/11-release.md`).
 
 ## Phase status
 | Phase | Title | Status | Notes |
@@ -138,6 +139,61 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-08 (night) — Owner tests run by the agent on the owner's Umbrel → 3 restore fixes (Claude Code on the Mac)
+The owner asked for **all** open owner tests. The agent ran them on the real Umbrel (SSH + sudo
+from a one-time secret file, Playwright through an SSH tunnel to the dashboard, Umbrel MCP),
+including the full `docs/dev/release-checklist.md` with uninstall/reinstall. Results:
+- **Pass (v0.0.22, finished install):** clean file names (Radarr + Sonarr), hardlink (link count 2),
+  Bazarr English subtitle, Jellyfin poster + stream (HTTP 206); Settings → VPN test with IP + port;
+  key masking in the VPN log (`[REDACTED:key]`); posters right after a restart; port forwarding
+  back 16–40 s after each restart, qBittorrent follows the new port; restore of an encrypted
+  backup onto the finished install (171 s, all Done, Seerr admin, Radarr search, no 401);
+  encrypted download + wrong-password message; automatic backup at the set local time, local-time
+  file name, rotation keeps 7; Jellyfin login hint + sign-in; "Sign in to both as …"; wrong VPN key
+  → plain error, kill switch held (download stalled, resumed ~1 min after the right key); server
+  country change (Germany → Netherlands → Germany) + home chip; Libraries & quality change runs
+  the checklist; Simple/Advanced survives reload; every app tile opens; help search
+  "port forwarding"; "What's this?" opens the help panel at the section; guide images load;
+  "Get help with AI" text and diagnostics zip clean (only `w1kyu` hit = repo URL); AI dialog fits
+  a phone and Copy works on plain HTTP; Radarr profiles have no LQ groups; single episodes grabbed
+  without a season pack.
+- **Pass (release checklist, fresh install 0.0.21 → update 0.0.22 → uninstall/reinstall 0.0.22):**
+  system check; weak password refused; full wizard with the real Proton key (wiring 44 s, all
+  Done); umbrelOS shows the update and it completes; account, VPN, secrets, Sonarr tag, deleted
+  Radarr client, Jellyfin played mark all kept; "Run the setup again" = 0 changes (deleted client
+  stays deleted), "Repair connections" brings it back; uninstall keeps Home (media, downloads,
+  7 backups); reinstall opens at Welcome with "Restore from backup"; restore of the newest
+  automatic backup brings back account, VPN (no retyping), Sonarr/Radarr/Lidarr/Prowlarr/Jellyfin
+  with history; Jellyfin streams; a new Seerr request reaches Radarr and downloads.
+- **Fixed (docs, c612d6f):** help search ranked the PIA guide above the general VPN guide; two
+  wrong sentences in getting-started (what Settings can change, backup link).
+- **Fixed (D-094, 4f86022):** automatic backups ran at the time in UTC until someone saved
+  Settings → Backups; the home screen now saves the browser's time zone once.
+- **Fixed (9aaa039):** uploading an **unencrypted** backup (e.g. a downloaded automatic one) showed
+  a password prompt with a disabled button, so it could not be restored by upload (since phase 08;
+  e2e only covered encrypted files). The upload now opens it right away.
+- **Fixed (D-095, f8e4156):** restore onto a fresh install: "Connections between the apps" failed.
+  The VPN step came after it, so the forced Prowlarr sync ran behind the closed kill switch;
+  every indexer write timed out and Radarr kept the backup's Prowlarr key (401). Now VPN first.
+- **Fixed (D-096, 5c995a5):** "Repair connections" (where the restore result points) now also
+  forces Prowlarr's sync, so it heals that 401.
+- **Filed:** [#12](https://github.com/w1kyu/easyarr/issues/12) VPN needed 8 min / 104 Gluetun
+  restarts after the update (host internet fine; cause unknown),
+  [#13](https://github.com/w1kyu/easyarr/issues/13) auto-retry Seerr requests after a short DNS
+  error, [#14](https://github.com/w1kyu/easyarr/issues/14) wrong-key error takes ~90 s,
+  [#15](https://github.com/w1kyu/easyarr/issues/15) error alerts lack `role="alert"`,
+  [#16](https://github.com/w1kyu/easyarr/issues/16) restore onto a fresh install can start an
+  automatic backup at once.
+- **Owner's Umbrel now:** v0.0.22, reinstalled and restored from the 03:20 automatic backup
+  (Radarr indexers fixed by hand with the D-096 sync). qBittorrent's torrent list (not in backups)
+  was copied back from a safety archive: all 9 torrents back with progress. Backup schedule back
+  to 04:00 Europe/Berlin. Safety archive `easyarr-safety-20261208.tgz` (881 MB) is in the umbrel
+  user's home folder; delete it once happy. Seerr's request history is empty after the reinstall
+  (documented: past requests aren't kept). Test request: "The General" (1926, public domain).
+- Next: release v0.0.23 (D-094–D-096 + docs) after the owner approves; then owner setup steps
+  (`STORE_PUSH_TOKEN`, Renovate, private vulnerability reporting) → tag v0.1.0. The older phase
+  checklists below are covered by this run; their boxes stay as written history.
+
 ### 2026-12-08 — Phase 11: ideas → GitHub issues, read-only v0.0.22 checks (Claude Code on the Mac)
 - Repo green at start (lint, typecheck, 357 unit tests, build). The scheduled `Links` run of
   2026-12-07 failed with `startup_failure` (0 s, unchanged workflow); a manual re-run passed
@@ -193,17 +249,18 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
 - Released **v0.0.22** (pin `sha-405b0d9`, tag on fccf7c1). `Umbrel app` run 47835367879 green on
   amd64 + arm64 (leak, wiring, backup tests passed); store synced (umbrel-app-store ba123ec).
 - Owner test (after the update to v0.0.22):
-  - [ ] Download a new movie or episode: the file in Files → EasyArr → media has a clean name
+  - [x] Download a new movie or episode: the file in Files → EasyArr → media has a clean name
         (e.g. `Sintel (2010) WEBDL-1080p.mkv`), not the release name.
-  - [ ] Settings → VPN: the test runs when you open the page and shows today's IP and port.
+  - [x] Settings → VPN: the test runs when you open the page and shows today's IP and port.
   - [ ] Restart EasyArr: if port forwarding stays "waiting" for more than ~4 minutes, it reconnects
         by itself (VPN log: "reconnecting the VPN to ask again").
-  - [ ] Restore a backup onto this finished install: afterwards sign in to Jellyseerr with your
+        (2026-12-08: never needed, PF came back in 16–40 s after every restart; stays open.)
+  - [x] Restore a backup onto this finished install: afterwards sign in to Jellyseerr with your
         account; you are the admin (Settings visible), requests reach Sonarr/Radarr, and a search
         in Radarr finds releases (no 401 in Radarr → System → Status).
-  - [ ] The home screen shows Jellyfin posters shortly after a restart.
-  - [ ] VPN log viewer: no `abc...xyz=` key parts.
-  - [ ] Backups: the list still has the backups of the earlier install after the next nightly backup.
+  - [x] The home screen shows Jellyfin posters shortly after a restart.
+  - [x] VPN log viewer: no `abc...xyz=` key parts.
+  - [x] Backups: the list still has the backups of the earlier install after the next nightly backup.
 
 ### 2026-12-06 — Fix: "Jellyfin says there's no account" (Claude Code on the Mac)
 - Owner report. Checked on the owner's Umbrel (SSH, read-only): Jellyfin has one user, the wizard
@@ -221,10 +278,10 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   already has the version (before, the documented fallback could never pass).
 - Owner still to do: `STORE_PUSH_TOKEN` (docs/dev/release.md → One-time setup).
 - Owner test (after the update):
-  - [ ] Open Jellyfin (port 39096): under the sign-in form it says to use the username and password
+  - [x] Open Jellyfin (port 39096): under the sign-in form it says to use the username and password
         from the EasyArr setup.
-  - [ ] EasyArr home screen: under Watch/Request it says "Sign in to both as <your name>".
-  - [ ] Sign in to Jellyfin with that name and your EasyArr password.
+  - [x] EasyArr home screen: under Watch/Request it says "Sign in to both as <your name>".
+  - [x] Sign in to Jellyfin with that name and your EasyArr password.
 
 ### 2026-11-27 (afternoon) — Owner tests run by the agent on the owner's Umbrel (Claude Code on the Mac)
 - Updated EasyArr 0.0.19 → 0.0.20 through the Umbrel MCP (by IP: `umbrel.local` takes 10 s to
