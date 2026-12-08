@@ -463,6 +463,10 @@ export class World {
     apiKey: 'seerr-key',
     /** How many sessions Seerr refuses after the first sign-in (seen after a restore, CI). */
     refuseSessions: 0,
+    /** How many POST /settings/jellyfin time out (a slow Jellyfin right after a restore). */
+    slowJellyfinSaves: 0,
+    /** How many Jellyfin sign-ins Seerr finishes but EasyArr never hears back from (timeout). */
+    lostLogins: 0,
     libs: [{ id: 'lib1', name: 'Movies', enabled: false, type: 'movie' }] as Json[],
     sonarr: new Collection(),
     radarr: new Collection(),
@@ -825,6 +829,10 @@ export class World {
         };
         this.seerr.type = 2;
         this.seerr.session = 1;
+        if (this.seerr.lostLogins > 0) {
+          this.seerr.lostLogins--;
+          return [504, { message: 'timeout' }];
+        }
         return [200, { id: 1 }];
       }
       // Users are found by their Jellyfin user id; an unknown id becomes a new, non-admin user.
@@ -842,6 +850,10 @@ export class World {
     }
     if (path === '/api/v1/settings/jellyfin') {
       if (m === 'GET') return [200, this.seerr.jellyfin];
+      if (this.seerr.slowJellyfinSaves > 0) {
+        this.seerr.slowJellyfinSaves--;
+        return [500, { message: 'timeout of 15000ms exceeded' }];
+      }
       // Tests Jellyfin's /System/Info with the merged settings before it saves.
       const next = { ...this.seerr.jellyfin, ...b };
       if (next['ip'] === '' || !jfKeyOk(next['apiKey'])) return [401, { message: 'INVALID_URL' }];

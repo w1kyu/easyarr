@@ -227,6 +227,44 @@ describe('wiring steps', () => {
     expect((await run()).changes).toBe(0);
   });
 
+  it.each([
+    ['saving the Jellyfin address back fails', 'slowJellyfinSaves'],
+    ["EasyArr never hears back from Seerr's sign-in", 'lostLogins'],
+  ] as const)(
+    '"Repair connections" finishes a relink that broke halfway: %s (D-099)',
+    async (_, knob) => {
+      const { world: w, run } = setup();
+      await run();
+      const jellyfinHost = w.seerr.jellyfin['ip'];
+      w.jf.userId = 'u9';
+      w.jf.keys = [
+        { AppName: 'EasyArr', AccessToken: 'old-easyarr-key', DateCreated: '2026-10-01' },
+      ];
+      w.seerr[knob] = 1;
+      const broken = await run();
+      expect(broken.failed).toMatchObject([{ step: 'jellyseerr.setup' }]);
+      // Seerr's sign-in cleared its Jellyfin address; the library sync can't work like this.
+      expect(w.seerr.jellyfin['ip']).toBe('');
+
+      const repaired = await run('repair');
+      expect(repaired.failed).toEqual([]);
+      expect(w.seerr.jellyfin['ip']).toBe(jellyfinHost);
+      expect(w.seerr.type).toBe(2);
+      expect(w.seerr.admin?.jellyfinUserId).toBe('u9');
+      expect(w.jf.keys.map((k) => k['AccessToken'])).toContain(w.seerr.jellyfin['apiKey']);
+      expect((await run()).changes).toBe(0);
+    },
+  );
+
+  it('leaves an empty Jellyfin address alone when the user moved Seerr to another server', async () => {
+    const { world: w, run } = setup();
+    await run();
+    w.seerr.jellyfin = { ...w.seerr.jellyfin, ip: '' };
+    w.seerr.type = 1; // Plex
+    await run('repair');
+    expect(w.seerr.jellyfin['ip']).toBe('');
+  });
+
   it('gives Seerr a working Jellyfin key when Jellyfin refuses the one it has (D-090)', async () => {
     const { world: w, run } = setup();
     await run();
