@@ -9,6 +9,7 @@ import type {
 } from '@easyarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApiError } from '../http-errors.js';
+import { ActivityGate, type GateTicket } from '../state/activity.js';
 import { Mutex } from '../state/mutex.js';
 import {
   defaultSecrets,
@@ -66,13 +67,17 @@ class FakeVpn {
   }
 }
 
+/** Takes the shared gate like WiringEngine.run (D-098). */
 class FakeWiring {
-  isRunning = false;
+  readonly gate = new ActivityGate();
   plans: WiringPlan[] = [];
   ok = true;
-  async run(_mode: string, plan: WiringPlan) {
-    this.plans.push(plan);
-    return { ok: this.ok, changes: 3 };
+  async run(_mode: string, plan: WiringPlan, _emit?: unknown, within?: GateTicket) {
+    const go = async () => {
+      this.plans.push(plan);
+      return { ok: this.ok, changes: 3 };
+    };
+    return within ? this.gate.within(within, go) : this.gate.run('wiring', go);
   }
 }
 
@@ -506,10 +511,17 @@ describe('restoring', () => {
     expect(await apiCode(svc.prepareRestore({ kind: 'upload' }, undefined))).toBe('newer_format');
 
     const ok = (await service(a).svc.create('manual')).data;
-    const busy = service(b, { wiring: Object.assign(new FakeWiring(), { isRunning: true }) }).svc;
+    const wiring = new FakeWiring();
+    const busy = service(b, { wiring }).svc;
     await busy.saveUpload(ok);
+    let release!: () => void;
+    const run = wiring.gate.run('wiring', () => new Promise<void>((r) => (release = r)));
     expect(await apiCode(busy.prepareRestore({ kind: 'upload' }, undefined))).toBe(
       'wiring_running',
     );
+    expect(await apiCode(busy.create('manual'))).toBe('wiring_running');
+    expect(await busy.due()).toBe(false);
+    release();
+    await run;
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { ActivityGate, BusyError } from '../state/activity.js';
 import type { LedgerEntry, WiringRunSummary } from '../state/index.js';
 import {
-  WiringBusyError,
   WiringEngine,
   type LedgerStore,
   type WiringEvent,
@@ -264,9 +264,32 @@ describe('wiring engine (SPEC §10.2)', () => {
       steps: [{ id: 's', service: 'sonarr', needs: [], enabled: () => true, run: () => gate }],
     });
     const first = engine.run('run', plan);
-    await expect(engine.run('run', plan)).rejects.toBeInstanceOf(WiringBusyError);
+    await expect(engine.run('run', plan)).rejects.toThrow(new BusyError('wiring'));
     release();
     await first;
     expect(engine.isRunning).toBe(false);
+  });
+
+  it("shares its gate: no run during a restore, except the restore's own check (D-098)", async () => {
+    const gate = new ActivityGate();
+    const store = new MemoryLedger();
+    const engine = new WiringEngine({ store, health: {}, steps: [], gate });
+    expect(engine.gate).toBe(gate);
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const restore = gate.run('restore', async (ticket) => {
+      await expect(engine.run('repair', plan)).rejects.toThrow(new BusyError('restore'));
+      expect(store.runs).toHaveLength(0);
+      // The restore's own wiring check runs inside its hold on the gate.
+      expect(await engine.run('run', plan, undefined, ticket)).toEqual({ ok: true, changes: 0 });
+      expect(gate.current).toBe('restore');
+      await held;
+    });
+    await Promise.resolve();
+    expect(gate.current).toBe('restore');
+    release();
+    await restore;
+    expect(gate.current).toBeNull();
+    expect(store.runs).toHaveLength(1);
   });
 });

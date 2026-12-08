@@ -3,14 +3,9 @@ import { DEFAULT_LIBRARY_ANSWERS, languageCountry, parseWizardAnswers } from '@e
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ApiError, useApiErrorHandler } from '../http-errors.js';
+import { BusyError } from '../state/activity.js';
 import { stateStore, type State } from '../state/index.js';
-import {
-  WiringBusyError,
-  type WiringEngine,
-  type WiringEvent,
-  type WiringMode,
-  type WiringPlan,
-} from './engine.js';
+import type { WiringEngine, WiringEvent, WiringMode, WiringPlan } from './engine.js';
 
 /**
  * What to wire, from the wizard answers. Needs the account (step 3) and the download method
@@ -72,9 +67,12 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
     const body = runBodySchema.safeParse(request.body ?? {});
     if (!body.success) throw new ApiError(400, 'invalid');
     const mode: WiringMode = fixedMode ?? body.data.mode ?? 'run';
+    // One gate for wiring, backup and restore (D-098): "restore_running" while a restore runs.
+    // Checked first: a restore rewrites state.json, so the plan read now could be half-restored.
+    const busy = opts.engine.gate.current;
+    if (busy) throw new ApiError(409, `${busy}_running`);
     const { value: state } = await stateStore(opts.stateDir).load();
     const plan = planFromState(state, await opts.collectSystemInfo());
-    if (opts.engine.isRunning) throw new ApiError(409, 'wiring_running');
 
     reply.hijack();
     const res = reply.raw;
@@ -96,8 +94,8 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
       // The run continues if the browser goes away; the result lands in state.json.
       await opts.engine.run(mode, plan, send);
     } catch (err) {
-      if (err instanceof WiringBusyError) {
-        res.write(`event: error\ndata: ${JSON.stringify({ error: 'wiring_running' })}\n\n`);
+      if (err instanceof BusyError) {
+        res.write(`event: error\ndata: ${JSON.stringify({ error: err.code })}\n\n`);
       } else {
         request.log.error({ err }, 'wiring run failed');
         res.write(`event: error\ndata: ${JSON.stringify({ error: 'internal' })}\n\n`);

@@ -23,6 +23,7 @@ import type { Logger } from 'pino';
 import { ApiError } from '../http-errors.js';
 import { registerSecrets } from '../logger.js';
 import { secretValues, usedServices } from '../status/service.js';
+import { BusyError, type GateTicket } from '../state/activity.js';
 import type { Mutex } from '../state/mutex.js';
 import {
   secretsStore,
@@ -75,7 +76,8 @@ export interface BackupServiceOptions {
   lock: Mutex;
   native: NativeOps;
   vpn: VpnOps;
-  wiring: Pick<WiringEngine, 'run' | 'isRunning'>;
+  /** Its `gate` is the one gate for wiring, backup and restore (D-098). */
+  wiring: Pick<WiringEngine, 'run' | 'gate'>;
   collectSystemInfo: () => Promise<SystemInfo>;
   log?: Logger;
   now?: () => Date;
@@ -135,17 +137,12 @@ const errorView = (err: unknown) => ({
  * - Restore: state → native backups → VPN → connection keys → wiring check, streamed as events.
  */
 export class BackupService {
-  private busy: 'backup' | 'restore' | null = null;
   private timer: { cancel: () => void } | undefined;
 
   constructor(private readonly opts: BackupServiceOptions) {}
 
   private now(): Date {
     return (this.opts.now ?? (() => new Date()))();
-  }
-
-  get isBusy(): boolean {
-    return this.busy !== null;
   }
 
   private uploadPath(): string {
@@ -245,15 +242,22 @@ export class BackupService {
 
   // --- create -----------------------------------------------------------------------------------
 
-  private async exclusive<T>(kind: 'backup' | 'restore', fn: () => Promise<T>): Promise<T> {
-    if (this.busy)
-      throw new ApiError(409, this.busy === 'restore' ? 'restore_running' : 'backup_running');
-    if (this.opts.wiring.isRunning) throw new ApiError(409, 'wiring_running');
-    this.busy = kind;
+  /** Throws 409 "<activity>_running" while the wiring, a backup or a restore runs (D-098). */
+  private refuseWhileBusy(): void {
+    const busy = this.opts.wiring.gate.current;
+    if (busy) throw new ApiError(409, `${busy}_running`);
+  }
+
+  private async exclusive<T>(
+    kind: 'backup' | 'restore',
+    fn: (ticket: GateTicket) => Promise<T>,
+  ): Promise<T> {
+    this.refuseWhileBusy();
     try {
-      return await fn();
-    } finally {
-      this.busy = null;
+      return await this.opts.wiring.gate.run(kind, fn);
+    } catch (err) {
+      if (err instanceof BusyError) throw new ApiError(409, err.code);
+      throw err;
     }
   }
 
@@ -361,7 +365,7 @@ export class BackupService {
    * its backup request with 500 in the owner test) and there is nothing worth keeping yet (D-089).
    */
   async due(): Promise<boolean> {
-    if (this.busy) return false;
+    if (this.opts.wiring.gate.current !== null) return false;
     const { value: state } = await stateStore(this.opts.stateDir).load();
     // Nothing to keep before the apps were set up for the first time.
     if (state.wiring.lastRun === null) return false;
@@ -510,15 +514,14 @@ export class BackupService {
   ): Promise<(emit: (e: RestoreEvent) => void) => Promise<{ ok: boolean }>> {
     // Validate first, so a bad file or password answers as a plain 400 before streaming starts.
     const backup = await this.open(source, password);
-    if (this.busy)
-      throw new ApiError(409, this.busy === 'restore' ? 'restore_running' : 'backup_running');
-    if (this.opts.wiring.isRunning) throw new ApiError(409, 'wiring_running');
-    return (emit) => this.exclusive('restore', () => this.runRestore(backup, emit));
+    this.refuseWhileBusy();
+    return (emit) => this.exclusive('restore', (ticket) => this.runRestore(backup, emit, ticket));
   }
 
   private async runRestore(
     backup: Awaited<ReturnType<BackupService['open']>>,
     emit: (e: RestoreEvent) => void,
+    ticket: GateTicket,
   ): Promise<{ ok: boolean }> {
     const log = this.opts.log;
     const native = NATIVE_BACKUP_SERVICES.filter(
@@ -662,7 +665,8 @@ export class BackupService {
       step('wiring', 'running');
       try {
         const plan = planFromState(restored, await this.opts.collectSystemInfo());
-        const result = await this.opts.wiring.run('run', plan);
+        // Inside the restore's hold on the gate: nothing else can start meanwhile (D-098).
+        const result = await this.opts.wiring.run('run', plan, undefined, ticket);
         if (result.ok) step('wiring', 'done');
         else {
           ok = false;

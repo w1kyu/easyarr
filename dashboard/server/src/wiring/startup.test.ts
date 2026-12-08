@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { SystemInfo } from '@easyarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ActivityGate } from '../state/activity.js';
 import { defaultState, stateStore, type State } from '../state/index.js';
 import type { WiringMode, WiringPlan } from './engine.js';
 import { startupWiring } from './startup.js';
@@ -54,7 +55,7 @@ function fakeEngine(results: boolean[]) {
   const runs: { mode: WiringMode; plan: WiringPlan }[] = [];
   return {
     runs,
-    isRunning: false,
+    gate: new ActivityGate(),
     async run(mode: WiringMode, plan: WiringPlan) {
       runs.push({ mode, plan });
       return { ok: results[runs.length - 1] ?? true, changes: 0 };
@@ -101,18 +102,23 @@ describe('startupWiring', () => {
     expect(timers.pending).toHaveLength(0);
   });
 
-  it('waits for a run that is already going (e.g. the user pressed Repair)', async () => {
-    await writeState(true);
-    const timers = manualTimers();
-    const engine = fakeEngine([true]);
-    engine.isRunning = true;
-    startupWiring({ engine, stateDir: dir, collectSystemInfo: system, ...timers }).start();
-    await timers.fire();
-    expect(engine.runs).toHaveLength(0);
-    engine.isRunning = false;
-    await timers.fire();
-    expect(engine.runs).toHaveLength(1);
-  });
+  it.each(['wiring', 'restore', 'backup'] as const)(
+    'waits while the %s runs (e.g. the user pressed Repair, D-098)',
+    async (activity) => {
+      await writeState(true);
+      const timers = manualTimers();
+      const engine = fakeEngine([true]);
+      let release!: () => void;
+      const busy = engine.gate.run(activity, () => new Promise<void>((r) => (release = r)));
+      startupWiring({ engine, stateDir: dir, collectSystemInfo: system, ...timers }).start();
+      await timers.fire();
+      expect(engine.runs).toHaveLength(0);
+      release();
+      await busy;
+      await timers.fire();
+      expect(engine.runs).toHaveLength(1);
+    },
+  );
 
   it('stop() cancels the pending run', async () => {
     await writeState(true);

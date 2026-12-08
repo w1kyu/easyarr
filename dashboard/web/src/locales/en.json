@@ -339,6 +339,8 @@
   "wiring.error.network": "EasyArr isn't answering. Check that the app is running and try again.",
   "wiring.error.wizard_incomplete": "Finish the setup first (your account and how you download).",
   "wiring.error.wiring_running": "EasyArr is already connecting the apps. Wait a moment and look again.",
+  "wiring.error.restore_running": "A restore is running. It checks the connections itself when it ends.",
+  "wiring.error.backup_running": "A backup is being made right now. Try again in a minute.",
   "wiring.error.internal": "Something went wrong inside EasyArr. The log has the details.",
   "home.problems": "Some connections didn't work at the end of the setup. The rest works.",
   "home.problemsRetry": "Try connecting again",

@@ -145,7 +145,15 @@ describe('en.json', () => {
       dynamic.push(`wiring.state.${s}`);
     for (const id of WIRING_STEP_IDS) dynamic.push(`wiring.step.${id}`);
     for (const c of ['deleted_by_user', 'recreated', 'adopted']) dynamic.push(`wiring.note.${c}`);
-    for (const c of ['generic', 'network', 'wizard_incomplete', 'wiring_running', 'internal'])
+    for (const c of [
+      'generic',
+      'network',
+      'wizard_incomplete',
+      'wiring_running',
+      'restore_running',
+      'backup_running',
+      'internal',
+    ])
       dynamic.push(`wiring.error.${c}`);
     expect(missing(dynamic)).toEqual([]);
   });
