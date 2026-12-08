@@ -659,39 +659,52 @@ export function buildSteps(deps: StepDeps): {
     enabled: (p) => p.libraries.tv || p.libraries.movies,
     async run(ctx) {
       const b = await bazarr();
+      // Each key is applied once, then the setting is the user's. The keys name the library and
+      // the language list, so a library or languages chosen later still get set up (D-100).
       // The default profile must exist before Sonarr/Radarr are switched on (first sync assigns it).
-      await ctx.once('bazarr.languageProfile', async () => {
-        if ((await b.languageProfiles()).length > 0) return false; // never replace the user's
-        // Subtitles in the chosen languages, best first; none chosen → no profile, no subtitles.
-        const codes = ctx.plan.subtitles.map((l) => l.code);
-        if (codes.length === 0) return false;
-        const names = new Intl.DisplayNames(['en'], { type: 'language' });
-        const name = codes.map((c) => names.of(c) ?? c).join(', ');
-        await b.saveSettings([
-          ...codes.map((c): [string, string] => ['languages-enabled', c]),
-          ['languages-profiles', JSON.stringify([languageProfile(1, name, codes)])],
-        ]);
-        return true;
-      });
-      await ctx.once('bazarr.connect', async () => {
-        const profiles = await b.languageProfiles();
-        const profileId = profiles[0]?.profileId;
-        const fields: [string, string][] = [];
+      const codes = ctx.plan.subtitles.map((l) => l.code);
+      let created = false;
+      // No subtitle languages → no profile, no subtitles; nothing is marked, so adding some works.
+      if (codes.length > 0) {
+        created = await ctx.once(`bazarr.languageProfile:${codes.join(',')}`, async () => {
+          if ((await b.languageProfiles()).length > 0) return false; // never replace the user's
+          const names = new Intl.DisplayNames(['en'], { type: 'language' });
+          const name = codes.map((c) => names.of(c) ?? c).join(', ');
+          // Subtitles in the chosen languages, best first.
+          await b.saveSettings([
+            ...codes.map((c): [string, string] => ['languages-enabled', c]),
+            ['languages-profiles', JSON.stringify([languageProfile(1, name, codes)])],
+          ]);
+          return true;
+        });
+      }
+      // Installs wired before D-100 set the defaults with the old 'bazarr.connect' key when a
+      // profile existed then; only a profile EasyArr creates now sets them again.
+      const legacy = ctx.applied('bazarr.connect');
+      if (!ctx.applied('bazarr.defaultProfile') && (created || !legacy)) {
+        const profileId = (await b.languageProfiles())[0]?.profileId;
         if (profileId !== undefined) {
-          fields.push(
-            ['settings-general-serie_default_enabled', 'true'],
-            ['settings-general-serie_default_profile', String(profileId)],
-            ['settings-general-movie_default_enabled', 'true'],
-            ['settings-general-movie_default_profile', String(profileId)],
-          );
+          await ctx.once('bazarr.defaultProfile', async () => {
+            await b.saveSettings([
+              ['settings-general-serie_default_enabled', 'true'],
+              ['settings-general-serie_default_profile', String(profileId)],
+              ['settings-general-movie_default_enabled', 'true'],
+              ['settings-general-movie_default_profile', String(profileId)],
+            ]);
+            return true;
+          });
         }
-        fields.push(
-          ['settings-general-use_sonarr', String(ctx.plan.libraries.tv)],
-          ['settings-general-use_radarr', String(ctx.plan.libraries.movies)],
-        );
-        await b.saveSettings(fields);
-        return true;
-      });
+      }
+      const apps = [
+        ...(ctx.plan.libraries.tv ? (['sonarr'] as const) : []),
+        ...(ctx.plan.libraries.movies ? (['radarr'] as const) : []),
+      ];
+      for (const app of apps) {
+        await ctx.once(`bazarr.connect.${app}`, async () => {
+          await b.saveSettings([[`settings-general-use_${app}`, 'true']]);
+          return true;
+        });
+      }
     },
   };
 

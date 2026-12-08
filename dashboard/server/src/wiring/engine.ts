@@ -170,12 +170,17 @@ export class StepContext {
    * on repair (only connections are repaired). Returns true if it was applied now.
    */
   async once(key: string, apply: () => Promise<boolean | undefined>): Promise<boolean> {
-    if (this.snapshot.applied.includes(key)) return false;
+    if (this.applied(key)) return false;
     const changed = await apply();
     if (changed !== false) this.changes += 1;
     await this.store.markApplied(key);
     this.snapshot.applied = [...this.snapshot.applied, key];
     return changed !== false;
+  }
+
+  /** True if once() applied this key before (in this run or an earlier one). */
+  applied(key: string): boolean {
+    return this.snapshot.applied.includes(key);
   }
 
   /** Counts a change made outside resource()/once() (e.g. a value EasyArr owns was fixed). */

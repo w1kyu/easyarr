@@ -547,6 +547,69 @@ describe('wiring steps', () => {
     });
   });
 
+  describe('Bazarr follows libraries and subtitle languages chosen later (D-100)', () => {
+    const use = (w: World) => ({
+      sonarr: w.bz.settings['settings-general-use_sonarr'],
+      radarr: w.bz.settings['settings-general-use_radarr'],
+    });
+
+    it('connects Sonarr when TV is switched on after a movies-only setup', async () => {
+      const { world: w, run } = setup();
+      const moviesOnly = { ...everything, libraries: { movies: true, tv: false, music: false } };
+      expect((await run('run', moviesOnly)).failed).toEqual([]);
+      expect(use(w)).toEqual({ sonarr: 'false', radarr: 'true' });
+
+      expect((await run('run', everything)).failed).toEqual([]);
+      expect(use(w)).toEqual({ sonarr: 'true', radarr: 'true' });
+      expect(w.bz.settings['settings-general-serie_default_profile']).toBe('1');
+    });
+
+    it('creates the subtitle profile when languages are added after a setup without any', async () => {
+      const { world: w, run } = setup();
+      expect((await run('run', { ...everything, subtitles: [] })).failed).toEqual([]);
+      expect(w.bz.profiles).toEqual([]);
+
+      const r = await run('run', { ...everything, subtitles: [{ code: 'de', required: false }] });
+      expect(r.failed).toEqual([]);
+      expect(w.bz.profiles).toHaveLength(1);
+      expect(w.bz.profiles[0]).toMatchObject({ name: 'German', items: [{ language: 'de' }] });
+      expect(w.bz.settings).toMatchObject({
+        'settings-general-serie_default_enabled': 'true',
+        'settings-general-serie_default_profile': '1',
+        'settings-general-movie_default_profile': '1',
+      });
+    });
+
+    it("keeps the user's own profile and default choice on an install wired before D-100", async () => {
+      const w = new World();
+      w.bz.profiles = [
+        { profileId: 1, name: 'English' },
+        { profileId: 3, name: 'Mine' },
+      ];
+      w.bz.settings['settings-general-use_radarr'] = 'true';
+      w.bz.settings['settings-general-serie_default_profile'] = '3';
+      w.bz.settings['settings-general-movie_default_profile'] = '3';
+      const { store, run } = setup(w);
+      store.applied.push('bazarr.languageProfile', 'bazarr.connect');
+
+      expect((await run('run', everything)).failed).toEqual([]);
+      expect(w.bz.profiles.map((p) => p['profileId'])).toEqual([1, 3]);
+      expect(w.bz.settings['settings-general-serie_default_profile']).toBe('3');
+      expect(w.bz.settings['settings-general-movie_default_profile']).toBe('3');
+      expect(use(w)).toEqual({ sonarr: 'true', radarr: 'true' });
+    });
+
+    it('applies each setting once: the user can switch a connection off again', async () => {
+      const { world: w, run } = setup();
+      await run();
+      w.bz.settings['settings-general-use_sonarr'] = 'false';
+      w.bz.settings['settings-general-serie_default_profile'] = '';
+      expect((await run('repair')).failed).toEqual([]);
+      expect(w.bz.settings['settings-general-use_sonarr']).toBe('false');
+      expect(w.bz.settings['settings-general-serie_default_profile']).toBe('');
+    });
+  });
+
   const usenetPlan: WiringPlan = {
     ...everything,
     torrents: false,
