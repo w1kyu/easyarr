@@ -156,7 +156,8 @@ export class StuckFinder {
       .sort((a, b) => a.since.localeCompare(b.since));
   }
 
-  async runOnce(): Promise<'skipped' | 'checked'> {
+  /** 'failed': EasyArr's own state or secrets could not be read (logged; the next run tries again). */
+  async runOnce(): Promise<'skipped' | 'checked' | 'failed'> {
     if (this.running) return 'skipped';
     this.running = true;
     try {
@@ -177,6 +178,10 @@ export class StuckFinder {
         }
       }
       return 'checked';
+    } catch (err) {
+      // Runs from a timer: a rejection here would end the process (unhandled rejection).
+      this.deps.log?.warn({ err: (err as Error).message }, 'stuck check could not start');
+      return 'failed';
     } finally {
       this.running = false;
     }
