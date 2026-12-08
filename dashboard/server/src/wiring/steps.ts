@@ -849,11 +849,34 @@ export function buildSteps(deps: StepDeps): {
    * (2) A key Jellyfin refuses is replaced with Jellyfin's newest "Seerr" key (made if missing).
    * Only for Seerr's link to EasyArr's Jellyfin; (1) only when the admin's Jellyfin user is gone
    * (an admin the user linked to another existing Jellyfin user stays as it is).
+   * (3) An empty host is a relink that broke after the login (the write-back timed out, or the
+   *     login finished in Seerr but not for EasyArr): EasyArr writes its Jellyfin back first, with
+   *     a working key, and goes on (D-099). With Jellyfin as the media server, nobody else leaves
+   *     the host empty; Seerr can't sync like that.
    */
   const repairSeerrJellyfin = async (ctx: StepContext, apiKey: string): Promise<void> => {
     const s = seerr();
     const j = jellyfin();
-    const linked = await s.jellyfinSettings(apiKey);
+    let linked = await s.jellyfinSettings(apiKey);
+    // Only while Seerr uses Jellyfin: a Seerr the user moved to Plex keeps an empty host.
+    if (linked.ip === '' && (await s.publicSettings()).mediaServerType === JELLYFIN) {
+      ctx.log?.warn('Seerr has no Jellyfin address (an earlier relink broke); writing it back');
+      const jfKey = await jellyfinKey(ctx);
+      const key =
+        linked.apiKey && (await j.keyWorks(linked.apiKey))
+          ? linked.apiKey
+          : (await j.ensureApiKey(jfKey, 'Seerr')).key;
+      const host = {
+        ip: containerName('jellyfin'),
+        port: linked.port || 8096,
+        useSsl: linked.useSsl ?? false,
+        urlBase: linked.urlBase ?? '',
+        apiKey: key,
+      };
+      await s.setJellyfinSettings(apiKey, host);
+      linked = { ...linked, ...host };
+      ctx.changed();
+    }
     if (linked.ip !== containerName('jellyfin')) return; // pointed elsewhere by the user
     const jfKey = await jellyfinKey(ctx);
     const { username, password } = await deps.account();
