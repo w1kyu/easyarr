@@ -495,3 +495,8 @@ so the "04:00 your time" backup ran at 04:00 UTC (05:00 in Berlin), and file nam
 The home screen is the one page every user opens after the setup.
 **Trade-off:** A user whose browser is on UTC never gets a fix, which is correct for them. Two
 browsers in different time zones: the first non-UTC one wins until someone saves the settings.
+
+### D-095 — A restore connects the VPN before it fixes the connections (2026-12-08)
+**Decision:** The restore steps run in this order: EasyArr state → native backups → VPN test → connections (with the forced Prowlarr sync, D-091) → wiring check. Before, the connections came before the VPN.
+**Why:** Owner test 2026-12-08: restore onto a fresh install (uninstall → reinstall → restore). The VPN was not up yet, so the kill switch blocked the internet. The forced sync makes Sonarr/Radarr/Lidarr test every indexer online. Each test hung ~100 s ("Http request timed out" in Prowlarr), and the step hit its 5-minute limit. On a finished install the VPN was already up, so the earlier owner test passed. The VPN step only reads the restored state and secrets; it never used the connections step's work.
+**Trade-off:** When the VPN test fails, the connections step can still time out, as before. The result then shows both problems, and "Repair connections" fixes the second one after the VPN works.

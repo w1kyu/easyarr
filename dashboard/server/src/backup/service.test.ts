@@ -381,13 +381,13 @@ describe('restoring', () => {
 
     expect(events[0]).toEqual({
       type: 'start',
-      steps: ['easyarr', 'sonarr', 'prowlarr', 'jellyfin', 'connections', 'vpn', 'wiring'],
+      steps: ['easyarr', 'sonarr', 'prowlarr', 'jellyfin', 'vpn', 'connections', 'wiring'],
     });
     expect(
       events
         .filter((e) => e.type === 'step' && e.state === 'done')
         .map((e) => e.type === 'step' && e.step),
-    ).toEqual(['easyarr', 'sonarr', 'prowlarr', 'jellyfin', 'connections', 'vpn', 'wiring']);
+    ).toEqual(['easyarr', 'sonarr', 'prowlarr', 'jellyfin', 'vpn', 'connections', 'wiring']);
     expect(events.at(-1)).toEqual({ type: 'end', ok: true });
 
     // Native restores ran with this install's keys and could log in with either account.

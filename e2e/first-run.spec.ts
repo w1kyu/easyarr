@@ -418,7 +418,7 @@ test('backup: download an encrypted backup, change a setting, restore it', async
 
   const result = page.getByTestId('restore-result');
   await expect(result).toHaveAttribute('data-ok', 'true', { timeout: 120_000 });
-  for (const step of ['easyarr', 'prowlarr', 'jellyfin', 'connections', 'vpn', 'wiring']) {
+  for (const step of ['easyarr', 'prowlarr', 'jellyfin', 'vpn', 'connections', 'wiring']) {
     await expect(page.getByTestId(`restore-step-${step}`)).toHaveAttribute('data-state', 'done');
   }
   if (shots) await page.screenshot({ path: `${shots}/restore-done.png`, fullPage: true });

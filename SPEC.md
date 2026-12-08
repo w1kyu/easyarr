@@ -426,7 +426,8 @@ Two layers so restore always works, even when a service's native backup can't be
 - Live progress (SSE). Restarts services through their own APIs where needed (never Docker socket).
   Servarr restarts into a new process inside its container and Jellyfin restarts in-process, so no
   restart policy is involved (verified, D-071).
-- Ends with a VPN connection test and a wiring check.
+- Order: EasyArr state → native backups → VPN connection test → connection keys → wiring check.
+  The VPN comes first because the kill switch blocks the internet until it is up (D-095).
 
 ---
 

@@ -132,7 +132,7 @@ const errorView = (err: unknown) => ({
  * Backup & restore (SPEC §11, D-015, D-069 – D-071).
  * - Create: EasyArr's state + secrets (state replay, always works) + the services' own backups.
  * - Automatic: once a day at the chosen local time, keep the newest N, in EasyArr/backups.
- * - Restore: state → native backups → connection keys → VPN → wiring check, streamed as events.
+ * - Restore: state → native backups → VPN → connection keys → wiring check, streamed as events.
  */
 export class BackupService {
   private busy: 'backup' | 'restore' | null = null;
@@ -524,7 +524,7 @@ export class BackupService {
     const native = NATIVE_BACKUP_SERVICES.filter(
       (id) => backup.manifest.parts.includes(id) && backup.files.has(nativeFile(id)),
     );
-    const steps: RestoreStepId[] = ['easyarr', ...native, 'connections', 'vpn', 'wiring'];
+    const steps: RestoreStepId[] = ['easyarr', ...native, 'vpn', 'connections', 'wiring'];
     emit({ type: 'start', steps });
     let ok = true;
     const step = (s: RestoreStepId, state: 'running' | 'done' | 'skipped') =>
@@ -614,16 +614,10 @@ export class BackupService {
       });
     }
 
-    // 3. Connections inside restored apps → this install's keys.
-    step('connections', 'running');
-    try {
-      await this.opts.native.fixConnections([...restoredNative], current.apiKeys);
-      step('connections', 'done');
-    } catch (err) {
-      fail('connections', err);
-    }
-
-    // 4. VPN: write the settings for the VPN container again and test the connection.
+    // 3. VPN: write the settings for the VPN container again and test the connection. Before the
+    //    connections: on a fresh install the kill switch blocks the internet until the VPN is up,
+    //    and the forced indexer sync makes Sonarr/Radarr/Lidarr test every indexer online (each
+    //    test hung ~100 s, the step timed out; owner test 2026-12-08).
     const restored = (await stateFile.load()).value;
     const restoredSecrets = (await secretsFile.load()).value;
     if (restored.vpn) {
@@ -652,6 +646,15 @@ export class BackupService {
       }
     } else {
       emit({ type: 'step', step: 'vpn', state: 'skipped', note: 'vpn_skipped' });
+    }
+
+    // 4. Connections inside restored apps → this install's keys.
+    step('connections', 'running');
+    try {
+      await this.opts.native.fixConnections([...restoredNative], current.apiKeys);
+      step('connections', 'done');
+    } catch (err) {
+      fail('connections', err);
     }
 
     // 5. Wiring check: connects the services set up fresh, confirms the restored ones.
