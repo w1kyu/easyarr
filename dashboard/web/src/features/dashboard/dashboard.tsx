@@ -42,6 +42,7 @@ import { useSetMode, useStatus } from './status-api';
 import { StuckList } from './stuck';
 import { WarningsBanner } from './warnings';
 import { useWizard } from '~/features/wizard/wizard-api';
+import { useBackupTimeZone } from '~/features/backup/backup-settings';
 
 const JELLYFIN_PORT = getService('jellyfin').publishedPort ?? 39096;
 const REQUEST_PORT = getService('jellyseerr').publishedPort ?? 39055;
@@ -51,6 +52,7 @@ export function Dashboard() {
   const { t } = useTranslation();
   const status = useStatus();
   const setMode = useSetMode();
+  useBackupTimeZone();
   // Jellyfin's login wants the account's name, not "EasyArr" (owner test 2026-12-06).
   const username = useWizard().data?.account?.username;
   // Set when the user switches to Advanced here (not when the page opens in Advanced).

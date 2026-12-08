@@ -484,3 +484,14 @@ clean process. Sources: Verified facts 2026-12-07.
 **Trade-off:** EasyArr relies on s6 to start the app again. The linuxserver `svc-<app>` services
 have no `finish` script, and the stack test proves the restart on both arches. If an app does not
 come back, the restore step fails with a timeout instead of losing data silently.
+
+### D-094 — The dashboard saves the browser's time zone for automatic backups (2026-12-08)
+**Decision:** When the home screen opens and the backup settings still use the UTC default, the
+web app saves the same settings with the browser's IANA time zone. It does nothing if a time zone
+other than UTC is saved, or if the browser itself is on UTC.
+**Why:** The containers run in UTC, and the server only learns the user's time zone when someone
+saves Settings → Backups (D-069). The owner's Umbrel never had them saved,
+so the "04:00 your time" backup ran at 04:00 UTC (05:00 in Berlin), and file names used UTC.
+The home screen is the one page every user opens after the setup.
+**Trade-off:** A user whose browser is on UTC never gets a fix, which is correct for them. Two
+browsers in different time zones: the first non-UTC one wins until someone saves the settings.

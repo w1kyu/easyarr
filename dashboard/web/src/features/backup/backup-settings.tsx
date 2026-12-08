@@ -1,7 +1,7 @@
 import type { BackupFileView, BackupSettings, BackupSettingsView } from '@easyarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, FolderOpen, History, Lock, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Field } from '~/components/field';
@@ -51,6 +51,37 @@ const browserTimeZone = () => {
     return 'UTC';
   }
 };
+
+/**
+ * The settings to save so automatic backups run at the browser's local time, or null if
+ * nothing needs saving. The server defaults to UTC until settings are saved once (the
+ * containers run in UTC), so an install where nobody opened Settings → Backups backed up
+ * at 04:00 UTC instead of 04:00 "your time" (owner test 2026-12-08, D-094).
+ */
+export function timeZoneUpdate(view: BackupSettings, browserZone: string): BackupSettings | null {
+  if (view.timeZone !== 'UTC' || browserZone === 'UTC') return null;
+  const { enabled, hour, minute, keep } = view;
+  return { enabled, hour, minute, keep, timeZone: browserZone };
+}
+
+/** Saves the browser's time zone once if the backup settings still use the UTC default. */
+export function useBackupTimeZone(): void {
+  const client = useQueryClient();
+  const view = useQuery({ queryKey: BACKUP_KEY, queryFn: backupApi.view });
+  const done = useRef(false);
+  useEffect(() => {
+    if (!view.data || done.current) return;
+    done.current = true;
+    const next = timeZoneUpdate(view.data, browserTimeZone());
+    if (!next) return;
+    backupApi.saveSettings(next).then(
+      (data) => client.setQueryData(BACKUP_KEY, data),
+      () => {
+        // Not worth a warning: the next visit tries again.
+      },
+    );
+  }, [view.data, client]);
+}
 
 /** Settings → Backups (SPEC §11): download, automatic backups, restore. */
 export function BackupSettings() {
