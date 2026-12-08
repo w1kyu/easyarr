@@ -406,7 +406,8 @@ export class BackupService {
     const file = this.uploadPath();
     await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
     await fs.writeFile(file, data, { mode: 0o600 });
-    return this.summaryFrom(manifest, null);
+    // Nothing to unlock without a password: show what's inside right away.
+    return manifest.encrypted ? this.summaryFrom(manifest, null) : this.inspect({ kind: 'upload' });
   }
 
   private manifestOf(data: Buffer): BackupManifest {

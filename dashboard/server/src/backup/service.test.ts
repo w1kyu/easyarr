@@ -500,7 +500,8 @@ describe('restoring', () => {
     });
     const b = await freshB();
     const { svc } = service(b);
-    await svc.saveUpload(newer);
+    // An unencrypted backup is opened right at the upload, so the upload says it first.
+    expect(await apiCode(svc.saveUpload(newer))).toBe('newer_format');
     expect(await apiCode(svc.inspect({ kind: 'upload' }))).toBe('newer_format');
     expect(await apiCode(svc.prepareRestore({ kind: 'upload' }, undefined))).toBe('newer_format');
 

@@ -56,7 +56,13 @@ describe('/api/backup', () => {
       payload: file,
     });
     expect(up.statusCode).toBe(200);
-    expect(up.json()).toMatchObject({ encrypted: false, unlocked: false, native: [] });
+    // Without a password there is nothing to unlock: the summary comes right away.
+    expect(up.json()).toMatchObject({
+      encrypted: false,
+      unlocked: true,
+      native: [],
+      setup: { finished: false },
+    });
 
     const inspect = await app.inject({
       method: 'POST',
