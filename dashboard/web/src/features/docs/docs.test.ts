@@ -130,6 +130,9 @@ describe('in-app docs', () => {
     );
     expect(searchDocs(docs, 'kill switch').length).toBeGreaterThan(0);
     expect(searchDocs(docs, 'tailscale')[0]?.slug).toBe('remote-access-tailscale');
+    // A general guide comes before a provider's guide, unless the search names the provider.
+    expect(searchDocs(docs, 'port forwarding')[0]?.slug).toBe('vpn/README');
+    expect(searchDocs(docs, 'proton port forwarding')[0]?.slug).toBe('vpn/protonvpn');
   });
 
   it('every "What\'s this?" link points at a guide and section that exist', async () => {

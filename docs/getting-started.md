@@ -38,7 +38,9 @@ open source, so anyone can read its code on [GitHub](https://github.com/w1kyu/ea
 ## 3. Go through the setup
 
 The setup asks a few questions, one per page. Every page has a **What's this?** link if you want to
-know more. You can go back at any time, and you can change every answer later in **Settings**.
+know more. You can go back at any time. You can change most answers later in **Settings**. Your
+account (username and password) is the exception: change the password in Jellyfin, see
+[Change a password](family-accounts.md#change-a-password).
 
 ![The first page of the EasyArr setup](images/setup-welcome.jpg)
 
@@ -99,5 +101,5 @@ shows the Umbrel's IP address.
 
 - Give your family their own accounts: [Family accounts](family-accounts.md).
 - Watch when you're away from home: [Remote access with Tailscale](remote-access-tailscale.md).
-- Turn on automatic backups: [Backups](backup-restore.md).
+- Keep a copy of your setup away from your Umbrel: [Backups](backup-restore.md).
 - Something doesn't work? [Troubleshooting](troubleshooting.md) and [Getting help](getting-help.md).

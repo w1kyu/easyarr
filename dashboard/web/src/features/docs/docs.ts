@@ -211,16 +211,21 @@ export function searchDocs(
   for (const { slug, markdown } of docs) {
     const title = docTitle(markdown) ?? slug;
     const t = title.toLowerCase();
+    // A provider guide repeats the general VPN guide for one provider. It ranks lower
+    // unless the search names the provider (its title).
+    const provider = slug.startsWith('vpn/') && slug !== 'vpn/README';
+    const weight = provider && !words.some((w) => t.includes(w)) ? 0.5 : 1;
     const hits: (DocHit & { score: number })[] = [];
     for (const part of partsOf(markdown)) {
       const h = (part.heading ?? '').toLowerCase();
       const body = part.text.toLowerCase();
       if (!words.every((w) => t.includes(w) || h.includes(w) || body.includes(w))) continue;
-      const score = words.reduce(
-        (sum, w) =>
-          sum + (t.includes(w) ? 6 : 0) + (h.includes(w) ? 4 : 0) + Math.min(count(body, w), 5),
-        0,
-      );
+      const score =
+        words.reduce(
+          (sum, w) =>
+            sum + (t.includes(w) ? 6 : 0) + (h.includes(w) ? 4 : 0) + Math.min(count(body, w), 5),
+          0,
+        ) * weight;
       const first = words.find((w) => body.includes(w)) ?? words[0] ?? '';
       hits.push({
         slug,
