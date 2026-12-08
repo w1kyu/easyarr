@@ -49,6 +49,17 @@ export const USENET_INDEXER_PRESETS: readonly UsenetIndexerPreset[] = [
 export const MAX_USENET_SERVERS = 5;
 export const MAX_USENET_INDEXERS = 10;
 
+/**
+ * The saved password/API key of one entry. Own keys only: the id pattern allows "constructor", and a
+ * plain `saved[id]` would return Object.prototype's function for it.
+ */
+export function savedUsenetSecret(
+  saved: Readonly<Record<string, string>> | undefined,
+  id: string,
+): string | undefined {
+  return saved !== undefined && Object.hasOwn(saved, id) ? saved[id] : undefined;
+}
+
 /** Stable, URL-safe ids so a saved password/API key stays attached to its entry. */
 const entryId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'wizard.error.generic');
 

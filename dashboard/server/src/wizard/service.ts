@@ -11,6 +11,7 @@ import {
   getWizardStep,
   nextWizardStep,
   parseWizardAnswers,
+  savedUsenetSecret,
   systemAnswersSchema,
   visibleWizardSteps,
   welcomeAnswersSchema,
@@ -209,7 +210,7 @@ export class WizardService {
     const indexers: Record<string, string> = {};
     const issues: Issue[] = [];
     input.servers.forEach((s, i) => {
-      const pw = s.password || saved.servers[s.id];
+      const pw = s.password || savedUsenetSecret(saved.servers, s.id);
       if (pw) servers[s.id] = pw;
       else
         issues.push({
@@ -218,7 +219,7 @@ export class WizardService {
         });
     });
     input.indexers.forEach((x, i) => {
-      const key = x.apiKey || saved.indexers[x.id];
+      const key = x.apiKey || savedUsenetSecret(saved.indexers, x.id);
       if (key) indexers[x.id] = key;
       else
         issues.push({

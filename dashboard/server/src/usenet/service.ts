@@ -3,6 +3,7 @@ import {
   usenetIndexerPreset,
   usenetIndexerTestSchema,
   usenetServerTestSchema,
+  savedUsenetSecret,
   type ServiceId,
   type UsenetTestResult,
 } from '@easyarr/shared';
@@ -110,7 +111,8 @@ export class UsenetService {
   async testServer(body: unknown): Promise<UsenetTestResult> {
     const input = parse(usenetServerTestSchema, body);
     const password =
-      input.password ?? (input.id ? (await this.secrets()).usenet?.servers[input.id] : undefined);
+      input.password ??
+      (input.id ? savedUsenetSecret((await this.secrets()).usenet?.servers, input.id) : undefined);
     if (!password) return { ok: false, reason: 'missingSecret' };
     registerSecrets([password]);
     let result: { ok: boolean; message: string };
@@ -127,7 +129,8 @@ export class UsenetService {
   async testIndexer(body: unknown): Promise<UsenetTestResult> {
     const input = parse(usenetIndexerTestSchema, body);
     const apiKey =
-      input.apiKey ?? (input.id ? (await this.secrets()).usenet?.indexers[input.id] : undefined);
+      input.apiKey ??
+      (input.id ? savedUsenetSecret((await this.secrets()).usenet?.indexers, input.id) : undefined);
     if (!apiKey) return { ok: false, reason: 'missingSecret' };
     registerSecrets([apiKey]);
     try {

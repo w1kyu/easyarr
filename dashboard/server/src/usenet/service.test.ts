@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { secretsStore } from '../state/index.js';
+import { currentKnown } from '../support/known.js';
 import {
   FAKE_INDEXER_KEY,
   FAKE_USENET_HOST,
@@ -49,6 +50,20 @@ const server = {
 const indexer = { preset: 'nzbgeek', name: 'NZBgeek', url: 'https://api.nzbgeek.info' };
 
 describe('Usenet "Test" buttons', () => {
+  it('an id that names an Object.prototype key has no saved secret', async () => {
+    const u = service();
+    expect(await u.testServer({ ...server, id: 'constructor' })).toEqual({
+      ok: false,
+      reason: 'missingSecret',
+    });
+    expect(await u.testIndexer({ ...indexer, id: 'constructor' })).toEqual({
+      ok: false,
+      reason: 'missingSecret',
+    });
+    // Nothing that isn't a string reached the log redaction list.
+    expect(currentKnown().every((k) => typeof k.value === 'string')).toBe(true);
+  });
+
   it('tests a news server through SABnzbd, with a typed or the saved password', async () => {
     const u = service();
     expect(await u.testServer({ ...server, password: FAKE_USENET_PASSWORD })).toEqual({

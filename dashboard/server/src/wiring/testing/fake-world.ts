@@ -1023,7 +1023,8 @@ export class World {
       },
       account: async () => ({ username: this.accountName, password: 'correct horse' }),
       gpu: async () => ({ vendor: 'intel', device: '/dev/dri/renderD128' }),
-      usenetSecret: async (kind, id) => this.usenetSecrets[kind][id],
+      usenetSecret: async (kind, id) =>
+        Object.hasOwn(this.usenetSecrets[kind], id) ? this.usenetSecrets[kind][id] : undefined,
       fetch: this.fetch,
       sleep: async () => undefined,
       recyclarr: {
