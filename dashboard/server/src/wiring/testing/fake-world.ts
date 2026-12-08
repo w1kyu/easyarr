@@ -516,6 +516,10 @@ export class World {
     seekerInstances: {} as Record<string, Json>,
   };
   recyclarrSyncs = 0;
+  /** The next n syncs fail (the runner writes exit 1), like RecyclarrFiles.sync() reports it. */
+  recyclarrFailures = 0;
+  /** RecyclarrFiles' `.easyarr/sync-pending` marker (D-101). */
+  recyclarrPending = false;
   calls: string[] = [];
 
   fetch: typeof fetch = async (input, init) => {
@@ -1024,11 +1028,16 @@ export class World {
       sleep: async () => undefined,
       recyclarr: {
         writeConfig: async (content) => {
-          const changed = content !== this.recyclarrConfig;
+          if (content !== this.recyclarrConfig) this.recyclarrPending = true;
           this.recyclarrConfig = content;
-          return changed;
+          return this.recyclarrPending;
         },
         sync: async () => {
+          if (this.recyclarrFailures > 0) {
+            this.recyclarrFailures -= 1;
+            throw new Error('sync failed (exit 1)');
+          }
+          this.recyclarrPending = false;
           this.recyclarrSyncs += 1;
           const name = /name: (EasyArr[^\n]*)/.exec(this.recyclarrConfig)?.[1]?.trim();
           for (const a of [this.arr.sonarr, this.arr.radarr]) {

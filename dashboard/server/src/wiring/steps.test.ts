@@ -324,6 +324,21 @@ describe('wiring steps', () => {
     expect(w.recyclarrSyncs).toBe(1);
   });
 
+  it('runs a failed Recyclarr sync again on the next run (D-101)', async () => {
+    const { world: w, run } = setup();
+    await run();
+    w.recyclarrFailures = 1;
+    const failed = await run('run', { ...everything, quality: 'best' }); // new config, sync fails
+    expect(failed.failed).toContainEqual(expect.objectContaining({ step: 'recyclarr.sync' }));
+    expect(w.recyclarrSyncs).toBe(1);
+
+    const again = await run('run', { ...everything, quality: 'best' }); // same config
+    expect(again.failed).toEqual([]);
+    expect(w.recyclarrSyncs).toBe(2);
+    await run('run', { ...everything, quality: 'best' });
+    expect(w.recyclarrSyncs).toBe(2); // synced: no more syncs for the same config
+  });
+
   it('respects what the user deleted; "repair" puts it back', async () => {
     const { world: w, store, run } = setup();
     await run();
