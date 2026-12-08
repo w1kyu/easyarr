@@ -194,11 +194,24 @@ export class RecyclarrFiles {
     return path.join(this.dir, 'recyclarr.yml');
   }
 
-  /** Writes the config if it changed → true. */
+  /** Present from a config change until a sync of it succeeds (D-101). */
+  private get pendingFile(): string {
+    return path.join(this.dir, '.easyarr', 'sync-pending');
+  }
+
+  /**
+   * Writes the config if it changed. True when a sync is due: the config changed now, or no
+   * sync succeeded since an earlier change (it failed, timed out or EasyArr stopped).
+   */
   async writeConfig(content: string): Promise<boolean> {
-    if ((await readFileIfExists(this.configFile)) === content) return false;
-    await writeFileAtomic(this.configFile, content, 0o600);
-    return true;
+    if ((await readFileIfExists(this.configFile)) !== content) {
+      // Marker first: a crash between the two writes leaves a sync due, never a missed one.
+      await fs.mkdir(path.dirname(this.pendingFile), { recursive: true });
+      await writeFileAtomic(this.pendingFile, `${new Date().toISOString()}\n`, 0o644);
+      await writeFileAtomic(this.configFile, content, 0o600);
+      return true;
+    }
+    return (await readFileIfExists(this.pendingFile)) !== undefined;
   }
 
   async lastResult(): Promise<z.infer<typeof resultSchema> | null> {
@@ -234,7 +247,10 @@ export class RecyclarrFiles {
       await sleep(opts.pollMs ?? 3000);
       const r = await this.lastResult();
       if (r && r.at !== before) {
-        if (r.exit === 0) return;
+        if (r.exit === 0) {
+          await fs.rm(this.pendingFile, { force: true });
+          return;
+        }
         throw new ServiceError(
           'recyclarr',
           'rejected',

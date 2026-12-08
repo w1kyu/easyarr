@@ -534,7 +534,7 @@ export function buildSteps(deps: StepDeps): {
           ? { radarr: { baseUrl: local('radarr'), apiKey: keys['radarr'] } }
           : {}),
       });
-      const changed = await deps.recyclarr.writeConfig(content);
+      const due = await deps.recyclarr.writeConfig(content);
       const name = qualityProfileName(ctx.plan.quality);
       const missing = async () => {
         for (const l of libsFor(ctx.plan).filter((x) => x.app !== 'lidarr')) {
@@ -543,9 +543,9 @@ export function buildSteps(deps: StepDeps): {
         }
         return false;
       };
-      // Sync only when the preset changed or its profiles aren't there yet: every sync resets
-      // EasyArr's profiles to the guide (D-048).
-      if (changed || (await missing())) {
+      // Sync only when the config changed (or no sync of it succeeded yet, D-101) or its profiles
+      // aren't there yet: every sync resets EasyArr's profiles to the guide (D-048).
+      if (due || (await missing())) {
         await deps.recyclarr.sync(
           deps.recyclarrTimeoutMs !== undefined
             ? { timeoutMs: deps.recyclarrTimeoutMs, pollMs: 10 }

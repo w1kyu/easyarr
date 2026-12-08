@@ -1,3 +1,6 @@
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { LANGUAGE_SCORE_STEP } from '../languages.js';
@@ -6,6 +9,7 @@ import {
   MIN_FORMAT_SCORE,
   qualityProfileName,
   recyclarrConfig,
+  RecyclarrFiles,
   SEASON_PACK_SCORE,
   SEASON_PACK_TRASH_ID,
   SONARR_MIN_UPGRADE_SCORE,
@@ -122,5 +126,45 @@ describe('recyclarrConfig', () => {
       expect(sonarr.quality_profiles[0]?.qualities).toBeUndefined();
     }
     expect(load('balanced').sonarr.quality_profiles[0]?.qualities).toBeUndefined();
+  });
+});
+
+describe('RecyclarrFiles (D-101)', () => {
+  /** Plays the container's runner loop: answers each sync request with this exit code. */
+  let runs = 0;
+  const syncWith = (dir: string, exit: number) => ({
+    timeoutMs: 5000,
+    pollMs: 0,
+    sleep: async () => {
+      runs += 1;
+      const at = new Date(Date.UTC(2026, 11, 8, 4, 0, runs)).toISOString();
+      await fs.writeFile(
+        path.join(dir, '.easyarr', 'last-sync.json'),
+        JSON.stringify({ exit, at }),
+      );
+    },
+  });
+
+  it('keeps a sync due after a failed sync, until one succeeds', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'recyclarr-'));
+    const files = new RecyclarrFiles(dir);
+    expect(await files.writeConfig('a: 1\n')).toBe(true);
+    await expect(files.sync(syncWith(dir, 1))).rejects.toThrow('sync failed (exit 1)');
+
+    // Same config on the next run: the failed sync must run again.
+    expect(await files.writeConfig('a: 1\n')).toBe(true);
+    await files.sync(syncWith(dir, 0));
+    expect(await files.writeConfig('a: 1\n')).toBe(false);
+    expect(await files.writeConfig('a: 2\n')).toBe(true);
+  });
+
+  it('a sync that never answers also stays due', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'recyclarr-'));
+    const files = new RecyclarrFiles(dir);
+    await files.writeConfig('a: 1\n');
+    await expect(
+      files.sync({ timeoutMs: 0, pollMs: 0, sleep: async () => undefined }),
+    ).rejects.toThrow('no sync result');
+    expect(await files.writeConfig('a: 1\n')).toBe(true);
   });
 });
