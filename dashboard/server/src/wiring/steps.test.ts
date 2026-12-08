@@ -317,6 +317,18 @@ describe('wiring steps', () => {
     );
   });
 
+  it('"repair" makes Prowlarr rewrite the search sites in the apps (D-096)', async () => {
+    const { world: w, run } = setup();
+    const forced = () =>
+      w.arr.prowlarr.commands.items.filter(
+        (c) => c['name'] === 'ApplicationIndexerSync' && c['forceSync'] === true,
+      ).length;
+    await run();
+    expect(forced()).toBe(0);
+    expect((await run('repair')).ok).toBe(true);
+    expect(forced()).toBe(1);
+  });
+
   it('adopts what the user already set up instead of adding duplicates', async () => {
     const w = new World();
     w.arr.radarr.coll('rootfolder').add({ path: '/data/media/movies/' });

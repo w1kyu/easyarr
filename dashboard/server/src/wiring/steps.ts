@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { containerName, type ServiceId } from '@easyarr/shared';
 import type { StepContext, WiringPlan, WiringStep } from './engine.js';
+import { forceProwlarrSync } from '../backup/native.js';
 import { ServiceError } from './http.js';
 import {
   applyPlaybackLanguages,
@@ -405,6 +406,13 @@ export function buildSteps(deps: StepDeps): {
               ),
             ),
         });
+      }
+      // "Repair connections" also makes Prowlarr write every search site into the apps again.
+      // A restore whose sync could not reach them leaves the backup's Prowlarr key there, and
+      // every search gets 401 (D-091, D-096).
+      if (ctx.mode === 'repair') {
+        await forceProwlarrSync(p);
+        ctx.changed();
       }
     },
   };
