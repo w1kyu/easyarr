@@ -1,5 +1,6 @@
 import type { ServiceId, UsenetIndexer, UsenetServer } from '@easyarr/shared';
 import type { Logger } from 'pino';
+import { ActivityGate, type GateTicket } from '../state/activity.js';
 import type { LedgerEntry, WiringRunSummary } from '../state/index.js';
 import { ServiceError, waitUntilReady, type ServiceErrorCode } from './http.js';
 
@@ -93,12 +94,6 @@ export interface LedgerStore {
   upsert(entry: LedgerEntry): Promise<void>;
   markApplied(key: string): Promise<void>;
   finish(summary: WiringRunSummary): Promise<void>;
-}
-
-export class WiringBusyError extends Error {
-  constructor() {
-    super('wiring is already running');
-  }
 }
 
 export class StepContext {
@@ -199,6 +194,8 @@ export interface EngineOptions {
   readyTimeoutMs?: number;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
+  /** Shared with backup & restore so they never overlap (D-098); a private one by default. */
+  gate?: ActivityGate;
 }
 
 function toStepError(err: unknown, service: string): StepError {
@@ -225,8 +222,12 @@ function toStepError(err: unknown, service: string): StepError {
  */
 export class WiringEngine {
   private running = false;
+  /** One run at a time, and none during a backup or restore (D-098). */
+  readonly gate: ActivityGate;
 
-  constructor(private readonly opts: EngineOptions) {}
+  constructor(private readonly opts: EngineOptions) {
+    this.gate = opts.gate ?? new ActivityGate();
+  }
 
   get isRunning(): boolean {
     return this.running;
@@ -237,12 +238,25 @@ export class WiringEngine {
     return this.opts.steps.filter((s) => s.enabled(plan));
   }
 
+  /**
+   * Runs the steps. Throws `BusyError` when the wiring, a backup or a restore already runs.
+   * `within`: the ticket of the activity that holds the gate, for the restore's own wiring check.
+   */
   async run(
     mode: WiringMode,
     plan: WiringPlan,
     emit: (e: WiringEvent) => void = () => undefined,
+    within?: GateTicket,
   ): Promise<{ ok: boolean; changes: number }> {
-    if (this.running) throw new WiringBusyError();
+    const go = () => this.runSteps(mode, plan, emit);
+    return within ? this.gate.within(within, go) : this.gate.run('wiring', go);
+  }
+
+  private async runSteps(
+    mode: WiringMode,
+    plan: WiringPlan,
+    emit: (e: WiringEvent) => void,
+  ): Promise<{ ok: boolean; changes: number }> {
     this.running = true;
     const now = this.opts.now ?? (() => new Date());
     try {

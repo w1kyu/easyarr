@@ -1,11 +1,12 @@
 import type { SystemInfo } from '@easyarr/shared';
 import type { Logger } from 'pino';
+import { BusyError } from '../state/activity.js';
 import { stateStore } from '../state/index.js';
 import type { WiringEngine } from './engine.js';
 import { planFromState } from './routes.js';
 
 export interface StartupWiringOptions {
-  engine: Pick<WiringEngine, 'run' | 'isRunning'>;
+  engine: Pick<WiringEngine, 'run' | 'gate'>;
   stateDir: string;
   collectSystemInfo: () => Promise<SystemInfo>;
   log?: Logger;
@@ -49,7 +50,8 @@ export function startupWiring(opts: StartupWiringOptions): { start: () => void; 
       const { value: state } = await stateStore(opts.stateDir).load();
       // Before the setup is done, the Finish step owns the wiring.
       if (!state.wizard.completedSteps.includes('finish')) return;
-      if (opts.engine.isRunning) {
+      // A wiring run, a backup or a restore is busy (D-098): try again later.
+      if (opts.engine.gate.current !== null) {
         schedule(attempt + 1);
         return;
       }
@@ -58,7 +60,8 @@ export function startupWiring(opts: StartupWiringOptions): { start: () => void; 
       opts.log?.info({ attempt: attempt + 1, ...result }, 'startup wiring finished');
       if (!result.ok) schedule(attempt + 1);
     } catch (err) {
-      opts.log?.warn({ err, attempt: attempt + 1 }, 'startup wiring failed');
+      if (err instanceof BusyError) opts.log?.info({ busy: err.activity }, 'startup wiring waits');
+      else opts.log?.warn({ err, attempt: attempt + 1 }, 'startup wiring failed');
       schedule(attempt + 1);
     }
   };
