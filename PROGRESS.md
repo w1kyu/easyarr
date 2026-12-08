@@ -11,7 +11,9 @@ Owner tests of phases 06–09 and v0.0.16 are still open too. 2026-11-16: log vi
 2026-11-27: v0.0.20 released; **phase 11 started**: upgrade test, Renovate, release workflow, release
 checklist, license audit, gallery (D-083 – D-085). v0.1.0 tag waits for the owner tests + fresh-install
 checklist. 2026-12-07: v0.0.22 fixes the 10 bugs of the 2026-11-27 owner test (D-087 – D-093).
-Next: owner tests v0.0.22, then finish `prompts/11-release.md` (owner setup steps, then tag v0.1.0).
+2026-12-08: "Ideas / later" → GitHub issues #1–#11 (milestones v1.1, v2); read-only checks of
+v0.0.22 on the owner's Umbrel. Next: owner tests v0.0.22, then finish `prompts/11-release.md`
+(owner setup steps, then tag v0.1.0).
 
 ## Phase status
 | Phase | Title | Status | Notes |
@@ -106,57 +108,55 @@ Copy from SPEC as they get resolved. Highest priority first:
 - [x] Origin + license of umbrelOS wallpapers, fonts and icons before vendoring any of them (none vendored; own wallpaper, Inter from `inter-ui` (OFL), Lucide icons)
 
 ## Known issues
-- NordVPN WireGuard guide uses the new "download WireGuard config" option in Nord's dashboard (Oct 2026);
-  not yet confirmed with a real account that its key works on every server Gluetun picks. Fallback if not:
-  the access-token method from Gluetun's wiki.
+Open bugs and gaps that need code live in GitHub issues (milestones `v1.1` and `v2`, filed
+2026-12-08). This list keeps only facts, owner checks and limits that aren't code work.
+- NordVPN key on every server: not confirmed with a real account ([#9](https://github.com/w1kyu/easyarr/issues/9)).
 - AirVPN only hands out reserved ports ≥ 2048; EasyArr accepts 1024–65535 (the guide says so).
-- Settings → VPN doesn't exist yet (phase 07); changing the VPN = reopening wizard step 5 (`/setup/vpn`).
-- Changing any wizard answer later = reopen that step (home → "Review your answers"), then run Finish
-  again. Settings arrive in phase 07; "Repair connections" (the old /dev/wiring button) too.
-- Media languages steer downloads since D-066, but Bazarr's profile and Jellyfin's library metadata
-  language are still set only once; changing the languages later updates Sonarr/Radarr and
-  Jellyfin's playback preferences, not those two.
 - Releases without a must-have audio language are refused; "Needs your OK" offers them (D-068).
 - "Needs your OK" is only proven against fakes; the real interactive-search/grab path needs an owner
   test (request something only available in another language).
-- Usenet servers/indexers removed from the wizard later are not removed from SABnzbd/Prowlarr.
+- Bazarr profile + Jellyfin metadata language set only once ([#7](https://github.com/w1kyu/easyarr/issues/7)).
+- Usenet servers/indexers removed in the wizard stay in SABnzbd/Prowlarr ([#5](https://github.com/w1kyu/easyarr/issues/5)).
+- No Bazarr, Seerr or Cleanuparr logs in the log viewer/diagnostics ([#6](https://github.com/w1kyu/easyarr/issues/6)).
 - umbrelOS doesn't tell apps its version, so diagnostics and the AI prompt say "not visible to apps".
-- The log viewer/diagnostics have no Bazarr, Seerr or Cleanuparr logs yet (APIs not researched).
+- Seerr's "Open in Sonarr/Radarr" link uses one fixed address and fails via IP/Tailscale; not
+  fixable in EasyArr, documented in troubleshooting.
 - `SECURITY.md` points to GitHub's private vulnerability reporting, which is still **off** for the
-  repo (owner: Settings → Code security → Private vulnerability reporting → Enable).
-- Bazarr, Recyclarr, Unpackerr and Cleanuparr configs plus sub-path settings (SABnzbd `url_base`, qBittorrent
-  reverse proxy) are not seeded yet (phase 05, D-031).
-- Service tiles on the home screen show static status pills (no live status until phase 07).
-- The account isn't applied to Jellyfin/Jellyseerr yet (phase 05); changing it later = going back
-  through the wizard until Settings exist (phase 07).
+  repo (checked 2026-12-08; owner: Settings → Code security → Private vulnerability reporting → Enable).
 
 ## Ideas / later
-- Settings → Account: change the password everywhere (Jellyfin `POST /Users/{id}/Password` with the
-  admin key, Seerr re-login) instead of read-only (D-060).
-- Settings: a "Search sites" section (today Prowlarr is opened directly; the wizard's step 7 covers it).
-- Indexer health on the dashboard: "search sites unreachable" + clearing stale Prowlarr/*arr
-  backoffs (owner issue 2026-11-07, see session log).
-- "Both" download method: decide in phase 05 whether Usenet is preferred (Servarr delay profiles) —
-  the docs currently only say EasyArr "takes whichever has it".
-- Main JS chunk is ~710 KB (225 KB gzip) — split routes (wizard/dashboard/settings) in phase 07/10.
-- Password reset + account change belong in Settings (phase 07); docs viewer polish in phase 10.
-- The template's comment says the store name shows as "<name> App Store" (→ "w1kyu Apps App Store");
-  current umbrelOS UI shows `meta.name` as-is in the menu. Owner: check how it looks after adding the store.
-- umbrelOS 2.0 `folderAccess:` could let users point EasyArr's media folder at an external drive / NAS
-  (v2 scope, SPEC §1 non-goals) — much easier than planned.
-- umbrelOS 2.0 `environment:` manifest settings could expose a few safe knobs (e.g. TZ) in Umbrel's app settings.
-- Music requests for family members (owner asked 2026-11-15). Seerr has none yet: its music work
-  lives on the `music` branch (only [#3109](https://github.com/seerr-team/seerr/pull/3109), Lidarr
-  settings, merged 2026-06-08; branch 174 commits behind `develop`; metadata PRs #3110/#3116/#3123/#3124
-  open; author's own estimate in [#2132](https://github.com/seerr-team/seerr/pull/2132): search +
-  Lidarr + Jellyfin "before next summer", then months of testing). **Check at the start of each
-  phase:** `gh api repos/seerr-team/seerr/compare/develop...music` and the release notes; once it
-  ships, wire Lidarr into Jellyseerr (SPEC §10 already says "and Lidarr if supported").
-  Fallbacks if needed sooner: Ombi (stable, Lidarr + Jellyfin login, GPL-2.0, but a second request
-  app); DroppedNeedle (ex-MusicSeerr, AGPL-3.0) dropped Lidarr in v3.0.0 (2026-11-14) and downloads
-  via slskd/SABnzbd itself, so it would replace Lidarr, not sit on top: re-check once v3 settles.
+Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
+- v1.1: [#1](https://github.com/w1kyu/easyarr/issues/1) change the password everywhere (D-060),
+  [#2](https://github.com/w1kyu/easyarr/issues/2) Settings → Search sites,
+  [#3](https://github.com/w1kyu/easyarr/issues/3) "Both": prefer Usenet? (delay profiles),
+  [#4](https://github.com/w1kyu/easyarr/issues/4) split the web bundle (main chunk ~1.07 MB),
+  [#8](https://github.com/w1kyu/easyarr/issues/8) safe settings (TZ) in Umbrel's app settings.
+- v2: [#10](https://github.com/w1kyu/easyarr/issues/10) media on an external drive/NAS (`folderAccess`),
+  [#11](https://github.com/w1kyu/easyarr/issues/11) music requests (waits for Seerr; **check at the
+  start of each phase:** `gh api repos/seerr-team/seerr/compare/develop...music` + release notes).
+- Done since: indexer health on the dashboard (D-062). Owner check, not code: how the store name
+  "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-08 — Phase 11: ideas → GitHub issues, read-only v0.0.22 checks (Claude Code on the Mac)
+- Repo green at start (lint, typecheck, 357 unit tests, build). The scheduled `Links` run of
+  2026-12-07 failed with `startup_failure` (0 s, unchanged workflow); a manual re-run passed
+  (182 links, 0 errors) → one-off on GitHub's side, nothing changed.
+- Phase 11 "Done when": "Ideas / later" + open code gaps from Known issues filed as GitHub issues
+  #1–#11 with milestones `v1.1` and `v2`. Known issues cleaned: removed five entries that phases
+  05–07 fixed (Settings → VPN, Settings/Repair, configs + sub-paths seeded, live tiles, account in
+  Jellyfin/Seerr; checked in the code).
+- Owner's Umbrel (read-only, SSH + MCP): v0.0.22 runs (updated ~2026-12-07 23:47).
+  - Pass: Sonarr renames since the update (6 new episodes, e.g. `Loki - S01E02 - The Variant
+    WEBDL-1080p.mkv`; before the update: release names). Radarr: no new movie yet.
+  - Port forwarding got port 42529 16 s after the restart, so the reconnect path (D-088) wasn't needed.
+  - Backups of the earlier install are still there; the first nightly backup after the update is
+    due at ~04:00 on 2026-12-08.
+- Still waiting on the owner: v0.0.22 test list below (2026-12-07), `STORE_PUSH_TOKEN` secret (not
+  set), Renovate app (no PRs yet), private vulnerability reporting (off), name decision + Umbrel
+  email, then the release checklist on a fresh install → tag v0.1.0.
+- Seerr music: `music` branch 1 ahead / 201 behind `develop`; v3.5.2 still the latest release.
+
 ### 2026-12-07 — v0.0.22: the 10 bugs from the 2026-11-27 owner test (Claude Code on the Mac)
 - Fixed all ten bugs from the owner test run (list in the 2026-11-27 afternoon entry):
   1. Restore onto a finished install: Seerr gets a working Jellyfin key and its admin is linked to
