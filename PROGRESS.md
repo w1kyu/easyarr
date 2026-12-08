@@ -13,8 +13,9 @@ checklist, license audit, gallery (D-083 – D-085). v0.1.0 tag waits for the ow
 checklist. 2026-12-07: v0.0.22 fixes the 10 bugs of the 2026-11-27 owner test (D-087 – D-093).
 2026-12-08: "Ideas / later" → GitHub issues #1–#11 (milestones v1.1, v2); read-only checks of
 v0.0.22 on the owner's Umbrel. 2026-12-08 (night): the agent ran every owner test on the real
-Umbrel incl. the release checklist; 3 restore bugs fixed (D-095, D-096). Next: release v0.0.23,
-owner setup steps, then tag v0.1.0 (`prompts/11-release.md`).
+Umbrel incl. the release checklist; 3 restore bugs fixed (D-095, D-096). 2026-12-08 (late): audit
+fixes D-097 – D-101 + 2 small fixes on the local branch `fixes/2026-12-08` (not pushed yet). Next:
+merge them, release v0.0.23, owner setup steps, then tag v0.1.0 (`prompts/11-release.md`).
 
 ## Phase status
 | Phase | Title | Status | Notes |
@@ -117,6 +118,15 @@ Open bugs and gaps that need code live in GitHub issues (milestones `v1.1` and `
 - "Needs your OK" is only proven against fakes; the real interactive-search/grab path needs an owner
   test (request something only available in another language).
 - Bazarr profile + Jellyfin metadata language set only once ([#7](https://github.com/w1kyu/easyarr/issues/7)).
+  Since D-100, Bazarr gets a profile when subtitle languages are added later; a changed list
+  still doesn't change an existing profile.
+- **Owner decision:** a custom `.ovpn` file is passed to Gluetun as written; only `remote` lines are
+  rewritten (`resolveOvpnRemotes`, `vpn/service.ts`). `script-security 2` with `up`, `route-up` or
+  `plugin` would run as root in the VPN container and could change the firewall past the D-040 guard.
+  The user supplies the file, so the risk is low (it was higher with the B1 bypass, fixed in D-097).
+  Not checked: whether Gluetun v3.41.3 drops these lines itself. Options: strip them (provider files
+  with `up /etc/openvpn/update-resolv-conf` keep working without it), refuse the file, or keep as is
+  (audit 2026-12-08, B8).
 - Usenet servers/indexers removed in the wizard stay in SABnzbd/Prowlarr ([#5](https://github.com/w1kyu/easyarr/issues/5)).
 - No Bazarr, Seerr or Cleanuparr logs in the log viewer/diagnostics ([#6](https://github.com/w1kyu/easyarr/issues/6)).
 - umbrelOS doesn't tell apps its version, so diagnostics and the AI prompt say "not visible to apps".
@@ -139,6 +149,29 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-08 (late) — Audit fixes D-097 – D-101 (Claude Code on the Mac)
+An audit of `main` (17fb844) found 8 bugs (B1–B8). Fixed on the local branch `fixes/2026-12-08`,
+one commit each, every fix with a test that fails without it:
+- **B1, critical (D-097):** the trusted-client guard tested the raw URL; `/%61pi/…` from any app on
+  `umbrel_main_network` downloaded automatic backups and reached the service UIs. Now the guard
+  decides on the matched route. Matrix test of encoded spellings, also over a real socket.
+- **B2 (D-098):** one `ActivityGate` for wiring, backup and restore. During a restore, Repair and
+  "Run the setup again" answer 409 `restore_running`, and the startup retry waits.
+- **B3 (D-099):** a Seerr relink that stopped after the login (empty Jellyfin address) is finished
+  by every wiring run, "Repair connections" too.
+- **B4 (D-100):** Bazarr connects Sonarr/Radarr for a library switched on later and creates the
+  subtitle profile when languages are added later.
+- **B5 (D-101):** a failed or timed-out Recyclarr sync runs again on the next wiring run.
+- **B6:** a bad `state.json`/`secrets.json` no longer crashes the process from the re-search and
+  stuck-download timers (unhandled rejection); they log and try again.
+- **B7:** a Usenet entry id `constructor` read `Object.prototype` (wizard 500, function sent as the
+  password); lookups use `Object.hasOwn` now.
+- **Not done:** B8 (custom `.ovpn` directives) needs an owner decision, see Known issues. Audit small
+  items still open: VPN status `since` reset in `wrapper.sh`, the short open window while
+  `firewall.sh` rebuilds the inbound allowlist, `saveUpload` not gated during a restore. The
+  "auto backup skipped for the day after a 409" item is mostly covered by D-098 (`due()` waits).
+- Next: owner review of the branch → push, CI, release v0.0.23.
+
 ### 2026-12-08 (night) — Owner tests run by the agent on the owner's Umbrel → 3 restore fixes (Claude Code on the Mac)
 The owner asked for **all** open owner tests. The agent ran them on the real Umbrel (SSH + sudo
 from a one-time secret file, Playwright through an SSH tunnel to the dashboard, Umbrel MCP),
