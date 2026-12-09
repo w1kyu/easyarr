@@ -5,7 +5,7 @@ storage:
 category: media
 name: EasyArr
 icon: https://raw.githubusercontent.com/w1kyu/easyarr/main/assets/icon.svg
-version: '0.0.22'
+version: '0.0.23'
 tagline: Your own Netflix-style media setup, wired up for you
 description: >-
   ⚠️ PREVIEW — not ready for everyday use yet. Setup wizard, dashboard, settings, backups, in-app
@@ -28,14 +28,13 @@ description: >-
 
   Jellyfin opens on port 39096 and the request page on port 39055 of your Umbrel.
 releaseNotes: >-
-  Fixes from the owner test run. Sonarr, Radarr and Lidarr now rename files to clean names
-  (to turn it off: Sonarr → Settings → Media Management → Rename Episodes, the same in Radarr and
-  Lidarr). A restore onto an install that is already set up now keeps Jellyseerr and the search sites
-  working. The first automatic backup comes the day after install and never deletes backups of an
-  earlier install. EasyArr reconnects the VPN when port forwarding gets no port. Settings → VPN tests
-  the VPN again when you open it. Jellyfin posters and a slow Jellyfin after a reinstall show
-  correctly. The VPN log no longer shows parts of your VPN key. Bazarr no longer fails at random
-  to save its settings.
+  Security and reliability fixes. Other apps on your Umbrel can no longer reach EasyArr's backups or
+  the built-in apps with a specially written address. A restore onto a fresh install connects the VPN
+  first, so the search sites keep working, and "Repair connections" fixes them too. Automatic
+  backups use your own time zone, and an unencrypted backup file can be restored by upload again.
+  EasyArr doesn't change connections while a backup or restore runs. Bazarr now follows libraries
+  and subtitle languages you switch on later, a failed Recyclarr sync is tried again, and a broken
+  Jellyseerr link is repaired.
 
 developer: w1kyu
 website: https://github.com/w1kyu/easyarr

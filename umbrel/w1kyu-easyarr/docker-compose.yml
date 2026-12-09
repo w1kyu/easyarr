@@ -16,7 +16,7 @@ services:
 
   # One-shot (SPEC §7.4): /data tree, API keys, minimal service configs. Idempotent (D-031).
   init:
-    image: ghcr.io/w1kyu/easyarr:sha-405b0d9@sha256:e4b9f6cfa3709502895404d90c670457723e66c17a76872d5346beaeb9baf54c
+    image: ghcr.io/w1kyu/easyarr:sha-19a5983@sha256:f16098421e5df5bd9694fa6851265a383430372bb115e422ca7218f96e4ed913
     user: '0:0'
     command: ['init']
     restart: on-failure
@@ -30,7 +30,7 @@ services:
 
   # Dashboard + setup wizard.
   dashboard:
-    image: ghcr.io/w1kyu/easyarr:sha-405b0d9@sha256:e4b9f6cfa3709502895404d90c670457723e66c17a76872d5346beaeb9baf54c
+    image: ghcr.io/w1kyu/easyarr:sha-19a5983@sha256:f16098421e5df5bd9694fa6851265a383430372bb115e422ca7218f96e4ed913
     restart: on-failure
     depends_on:
       init:
