@@ -14,8 +14,9 @@ checklist. 2026-12-07: v0.0.22 fixes the 10 bugs of the 2026-11-27 owner test (D
 2026-12-08: "Ideas / later" → GitHub issues #1–#11 (milestones v1.1, v2); read-only checks of
 v0.0.22 on the owner's Umbrel. 2026-12-08 (night): the agent ran every owner test on the real
 Umbrel incl. the release checklist; 3 restore bugs fixed (D-095, D-096). 2026-12-08 (late): audit
-fixes D-097 – D-101 + 2 small fixes on the local branch `fixes/2026-12-08` (not pushed yet). Next:
-merge them, release v0.0.23, owner setup steps, then tag v0.1.0 (`prompts/11-release.md`).
+fixes D-097 – D-101 + 2 small fixes (PR #17). 2026-12-09: **v0.0.23** released and running on the
+owner's Umbrel; v0.0.8 owner test (phase 06) and D-097 passed there. Next: owner setup steps
+(`STORE_PUSH_TOKEN`, Renovate, private vulnerability reporting), then tag v0.1.0 (`prompts/11-release.md`).
 
 ## Phase status
 | Phase | Title | Status | Notes |
@@ -26,7 +27,7 @@ merge them, release v0.0.23, owner setup steps, then tag v0.1.0 (`prompts/11-rel
 | 03 | Wizard basics (steps 1–4) | ✅ done (owner test pending) | v0.0.3; wizard e2e green locally, in CI and against the stack (amd64 + arm64) |
 | 04 | VPN (wrapper, kill switch, wizard step) | ✅ done (owner: VPN works) | v0.0.4; VPN image ghcr.io/w1kyu/easyarr-vpn amd64/arm64; leak tests green in CI (image smoke test + stack) |
 | 05 | Wiring engine + service proxy | ✅ done (owner test pending) | v0.0.5–v0.0.7; wiretest green against real services (amd64 + arm64) |
-| 06 | Wizard steps 6–9 | 🟨 owner test in progress | v0.0.8 → v0.0.10 (LQ last resort, wiring on start, Cleanuparr cleans up); e2e torrents/usenet/both + stack wizard e2e through Finish |
+| 06 | Wizard steps 6–9 | ✅ done | v0.0.8 → v0.0.10 (LQ last resort, wiring on start, Cleanuparr cleans up); e2e torrents/usenet/both + stack wizard e2e through Finish; v0.0.8 owner test passed on the real Umbrel on v0.0.23 (2026-12-09) |
 | 07 | Dashboard + settings | 🟨 built (owner test pending) | v0.0.12; /api/status, Simple/Advanced, warnings, Settings; e2e for mode toggle + settings change; stack test reads /api/status |
 | 08 | Backup & restore | 🟨 built (owner test pending) | v0.0.17; backuptest green (amd64 + arm64) |
 | 09 | Diagnostics + AI help | 🟨 built (owner test pending) | v0.0.18; redaction unit tests, e2e (prompt + zip after a full first run), stack test (zip with real service logs) |
@@ -149,6 +150,48 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-09 — v0.0.23 released; v0.0.8 owner test + D-097 passed on the real Umbrel (Claude Code on the Mac)
+- Released **v0.0.23** (D-094 – D-101 + the 2026-12-08 fixes): pin `sha-19a5983` (index digest
+  `sha256:f160984…`), release commit 9770a9f. CI 48309516568 + `Umbrel app` 48309516415 green
+  (linter, stack + kill switch amd64 + arm64, update from v0.0.22). Fresh clone + frozen install,
+  lint, typecheck, 431 unit tests, build green. Store synced by hand (umbrel-app-store b2d0c76,
+  `STORE_PUSH_TOKEN` still missing); `Release` 48312313996 green (skipped the sync, tagged images,
+  pre-release v0.0.23).
+- Owner's Umbrel updated 0.0.22 → 0.0.23 through the Umbrel MCP (`update_app`); state ready, both
+  EasyArr images `sha-19a5983`. No sudo this time (the secret card was not available): tests ran as
+  the `umbrel` user over SSH against the dashboard's Docker IP (the host reaches it from the Umbrel
+  gateway 10.21.0.1, a trusted client), Playwright through an SSH tunnel, and the Umbrel MCP.
+- **v0.0.8 owner test (phase 06), all on v0.0.23 — pass:**
+  - Wiring on start (D-056): `startup wiring finished attempt=1 ok=true changes=2` 84 s after the
+    update (the 2 changes: Bazarr's new D-100 keys).
+  - Step 7 in the real wizard UI: a search site added in Prowlarr (The Pirate Bay, temporary) shows
+    as "Prowlarr has 14 search sites" after 10 s without pressing anything; removed again (13
+    again, nothing left in Sonarr/Radarr/Lidarr).
+  - Steps 8 → 9: "Connect everything" with the real services and the real Proton VPN: all 15
+    steps done, `lastRun` ok, 0 changes, tour + dashboard; wizard complete again.
+  - Step 6 (Usenet) Test buttons against real servers (the owner has no Usenet account): Eweka
+    with a wrong login → `auth` "502 Authentication Failed"; an unknown host → `unreachable`;
+    NZBgeek with a wrong key → `auth` "Invalid API Key". Usenet and Both first runs: CI e2e
+    `first-run-{torrents,usenet,both}` green on the release commit (42 passed).
+  - LQ last resort (D-055): Radarr "EasyArr (Balanced)" has the "Bluray/WEB 1080p" group, LQ and
+    LQ (Release Title) −10, minimum −20. The test request got only a YTS (LQ) release and grabbed it.
+  - Cleanuparr (D-057): Queue Cleaner on (5 min, metadata/errored 3 strikes), stall rule
+    "EasyArr – stalled downloads" (6 strikes, public), proactive search on for Sonarr + Radarr.
+    It cleaned up for real on 2026-12-08 03:20 (The General, 3 metadata strikes → removed).
+  - Legal request (Charade, 1963, public domain) through Jellyseerr: grabbed in 19 s, downloaded
+    by qBittorrent on the VPN's forwarded port (56724, Proton, Germany) at ~8 MB/s, imported as
+    `Charade (1963) Bluray-1080p.mp4` (hardlink, link count 2), in Jellyfin with a poster ~90 s
+    later, stream HTTP 206.
+- **D-097 on the real device:** from an untrusted address (the host's LAN IP as source) v0.0.22
+  answered `/%61pi/status` with 200 + data; v0.0.23 answers 403 for `/api/…`, `/%61pi/…`,
+  `//api/…`, `/./api/…`, `/x/../api/…`, `/api//…`, `/%61pi/backup/files/<real backup>`,
+  `/%61pps/sonarr/`, `//apps/sonarr/`; `/api%2Fbackup%2Ffiles%2F…` → 404. `/%41PI/…`, `/API/…`,
+  `/%2561pi/…`, `/api%2Fstatus`, `/apps%2Fsonarr/` return the public web app shell (same bytes as
+  `/`), no data. The trusted gateway still gets 200.
+- No test failed, so no fixes. The test movie Charade stays in the library (legal, 1.9 GB).
+- Owner still to do: `STORE_PUSH_TOKEN`, Renovate app, private vulnerability reporting, the `.ovpn`
+  decision (Known issues), delete `easyarr-safety-20261208.tgz` when happy; then tag v0.1.0.
+
 ### 2026-12-08 (late) — Audit fixes D-097 – D-101 (Claude Code on the Mac)
 An audit of `main` (17fb844) found 8 bugs (B1–B8). Fixed on the local branch `fixes/2026-12-08`,
 one commit each, every fix with a test that fails without it:
