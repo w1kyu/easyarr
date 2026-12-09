@@ -150,6 +150,19 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-09 (evening) — Blank Jellyfin posters after a restore (D-102) (Claude Code on the Mac)
+- Owner report: Jellyfin shows blank posters for 40 of 42 movies. Cause: the 2026-12-08 restore
+  brought back Jellyfin's database without images (D-070, `Metadata:false`); the database still
+  listed the old files, so Jellyfin logged `Could not find file …/poster.jpg` and never fetched
+  them again. Movies added after the restore were fine.
+- Fixed on the owner's Umbrel by hand: "Search for missing metadata" on Movies, Shows and Music
+  through the API (SSH, EasyArr's Jellyfin key). Afterwards 0 of 42 movies, 4 shows, 12 seasons,
+  183 episodes without a working image.
+- Code (D-102): after a Jellyfin restore EasyArr signs in again and starts that refresh on every
+  library (best effort). The fake Jellyfin now drops sign-in tokens on a restore, like the real one.
+  Unit tests 431 green, typecheck green. Ships with the next release (needs the image pin cycle).
+- Owner test after the next release: restore a backup onto a fresh install; posters come back
+  within a few minutes without doing anything in Jellyfin.
 ### 2026-12-09 — v0.0.23 released; v0.0.8 owner test + D-097 passed on the real Umbrel (Claude Code on the Mac)
 - Released **v0.0.23** (D-094 – D-101 + the 2026-12-08 fixes): pin `sha-19a5983` (index digest
   `sha256:f160984…`), release commit 9770a9f. CI 48309516568 + `Umbrel app` 48309516415 green

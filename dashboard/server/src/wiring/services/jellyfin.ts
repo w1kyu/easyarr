@@ -161,7 +161,8 @@ export class JellyfinClient {
 
   /**
    * Built-in backup (Jellyfin 10.11+, D-070): database only (users, watch history, libraries,
-   * settings); metadata/images are fetched again by a library scan. The archive lands in Jellyfin's
+   * settings), no images. The restored database still lists the old image files, so a normal
+   * scan never fetches them again: `refreshMissingImages` does (D-102). The archive lands in Jellyfin's
    * own backups folder (DataPath/backups = /config/data/data/backups in the linuxserver image); Jellyfin's answer names its path inside the Jellyfin container.
    */
   async createBackup(token: string): Promise<{ path: string }> {
@@ -180,6 +181,26 @@ export class JellyfinClient {
       method: 'POST',
       headers: this.auth(token),
       body: { ArchiveFileName: containerPath },
+    });
+  }
+
+  /**
+   * Jellyfin's "Search for missing metadata" on one library, in the background (204 at once).
+   * The image pass drops image entries whose file is gone, then downloads the missing images;
+   * nothing that exists is replaced. Seen on Jellyfin 12.4 (owner's Umbrel, 2026-12-09): after
+   * one run every movie, show, season and episode had its image again.
+   */
+  async refreshMissingImages(token: string, itemId: string): Promise<void> {
+    await this.http.json(`/Items/${encodeURIComponent(itemId)}/Refresh`, undefined, {
+      method: 'POST',
+      headers: this.auth(token),
+      query: {
+        Recursive: true,
+        MetadataRefreshMode: 'FullRefresh',
+        ImageRefreshMode: 'FullRefresh',
+        ReplaceAllMetadata: false,
+        ReplaceAllImages: false,
+      },
     });
   }
 

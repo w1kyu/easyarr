@@ -152,6 +152,17 @@ describe('Jellyfin backups', () => {
     });
     expect(b.jf.restores).toBe(1);
     expect(b.jf.libs).toEqual(a.jf.libs);
+    // The restored database lists images the backup doesn't have: fetch the missing ones (D-102).
+    expect(b.jf.refreshes).toEqual([
+      {
+        id: 'l1',
+        Recursive: 'true',
+        MetadataRefreshMode: 'FullRefresh',
+        ImageRefreshMode: 'FullRefresh',
+        ReplaceAllMetadata: 'false',
+        ReplaceAllImages: 'false',
+      },
+    ]);
     expect(b.jf.keys).toEqual(a.jf.keys);
     expect(await fs.readdir(dirB)).toEqual([]);
   });

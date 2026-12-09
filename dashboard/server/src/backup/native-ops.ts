@@ -63,7 +63,18 @@ export function realNativeOps(opts: RealNativeOpsOptions): NativeOps {
         const client = servarr(id, ctx.keys);
         return new ServarrNative(client, opts.waits).restore(data, ctx.keys[id] as string);
       }
-      return jellyfinNative().restore(data, await jellyfinToken(ctx));
+      await jellyfinNative().restore(data, await jellyfinToken(ctx));
+      // The backup has no images, but the restored database still lists the old files: posters
+      // stay blank until Jellyfin looks again (owner's Umbrel 2026-12-09, D-102). The token from
+      // before the restore was in the replaced database, so sign in again. Best effort: the
+      // restore itself worked, and a failure here must not turn it into a fallback.
+      try {
+        const j = jellyfin();
+        const token = await jellyfinToken(ctx);
+        for (const lib of await j.libraries(token)) await j.refreshMissingImages(token, lib.ItemId);
+      } catch {
+        // Posters stay blank; "Refresh metadata" on a library in Jellyfin fixes them by hand.
+      }
     },
     async fixConnections(restored, keys) {
       const apps: Partial<Record<ServarrApp, ServarrClient>> = {};

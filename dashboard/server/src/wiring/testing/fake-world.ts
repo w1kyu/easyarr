@@ -453,6 +453,10 @@ export class World {
     /** /health answers 503 this many more times (the restart after a restore). */
     downProbes: 0,
     restores: 0,
+    /** Sign-in tokens. They live in Jellyfin's database, so a restore replaces them. */
+    sessions: [] as string[],
+    /** POST /Items/{id}/Refresh calls: the item id plus the query. Not in a backup. */
+    refreshes: [] as Json[],
   };
   /**
    * Jellyfin's backups folder (/config/data/data/backups) on the "host": the dashboard reads and writes
@@ -690,7 +694,7 @@ export class World {
     const token = /Token="([^"]+)"/.exec(auth)?.[1];
     const authed =
       token !== undefined &&
-      (token === 'session' || this.jf.keys.some((k) => k['AccessToken'] === token));
+      (this.jf.sessions.includes(token) || this.jf.keys.some((k) => k['AccessToken'] === token));
     const b = body as Json;
     if (path === '/health') {
       if (this.jf.downProbes > 0) {
@@ -710,9 +714,10 @@ export class World {
       return [204, undefined];
     }
     if (path === '/Users/AuthenticateByName') {
-      return this.jf.user?.name === b['Username'] && this.jf.user?.pw === b['Pw']
-        ? [200, { AccessToken: 'session', User: { Id: this.jf.userId, Name: b['Username'] } }]
-        : [401, ''];
+      if (this.jf.user?.name !== b['Username'] || this.jf.user?.pw !== b['Pw']) return [401, ''];
+      const session = `session-${this.jf.sessions.length + 1}-${this.jf.restores}`;
+      this.jf.sessions.push(session);
+      return [200, { AccessToken: session, User: { Id: this.jf.userId, Name: b['Username'] } }];
     }
     if (!authed) return [401, ''];
     if (path === '/System/Info') return [200, {}];
@@ -738,6 +743,7 @@ export class World {
       const data: Json = { ...this.jf };
       delete data['downProbes'];
       delete data['restores'];
+      delete data['refreshes'];
       writeFileSync(
         `${this.jfBackupsDir}/${name}`,
         zipSync({ 'jellyfin.json': strToU8(JSON.stringify(data)) }),
@@ -761,6 +767,11 @@ export class World {
       return [204, undefined];
     }
     if (path === '/Items' && m === 'GET') return [200, { Items: this.jf.items }];
+    const refresh = /^\/Items\/([^/]+)\/Refresh$/.exec(path);
+    if (refresh && m === 'POST') {
+      this.jf.refreshes.push({ id: refresh[1], ...Object.fromEntries(q) });
+      return [204, undefined];
+    }
     const img = /^\/Items\/([0-9a-f]{32})\/Images\/Primary$/.exec(path);
     if (img) return [200, FAKE_POSTER_SVG];
     if (path === '/Auth/Keys' && m === 'GET') return [200, { Items: this.jf.keys }];
