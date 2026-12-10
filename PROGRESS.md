@@ -17,6 +17,9 @@ Umbrel incl. the release checklist; 3 restore bugs fixed (D-095, D-096). 2026-12
 fixes D-097 – D-101 + 2 small fixes (PR #17). 2026-12-09: **v0.0.23** released and running on the
 owner's Umbrel; v0.0.8 owner test (phase 06) and D-097 passed there. Next: owner setup steps
 (`STORE_PUSH_TOKEN`, Renovate, private vulnerability reporting), then tag v0.1.0 (`prompts/11-release.md`).
+2026-12-10: **v0.0.24** (D-102 Jellyfin images after a restore, D-103 no script lines in custom
+`.ovpn` files, owner decision on audit B8); private vulnerability reporting turned on. Owner chose a
+test release first; v0.1.0 follows after the owner's setup steps (`STORE_PUSH_TOKEN`, Renovate).
 
 ## Phase status
 | Phase | Title | Status | Notes |
@@ -121,20 +124,11 @@ Open bugs and gaps that need code live in GitHub issues (milestones `v1.1` and `
 - Bazarr profile + Jellyfin metadata language set only once ([#7](https://github.com/w1kyu/easyarr/issues/7)).
   Since D-100, Bazarr gets a profile when subtitle languages are added later; a changed list
   still doesn't change an existing profile.
-- **Owner decision:** a custom `.ovpn` file is passed to Gluetun as written; only `remote` lines are
-  rewritten (`resolveOvpnRemotes`, `vpn/service.ts`). `script-security 2` with `up`, `route-up` or
-  `plugin` would run as root in the VPN container and could change the firewall past the D-040 guard.
-  The user supplies the file, so the risk is low (it was higher with the B1 bypass, fixed in D-097).
-  Not checked: whether Gluetun v3.41.3 drops these lines itself. Options: strip them (provider files
-  with `up /etc/openvpn/update-resolv-conf` keep working without it), refuse the file, or keep as is
-  (audit 2026-12-08, B8).
 - Usenet servers/indexers removed in the wizard stay in SABnzbd/Prowlarr ([#5](https://github.com/w1kyu/easyarr/issues/5)).
 - No Bazarr, Seerr or Cleanuparr logs in the log viewer/diagnostics ([#6](https://github.com/w1kyu/easyarr/issues/6)).
 - umbrelOS doesn't tell apps its version, so diagnostics and the AI prompt say "not visible to apps".
 - Seerr's "Open in Sonarr/Radarr" link uses one fixed address and fails via IP/Tailscale; not
   fixable in EasyArr, documented in troubleshooting.
-- `SECURITY.md` points to GitHub's private vulnerability reporting, which is still **off** for the
-  repo (checked 2026-12-08; owner: Settings → Code security → Private vulnerability reporting → Enable).
 
 ## Ideas / later
 Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
@@ -150,6 +144,30 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-10 — v0.0.24: .ovpn script lines (D-103) + Jellyfin images (D-102) (Claude Code on oni)
+- Owner decisions: strip script lines from custom `.ovpn` files (audit B8); release as v0.0.24
+  first, v0.1.0 after the owner's setup steps; turn on private vulnerability reporting (done with
+  `gh api`, now `enabled: true`).
+- **D-103:** `vpn/ovpn.ts` removes `script-security`, `up`, `down`, `route-up`, `plugin` and the
+  other program-running directives on save; init cleans a file saved before and writes `reload`.
+  Checked: Gluetun v3.41.3 keeps these lines itself (`modifyConfig`). Hint text + `docs/vpn/custom.md`
+  updated. Unit tests 435 green.
+- Released **v0.0.24**: code 9a4c247 (CI + Image green), pin `sha-9a4c247` (index digest
+  `sha256:a5eb654…`), release commit 9147200. CI + `Umbrel app` 48588707737 green (linter, stack +
+  kill switch amd64 + arm64 with `LEAK TEST PASSED`, update from v0.0.23). Fresh clone + frozen
+  install, lint, typecheck, tests, build green. Store synced by hand (umbrel-app-store 7bb680a);
+  `Release` 48591947187 green, pre-release v0.0.24.
+- Owner's Umbrel updated 0.0.23 → 0.0.24 through the Umbrel MCP: state ready, init + dashboard on
+  `sha-9a4c247`; Cleanuparr sees Sonarr/Radarr/Lidarr healthy through the VPN namespace 5 min after
+  start; Jellyfin answers on 39096.
+- Not checked on the device: dashboard logs (the MCP log tail holds only the newest 500 lines of
+  all containers) and an SSH check. oni's SSH key isn't authorized on the Umbrel yet (only the
+  MacBook's was); owner: add `~/.ssh/id_ed25519.pub` from oni to `umbrel@umbrel.local`.
+- Owner test: restore a backup onto a fresh install → posters come back by themselves (D-102).
+  Custom OpenVPN only if you use it: a file with `up /etc/openvpn/update-resolv-conf` connects.
+- Owner still to do before v0.1.0: `STORE_PUSH_TOKEN`, Renovate app; delete
+  `easyarr-safety-20261208.tgz` when happy.
+
 ### 2026-12-09 (evening) — Blank Jellyfin posters after a restore (D-102) (Claude Code on the Mac)
 - Owner report: Jellyfin shows blank posters for 40 of 42 movies. Cause: the 2026-12-08 restore
   brought back Jellyfin's database without images (D-070, `Metadata:false`); the database still
