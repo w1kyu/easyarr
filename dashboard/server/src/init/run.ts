@@ -11,6 +11,8 @@ import { IniFile } from './ini.js';
 import { seedBazarrConfig } from './bazarr-config.js';
 import { parseServarrConfig, serializeServarrConfig } from './servarr-config.js';
 import { unpackerrConfig } from './unpackerr-config.js';
+import { CUSTOM_OVPN_NAME } from '../vpn/files.js';
+import { stripOvpnScripts } from '../vpn/ovpn.js';
 
 /** The shared media tree (SPEC §6). Parents are listed before children. */
 export const DATA_TREE = [
@@ -304,6 +306,21 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
       await writeFileAtomic(authFile, desired, 0o600);
       await own(authFile);
       changes.push('wrote vpn/auth/config.toml');
+    }
+    // A custom .ovpn saved before D-103 may still hold lines that run programs as root in the VPN
+    // container. Clean it once and ask the wrapper to restart Gluetun with it (the vpn container
+    // doesn't wait for init, so it may already run the old file).
+    const ovpnFile = path.join(vpnDir, 'easyarr', CUSTOM_OVPN_NAME);
+    const ovpn = await readFileIfExists(ovpnFile);
+    if (ovpn !== undefined) {
+      const cleaned = stripOvpnScripts(ovpn);
+      if (cleaned.removed.length) {
+        await writeFileAtomic(ovpnFile, cleaned.text, 0o600);
+        await own(ovpnFile);
+        await writeFileAtomic(path.join(vpnDir, 'easyarr', 'reload'), `${Date.now()}\n`, 0o600);
+        await own(path.join(vpnDir, 'easyarr', 'reload'));
+        changes.push(`removed ${cleaned.removed.join(', ')} from the custom OpenVPN file`);
+      }
     }
   }
 

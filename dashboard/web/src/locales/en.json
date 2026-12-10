@@ -250,7 +250,7 @@
   "vpn.field.wgConfig.label": "WireGuard file (.conf)",
   "vpn.field.wgConfig.hint": "Paste the whole file or choose it below. It needs [Interface] and [Peer] sections.",
   "vpn.field.ovpnConfig.label": "OpenVPN file (.ovpn)",
-  "vpn.field.ovpnConfig.hint": "Paste the whole file or choose it below.",
+  "vpn.field.ovpnConfig.hint": "Paste the whole file or choose it below. EasyArr removes lines that run scripts (like up and down); Gluetun doesn't need them.",
   "vpn.freePlan.label": "I use the free plan",
   "vpn.freePlan.hint": "Only free servers will be used. Free plans have no port forwarding.",
   "vpn.pf.label": "Port forwarding",

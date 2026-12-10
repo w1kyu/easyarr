@@ -238,6 +238,19 @@ describe('VPN settings API', () => {
     expect((await fs.stat(path.join(vpnDir, 'easyarr/custom/client.ovpn'))).mode & 0o777).toBe(
       0o600,
     );
+    // Lines that would run programs as root in the VPN container are removed (D-103).
+    await postJson(app, '/api/vpn/config', {
+      provider: 'custom',
+      protocol: 'openvpn',
+      fields: {
+        ovpnConfig:
+          'client\nscript-security 2\nremote 198.51.100.9 1194\nup /etc/openvpn/update-resolv-conf\n' +
+          '  --route-up "/bin/sh -c x"\nplugin /x.so\nup-restart\ndown /etc/openvpn/update-resolv-conf\n',
+      },
+    });
+    expect(await vpnFile('custom/client.ovpn')).toBe(
+      'client\nremote 198.51.100.9 1194\nup-restart',
+    );
     expect(await vpnFile('vpn.env')).toContain(
       'OPENVPN_CUSTOM_CONFIG=/gluetun/easyarr/custom/client.ovpn',
     );

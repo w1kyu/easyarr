@@ -77,9 +77,10 @@ as they are, but check these points if the connection fails:
 - **Some options are replaced.** Gluetun sets its own values for things like the login handling
   (`auth-user-pass`), the network device (`dev`) and logging (`verb`). You don't need to change
   anything for this.
-- **No scripts.** Lines starting with `up` or `down` point to script files that don't exist on
-  your Umbrel, so the connection fails. Delete those lines, or download the provider's file for
-  "router" or "other devices", which usually has none.
+- **No scripts.** EasyArr removes lines that run programs, like `up`, `down`, `script-security`
+  and `plugin`, when you press **Connect**. They would run with full rights inside the VPN
+  container. Gluetun sets up DNS itself, so files with `up /etc/openvpn/update-resolv-conf` work
+  without them. You don't need to change your file.
 
 ## Port forwarding
 

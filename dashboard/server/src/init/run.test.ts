@@ -97,6 +97,24 @@ describe('init', () => {
     expect((await runInit(cfg, log)).changes).toEqual(['wrote vpn/auth/config.toml']);
   });
 
+  it('removes script lines from a custom .ovpn saved before D-103 and reloads the VPN', async () => {
+    await runInit(cfg, log);
+    const ovpn = path.join(cfg.appDataDir, 'vpn/easyarr/custom/client.ovpn');
+    const reload = path.join(cfg.appDataDir, 'vpn/easyarr/reload');
+    await fs.writeFile(ovpn, 'client\nremote 192.0.2.1 1194\n');
+    expect((await runInit(cfg, log)).changes).toEqual([]);
+    await expect(fs.stat(reload)).rejects.toThrow();
+
+    await fs.writeFile(ovpn, 'client\nscript-security 2\nremote 192.0.2.1 1194\nup /x\n');
+    expect((await runInit(cfg, log)).changes).toEqual([
+      'removed script-security, up from the custom OpenVPN file',
+    ]);
+    expect(await read('vpn/easyarr/custom/client.ovpn')).toBe('client\nremote 192.0.2.1 1194\n');
+    expect((await fs.stat(ovpn)).mode & 0o777).toBe(0o600);
+    expect(await read('vpn/easyarr/reload')).toMatch(/^\d+\n$/);
+    expect((await runInit(cfg, log)).changes).toEqual([]);
+  });
+
   it('is idempotent: a second run changes nothing', async () => {
     await runInit(cfg, log);
     const before = await snapshot(root);

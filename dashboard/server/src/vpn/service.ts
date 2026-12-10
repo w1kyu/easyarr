@@ -24,6 +24,7 @@ import type { Mutex } from '../state/mutex.js';
 import { diagnoseGluetunLog } from './errors.js';
 import { CONTAINER_EASYARR_DIR, CUSTOM_OVPN_NAME, type VpnFiles } from './files.js';
 import type { GluetunClient } from './gluetun.js';
+import { stripOvpnScripts } from './ovpn.js';
 
 export class VpnError extends ApiError {
   constructor(status: 400 | 409, code: string, issues: Issue[] = []) {
@@ -134,7 +135,14 @@ export class VpnService {
             { path: 'fields.ovpnConfig', message: 'vpn.error.endpointResolve' },
           ]);
         }
-        await this.opts.files.writeCustomOvpn(ovpn);
+        const cleaned = stripOvpnScripts(ovpn);
+        if (cleaned.removed.length) {
+          this.opts.log?.warn(
+            { removed: cleaned.removed },
+            'removed script lines from the custom OpenVPN file (D-103)',
+          );
+        }
+        await this.opts.files.writeCustomOvpn(cleaned.text);
       } else {
         await this.opts.files.removeCustomOvpn();
       }
