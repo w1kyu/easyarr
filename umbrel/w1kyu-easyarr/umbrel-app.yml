@@ -5,7 +5,7 @@ storage:
 category: media
 name: EasyArr
 icon: https://raw.githubusercontent.com/w1kyu/easyarr/main/assets/icon.svg
-version: '0.0.23'
+version: '0.0.24'
 tagline: Your own Netflix-style media setup, wired up for you
 description: >-
   ⚠️ PREVIEW — not ready for everyday use yet. Setup wizard, dashboard, settings, backups, in-app
@@ -28,13 +28,10 @@ description: >-
 
   Jellyfin opens on port 39096 and the request page on port 39055 of your Umbrel.
 releaseNotes: >-
-  Security and reliability fixes. Other apps on your Umbrel can no longer reach EasyArr's backups or
-  the built-in apps with a specially written address. A restore onto a fresh install connects the VPN
-  first, so the search sites keep working, and "Repair connections" fixes them too. Automatic
-  backups use your own time zone, and an unencrypted backup file can be restored by upload again.
-  EasyArr doesn't change connections while a backup or restore runs. Bazarr now follows libraries
-  and subtitle languages you switch on later, a failed Recyclarr sync is tried again, and a broken
-  Jellyseerr link is repaired.
+  Security and restore fixes. A custom OpenVPN file can no longer run scripts inside the VPN
+  container: EasyArr removes those lines when you connect (files that used them for DNS keep
+  working). After you restore a backup, Jellyfin fetches missing posters and artwork again by
+  itself.
 
 developer: w1kyu
 website: https://github.com/w1kyu/easyarr
