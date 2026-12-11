@@ -25,7 +25,7 @@ import {
 } from '@easyarr/shared';
 import { zipSync, strToU8 } from 'fflate';
 import type { Secrets, State } from '../state/schema.js';
-import { knownValues } from './known.js';
+import { knownWithExtras } from './known.js';
 
 /**
  * Diagnostics bundle + "Get help with AI" prompt (SPEC §13, D-016, D-074).
@@ -106,7 +106,7 @@ export class DiagnosticsService {
   }
 
   private async known(): Promise<KnownValue[]> {
-    return knownValues(await this.deps.state(), await this.deps.secrets());
+    return knownWithExtras(await this.deps.state(), await this.deps.secrets());
   }
 
   /** The structured summary, already redacted. */
@@ -278,7 +278,7 @@ export class DiagnosticsService {
     ]);
     const redact = (t: string) => redactText(t, { known, privateIps: opts.privateIps ?? false });
     const docs = docsFor(context, state.vpn?.provider ?? null);
-    const errorText = error ? redact(error.trim().slice(0, AI_PROMPT_ERROR_MAX)) : null;
+    const errorText = error ? redact(error.trim()).slice(0, AI_PROMPT_ERROR_MAX) : null;
 
     const head = [
       '[Context]',

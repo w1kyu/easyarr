@@ -126,3 +126,11 @@ export function registerSecrets(values: Iterable<string>): void {
 export function currentKnown(): readonly KnownValue[] {
   return cached;
 }
+
+/** Stored values from `state` + `secrets`, plus any ephemeral secrets registered in this process. */
+export function knownWithExtras(state: State | null, secrets: Secrets | null): KnownValue[] {
+  return [
+    ...knownValues(state, secrets),
+    ...[...extra].map((value) => ({ value, type: 'secret' as const })),
+  ];
+}

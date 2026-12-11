@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { redacted } from '@easyarr/shared';
 import { defaultSecrets, defaultState, type State } from '../state/index.js';
 import { World } from '../wiring/testing/fake-world.js';
-import { parseGluetunLog } from './collect.js';
+import { jellyfinImage, parseGluetunLog } from './collect.js';
 import { VPN_LOG_MAX_BYTES, VpnFiles } from '../vpn/files.js';
 import { StatusService, usedServices, type StatusServiceOptions } from './service.js';
 
@@ -441,5 +441,19 @@ describe('parseGluetunLog', () => {
       { time: '2026-11-07T19:47:26Z', level: 'warn', message: '[dns] slow' },
       { time: null, level: 'info', message: 'plain line' },
     ]);
+  });
+});
+
+describe('jellyfinImage', () => {
+  it('strips MIME parameters and refuses non-image responses', async () => {
+    const id = 'a'.repeat(32);
+    const deps = (contentType: string) => ({
+      url: () => 'http://jellyfin',
+      keys: async () => ({ jellyfin: 'k'.repeat(32) }),
+      fetch: async () =>
+        new Response('data', { status: 200, headers: { 'content-type': contentType } }),
+    });
+    expect(await jellyfinImage(deps('text/html'), id)).toBeNull();
+    expect((await jellyfinImage(deps('image/jpeg; charset=utf-8'), id))?.type).toBe('image/jpeg');
   });
 });

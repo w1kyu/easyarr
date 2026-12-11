@@ -18,7 +18,7 @@ import {
   type StatusWarning,
   type VpnStatusView,
 } from '@easyarr/shared';
-import { knownValues } from '../support/known.js';
+import { knownWithExtras } from '../support/known.js';
 import type { IndexerHealth } from './indexer-health.js';
 import type { Secrets, State } from '../state/index.js';
 import {
@@ -289,7 +289,7 @@ export class StatusService {
 
   /** Redacted log lines for the advanced mode's log viewer. */
   async log(source: LogSource): Promise<LogView> {
-    const known = knownValues(await this.opts.state(), await this.opts.secrets());
+    const known = knownWithExtras(await this.opts.state(), await this.opts.secrets());
     let lines =
       source === 'easyarr'
         ? (this.opts.ownLog?.() ?? null)

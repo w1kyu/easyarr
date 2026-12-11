@@ -217,6 +217,8 @@ function maskKnown(text: string, known: readonly KnownValue[]): string {
     } else {
       if (v.length < MIN_SECRET_LENGTH) continue;
       out = out.split(v).join(redacted(type));
+      const encoded = encodeURIComponent(v);
+      if (encoded !== v) out = out.split(encoded).join(redacted(type));
     }
   }
   return out;
@@ -324,10 +326,12 @@ export function redactValue<T>(value: T, opts: RedactOptions = {}): T {
  * key, token) still appears. Usernames and hosts are not checked (they may be ordinary words).
  */
 export function leaksSecret(text: string, known: readonly KnownValue[]): boolean {
-  return known.some(
-    (k) =>
-      !['username', 'host', 'email'].includes(k.type) &&
-      k.value.trim().length >= MIN_SECRET_LENGTH &&
-      text.includes(k.value.trim()),
-  );
+  return known.some((k) => {
+    if (['username', 'host', 'email'].includes(k.type)) return false;
+    const v = k.value.trim();
+    if (v.length < MIN_SECRET_LENGTH) return false;
+    if (text.includes(v)) return true;
+    const encoded = encodeURIComponent(v);
+    return encoded !== v && text.includes(encoded);
+  });
 }

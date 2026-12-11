@@ -106,10 +106,14 @@ export async function statusRoutes(app: FastifyInstance, opts: StatusRoutesOptio
   app.get<{ Params: { id: string } }>('/api/media/:id/image', async (request, reply) => {
     const img = await opts.status.image(request.params.id);
     if (!img) throw new ApiError(404, 'not_found');
-    return reply
-      .header('content-type', img.type)
-      .header('cache-control', 'private, max-age=3600')
-      .send(Buffer.from(img.body));
+    return (
+      reply
+        .header('content-type', img.type)
+        // Sandbox prevents any script execution if a proxied image (e.g. SVG) is opened directly.
+        .header('content-security-policy', "default-src 'none'; sandbox")
+        .header('cache-control', 'private, max-age=3600')
+        .send(Buffer.from(img.body))
+    );
   });
 
   app.get<{ Params: { source: string } }>('/api/logs/:source', async (request, reply) => {

@@ -27,6 +27,7 @@ function hostOf(url: string | undefined): string | null {
  * Umbrel's app gateway keeps the browser's Host header (changeOrigin: false).
  */
 export function isCrossSite(request: FastifyRequest): boolean {
+  if (request.headers['sec-fetch-site'] === 'cross-site') return true;
   const host = String(request.headers['x-forwarded-host'] ?? request.headers.host ?? '')
     .split(',')[0]
     ?.trim()
@@ -53,7 +54,8 @@ export async function proxyRoutes(app: FastifyInstance, opts: ProxyOptions): Pro
 
     // "/apps/sonarr" → "/apps/sonarr/" so relative links resolve inside the app.
     app.get(prefix, { helmet: false }, async (request, reply) => {
-      const query = request.url.slice(prefix.length);
+      const qi = request.url.indexOf('?');
+      const query = qi >= 0 ? request.url.slice(qi) : '';
       return reply.redirect(`${prefix}/${query}`, 301);
     });
 

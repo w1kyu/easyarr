@@ -329,7 +329,7 @@ export async function jellyfinImage(
       `${deps.url('jellyfin')}/Items/${id}/Images/Primary?fillHeight=360&quality=85`,
       { headers: jellyfinAuth(key), signal: AbortSignal.timeout(deps.timeoutMs ?? 8000) },
     );
-    const type = res.headers.get('content-type') ?? '';
+    const type = (res.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
     if (!res.ok || !type.startsWith('image/')) return null;
     return { type, body: await res.arrayBuffer() };
   } catch {

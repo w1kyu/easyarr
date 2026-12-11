@@ -304,9 +304,15 @@ describe('key classification', () => {
 });
 
 describe('leaksSecret', () => {
-  it('finds stored secrets but not usernames/hosts', () => {
-    expect(leaksSecret(`x ${SONARR_KEY} y`, known)).toBe(true);
-    expect(leaksSecret('mira_k news.eweka.nl', known)).toBe(false);
-    expect(leaksSecret(red(`x ${SONARR_KEY} ${USENET_PASSWORD}`), known)).toBe(false);
+  it('finds stored secrets (plain and URL-encoded) but not usernames/hosts', () => {
+    const tricky = 'p@ss+word/secret=';
+    const list = [...known, { value: tricky, type: 'password' as const }];
+    expect(leaksSecret(`x ${SONARR_KEY} y`, list)).toBe(true);
+    expect(leaksSecret(`url?pw=${encodeURIComponent(tricky)}`, list)).toBe(true);
+    expect(redactText(`url?pw=${encodeURIComponent(tricky)}`, { known: list })).not.toContain(
+      encodeURIComponent(tricky),
+    );
+    expect(leaksSecret('mira_k news.eweka.nl', list)).toBe(false);
+    expect(leaksSecret(red(`x ${SONARR_KEY} ${USENET_PASSWORD}`), list)).toBe(false);
   });
 });

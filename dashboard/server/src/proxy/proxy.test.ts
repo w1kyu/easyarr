@@ -86,10 +86,13 @@ describe('service proxy /apps/*', () => {
     expect(redirect.headers.location).toBe('/apps/qbittorrent/login');
   });
 
-  it('redirects the bare prefix to the trailing-slash URL', async () => {
-    const res = await app.inject({ method: 'GET', url: '/apps/sonarr' });
+  it('redirects the bare prefix to the trailing-slash URL (also percent-encoded)', async () => {
+    const res = await app.inject({ method: 'GET', url: '/apps/sonarr?x=1' });
     expect(res.statusCode).toBe(301);
-    expect(res.headers.location).toBe('/apps/sonarr/');
+    expect(res.headers.location).toBe('/apps/sonarr/?x=1');
+    const encoded = await app.inject({ method: 'GET', url: '/%61pps/sonarr?x=1' });
+    expect(encoded.statusCode).toBe(301);
+    expect(encoded.headers.location).toBe('/apps/sonarr/?x=1');
   });
 
   it("passes the service's own headers through without the dashboard's CSP", async () => {
@@ -140,6 +143,12 @@ describe('service proxy /apps/*', () => {
       headers: { host: 'umbrel.local:39000', origin: 'null' },
     });
     expect(nullOrigin.statusCode).toBe(403);
+    const fetchSite = await app.inject({
+      method: 'POST',
+      url: '/apps/sonarr/x',
+      headers: { host: 'umbrel.local:39000', 'sec-fetch-site': 'cross-site' },
+    });
+    expect(fetchSite.statusCode).toBe(403);
     // Cross-site GETs are fine (links, images): they can't change anything.
     const get = await app.inject({
       method: 'GET',
