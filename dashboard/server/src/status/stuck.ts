@@ -237,6 +237,9 @@ export class StuckFinder {
 
   private async check(app: App, key: string) {
     const now = this.now();
+    for (const [id, until] of this.dismissed) {
+      if (until < now) this.dismissed.delete(id);
+    }
     const queue = await this.call<{ records?: Record<string, unknown>[] }>(
       app,
       key,

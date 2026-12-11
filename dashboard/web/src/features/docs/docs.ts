@@ -101,7 +101,14 @@ export function docSlugFromHref(href: string, fromSlug = ''): string | null {
 /** The `#anchor` of a link, if any. */
 export function docAnchorFromHref(href: string): string | null {
   const i = href.indexOf('#');
-  return i < 0 ? null : decodeURIComponent(href.slice(i + 1)) || null;
+  if (i < 0) return null;
+  const raw = href.slice(i + 1);
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw) || null;
+  } catch {
+    return raw;
+  }
 }
 
 // Screenshots and diagrams in docs/images/, bundled as files (the CSP only allows our own images).

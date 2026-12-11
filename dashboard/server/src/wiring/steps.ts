@@ -909,7 +909,8 @@ export function buildSteps(deps: StepDeps): {
       try {
         await s.loginWithJellyfin(username, password, 'relink');
       } catch (err) {
-        await s.setMediaServerType(apiKey, JELLYFIN); // as before: Seerr keeps working
+        // Restore the media server type so Seerr keeps working; never hide the original error.
+        await s.setMediaServerType(apiKey, JELLYFIN).catch(() => undefined);
         throw err;
       }
       await s.setJellyfinSettings(apiKey, {
@@ -1149,23 +1150,29 @@ export function buildSteps(deps: StepDeps): {
       }
       // Proactive search: a request no indexer had a release for yet is searched again later
       // instead of staying "missing" forever (Sonarr/Radarr only search once, when it's added).
-      await ctx.once('cleanuparr.seeker', async () => {
+      // Only mark applied once Seeker actually has Sonarr/Radarr instances (a Music-only setup
+      // has none yet; enabling Movies/Shows later must still turn Seeker on).
+      if (!ctx.applied('cleanuparr.seeker')) {
         const sk = await c.seeker();
-        if (sk.proactiveSearchEnabled || sk.instances.length === 0) return false;
-        await c.setSeeker({
-          ...sk,
-          searchEnabled: true,
-          searchInterval: 5,
-          proactiveSearchEnabled: true,
-          instances: sk.instances.map((i) => ({
-            ...i,
-            enabled: true,
-            monitoredOnly: true,
-            minCycleTimeDays: 1,
-          })),
-        });
-        return true;
-      });
+        if (sk.instances.length > 0) {
+          await ctx.once('cleanuparr.seeker', async () => {
+            if (sk.proactiveSearchEnabled) return false;
+            await c.setSeeker({
+              ...sk,
+              searchEnabled: true,
+              searchInterval: 5,
+              proactiveSearchEnabled: true,
+              instances: sk.instances.map((i) => ({
+                ...i,
+                enabled: true,
+                monitoredOnly: true,
+                minCycleTimeDays: 1,
+              })),
+            });
+            return true;
+          });
+        }
+      }
     },
   };
 

@@ -773,4 +773,12 @@ describe('wiring steps', () => {
     });
     expect(failed[0]?.notes).toEqual([expect.objectContaining({ code: 'deleted_by_user' })]);
   });
+
+  it('enables Cleanuparr Seeker when Movies is switched on after a Music-only setup', async () => {
+    const { world: w, run } = setup();
+    await run('run', { ...everything, libraries: { movies: false, tv: false, music: true } });
+    expect(w.cu.seeker.proactiveSearchEnabled).toBe(false);
+    await run('run', { ...everything, libraries: { movies: true, tv: false, music: true } });
+    expect(w.cu.seeker.proactiveSearchEnabled).toBe(true);
+  });
 });

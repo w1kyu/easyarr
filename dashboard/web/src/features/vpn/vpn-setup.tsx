@@ -228,7 +228,16 @@ function ProviderSetup({
   const busy = save.isPending || phase === 'connecting' || test.isPending;
   const guide = (
     <Suspense fallback={<Loading />}>
-      <DocView slug={provider.tutorial} onNavigate={() => undefined} />
+      <DocView
+        slug={provider.tutorial}
+        onNavigate={(slug, anchor) => {
+          window.open(
+            `/help/${slug}${anchor ? `#${anchor}` : ''}`,
+            '_blank',
+            'noopener,noreferrer',
+          );
+        }}
+      />
     </Suspense>
   );
 

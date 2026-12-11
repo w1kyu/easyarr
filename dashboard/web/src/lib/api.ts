@@ -123,7 +123,9 @@ export async function runWiring(
     }
     throw new ApiError(res.status, code);
   }
-  await readEvents(res.body, onEvent);
+  await readEvents(res.body, (e: { type?: string; error?: string }) =>
+    onEvent((e.error && !e.type ? { type: 'error', error: e.error } : e) as WiringEvent),
+  );
 }
 
 /** Server-sent events from a fetch body (`data:` lines, blank-line separated). */

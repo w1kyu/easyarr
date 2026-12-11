@@ -48,7 +48,10 @@ export async function startServer(config: ServeConfig): Promise<void> {
       })
     : undefined;
   startup?.start();
+  let closing = false;
   const close = async (signal: string) => {
+    if (closing) return;
+    closing = true;
     log.info({ signal }, 'shutting down');
     services.portSync.stop();
     services.pfRetry?.stop();

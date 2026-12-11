@@ -151,4 +151,8 @@ describe('in-app docs', () => {
       if (anchor) expect(docAnchors((await loadDoc(slug)) ?? ''), ref).toContain(anchor);
     }
   });
+
+  it('handles malformed percent-encoding in anchors without throwing', () => {
+    expect(docAnchorFromHref('#100%')).toBe('100%');
+  });
 });

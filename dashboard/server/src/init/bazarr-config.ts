@@ -58,7 +58,11 @@ export function seedBazarrConfig(
   let changed = raw === undefined;
   const apply = (src: Doc, onlyMissing: boolean) => {
     for (const [section, values] of Object.entries(src)) {
-      const target = (doc[section] ??= {});
+      const existing = doc[section];
+      const target =
+        existing && typeof existing === 'object' && !Array.isArray(existing)
+          ? existing
+          : (doc[section] = {});
       for (const [k, v] of Object.entries(values)) {
         if (onlyMissing && k in target) continue;
         if (JSON.stringify(target[k]) !== JSON.stringify(v)) {

@@ -95,10 +95,14 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
       await opts.engine.run(mode, plan, send);
     } catch (err) {
       if (err instanceof BusyError) {
-        res.write(`event: error\ndata: ${JSON.stringify({ error: err.code })}\n\n`);
+        if (!res.writableEnded) {
+          res.write(`event: error\ndata: ${JSON.stringify({ error: err.code })}\n\n`);
+        }
       } else {
         request.log.error({ err }, 'wiring run failed');
-        res.write(`event: error\ndata: ${JSON.stringify({ error: 'internal' })}\n\n`);
+        if (!res.writableEnded) {
+          res.write(`event: error\ndata: ${JSON.stringify({ error: 'internal' })}\n\n`);
+        }
       }
     } finally {
       clearInterval(keepAlive);

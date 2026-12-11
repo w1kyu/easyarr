@@ -20,6 +20,10 @@ owner's Umbrel; v0.0.8 owner test (phase 06) and D-097 passed there. Next: owner
 2026-12-10: **v0.0.24** (D-102 Jellyfin images after a restore, D-103 no script lines in custom
 `.ovpn` files, owner decision on audit B8); private vulnerability reporting turned on. Owner chose a
 test release first; v0.1.0 follows after the owner's setup steps (`STORE_PUSH_TOKEN`, Renovate).
+2026-12-11: **Pre-v0.1.0 full codebase review & hardening (D-104):** fixed 6 security issues and 8
+bug/reliability issues across `vpn/`, `dashboard/{shared,server,web}/`, and `release.yml` (442 unit
+tests + 29 VPN shell tests green). Next: push code → wait for CI + Image + VPN image → pin both
+images + set `0.1.0` (remove preview banner) → wait for `Umbrel app` → tag `v0.1.0`.
 
 ## Phase status
 | Phase | Title | Status | Notes |
@@ -144,6 +148,25 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-11 — Pre-v0.1.0 full codebase review & fixes (D-104) (Antigravity on oni)
+Full audit of `vpn/`, `dashboard/{shared,server,web}/`, `umbrel/`, `scripts/`, `.github/`, and `docs/`. Fixed 14 verified findings with regression tests:
+- **Security (D-104):**
+  - `vpn/ovpn.ts`: OpenVPN-compatible first-token parser (closes quoted/escaped directive bypass of D-103 such as `"up"` / `'script-security'` / `\up`) and expanded blocklist (`tls-crypt-v2-verify`, `config`, `management*`, `log`, `log-append`, `status`, `writepid`).
+  - `vpn/rootfs/easyarr/firewall.sh` + `lib.sh`: fail-closed double-buffered allowlist swap (`EASYARR_IN_A` / `EASYARR_IN_B`, closes rebuild open window from 2026-12-08 audit); `set -f` (`noglob`) in `export_vpn_env`.
+  - `backup/format.ts`: 1 GiB `maxOutputLength` on `gunzipSync`, power-of-two `N`, 256 MiB combined scrypt cap, decoded `salt`/`iv` length validation (prevents gzip bomb / scrypt OOM / 500 crashes).
+  - `backup/service.ts` + `state/index.ts`: `inspect()` loads temporary backup stores with `{ notify: false }` so inspecting another backup never clobbers the live process secret redactor.
+  - `shared/redact.ts`, `support/{known,diagnostics}.ts`, `status/service.ts`, `vpn/service.ts`: redact URL-encoded secrets (`encodeURIComponent`), include ephemeral `registerSecrets()` values in diagnostics/log views (`knownWithExtras`), redact `error` before truncating in `aiPrompt`, and redact `diagnosis.line` in VPN status.
+  - `proxy/routes.ts` + `status/routes.ts`: fix query slicing on percent-encoded bare-prefix redirects, add `Sec-Fetch-Site: cross-site` guard, sandbox `/api/media/:id/image` via `Content-Security-Policy: default-src 'none'; sandbox`.
+- **Bugs & reliability:**
+  - `web/src/lib/api.ts`: normalize streamed SSE `{"error":"..."}` events in `runWiring` (matching `runRestore`).
+  - `backup/service.ts` + `fs-util.ts`: gate `saveUpload()` via `refuseWhileBusy()` (closes open 2026-12-08 audit item), atomic temp+rename upload write, and `.tmp` cleanup on write failures.
+  - `vpn/rootfs/easyarr/{wrapper.sh,lib.sh}`: preserve `since` (`$STARTED_AT`) when resetting `CRASHES=0` after 300 s stability (closes open 2026-12-08 audit item); keep `0640`/`1000:1000` on rotated `gluetun.log.1`.
+  - `wiring/{steps,routes}.ts`: only mark `cleanuparr.seeker` applied once Sonarr/Radarr instances exist (Music-only → Movies later); guard rollback in `repairSeerrJellyfin`; guard `res.writableEnded` on SSE error writes.
+  - `init/{bazarr,servarr}-config.ts`, `web/src/features/{docs/docs.ts,vpn/vpn-setup.tsx}`, `server.ts`, `vpn/allowlist.ts`, `status/{stuck,recheck}.ts`, `.github/workflows/release.yml`: resilient YAML section handling & XML entity decoding, safe `decodeURIComponent` for doc anchors, working side-by-side VPN guide links, double-SIGTERM guard, bounded in-memory maps, single-line `releaseNotes:` parsing.
+- **Verification:** `pnpm lint`, `pnpm typecheck`, 442 unit tests (49 files), `pnpm build`, `node scripts/gen-vpn-servers.mjs --check`, and 29 VPN wrapper shell tests all green. (Playwright Chromium not cached on `oni`; CI runs `test:e2e`.)
+- **Deferred to v1.1 (structural):** `wiring/steps.ts` (~1200 LOC, split by domain); web bundle split (issue #4).
+- **Next for v0.1.0:** push code → wait for `CI`, `Image`, and `VPN image` green → pin both `easyarr` and `easyarr-vpn` in `docker-compose.yml` + bump `umbrel-app.yml` to `0.1.0` (remove `⚠️ PREVIEW` banner) → push → wait for `Umbrel app` green (both arches + leak test + upgrade test) → owner `STORE_PUSH_TOKEN` / Renovate (or `scripts/sync-store.sh`) → tag `v0.1.0`.
+
 ### 2026-12-10 — v0.0.24: .ovpn script lines (D-103) + Jellyfin images (D-102) (Claude Code on oni)
 - Owner decisions: strip script lines from custom `.ovpn` files (audit B8); release as v0.0.24
   first, v0.1.0 after the owner's setup steps; turn on private vulnerability reporting (done with

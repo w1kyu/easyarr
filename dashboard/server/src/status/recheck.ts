@@ -131,6 +131,9 @@ export class MissingRecheck {
     } else {
       // 1. Season pack not found: the episodes one by one (first, it's the most urgent).
       const now = this.now();
+      for (const [id, at] of this.episodeFallback) {
+        if (now - at > 7 * 24 * 3600_000) this.episodeFallback.delete(id);
+      }
       const fallback = new Map<string, Missing[]>();
       for (const m of page.records ?? []) {
         if (busy.has(m.id) || !m.lastSearchTime) continue;

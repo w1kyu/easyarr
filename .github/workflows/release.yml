@@ -102,7 +102,11 @@ jobs:
           import re
           text = open("umbrel/w1kyu-easyarr/umbrel-app.yml").read()
           m = re.search(r"^releaseNotes: >-\n((?:  .*\n|\n)+)", text, re.M)
-          notes = " ".join(l.strip() for l in m.group(1).splitlines() if l.strip()) if m else ""
+          if m:
+              notes = " ".join(l.strip() for l in m.group(1).splitlines() if l.strip())
+          else:
+              m2 = re.search(r"^releaseNotes:\s*(.+)$", text, re.M)
+              notes = m2.group(1).strip().strip("'\"") if m2 else ""
           print("## What's new\n\n" + notes + "\n\nUpdate EasyArr from the Umbrel App Store (w1kyu Apps).\n")
           PY
           # 0.0.x are test releases (docs/dev/release.md → Versions).

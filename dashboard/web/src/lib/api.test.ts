@@ -40,4 +40,20 @@ describe('runWiring', () => {
       code: 'wizard_incomplete',
     });
   });
+
+  it('normalises streamed error events without a type field', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('event: error\ndata: {"error":"restore_running"}\n\n'));
+        c.close();
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body, { status: 200 })),
+    );
+    const events: WiringEvent[] = [];
+    await runWiring('run', (e) => events.push(e));
+    expect(events).toEqual([{ type: 'error', error: 'restore_running' }]);
+  });
 });
