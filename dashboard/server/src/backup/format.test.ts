@@ -160,4 +160,30 @@ describe('.easyarr format', () => {
     expect(backupFileName(d)).toBe('easyarr-backup-2026-11-09-0300.easyarr');
     expect(backupFileName(d, 'Europe/Berlin')).toBe('easyarr-backup-2026-11-09-0400.easyarr');
   });
+
+  it('rejects crafted scrypt/IV parameters and oversized gzip output as corrupted', async () => {
+    const enc = await writeBackup(input({ password: 'secret-password' }));
+    const badN = editManifest(enc, (m) => {
+      (m['encryption'] as Record<string, unknown>)['N'] = 1025; // not power of two
+    });
+    expect(await code(readBackup(badN, { password: 'secret-password' }))).toBe('corrupted');
+
+    const hugeMem = editManifest(enc, (m) => {
+      const e = m['encryption'] as Record<string, unknown>;
+      e['N'] = 2 ** 20;
+      e['r'] = 32; // 4 GiB scrypt cost
+    });
+    expect(await code(readBackup(hugeMem, { password: 'secret-password' }))).toBe('corrupted');
+
+    const badIv = editManifest(enc, (m) => {
+      (m['encryption'] as Record<string, unknown>)['iv'] = '!!!!!!!!!!!!!!!!';
+    });
+    expect(await code(readBackup(badIv, { password: 'secret-password' }))).toBe('corrupted');
+
+    // Gzip bomb guard: outer and inner inflation reject payloads above maxDecompressedBytes.
+    expect(await code(() => readManifest(enc, { maxDecompressedBytes: 64 }))).toBe('corrupted');
+    expect(
+      await code(readBackup(enc, { password: 'secret-password', maxDecompressedBytes: 64 })),
+    ).toBe('corrupted');
+  });
 });

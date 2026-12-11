@@ -5,7 +5,9 @@ import type { NativeBackupService, RestoreEvent, SystemInfo } from '@easyarr/sha
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp, createServices } from '../app.js';
+import { currentKnown } from '../support/known.js';
 import { defaultSecrets, defaultState, secretsStore, stateStore } from '../state/index.js';
+import { UPLOAD_HEADER, UPLOAD_PATH } from './routes.js';
 import type { WiringEngine } from '../wiring/engine.js';
 import { startupWiring } from '../wiring/startup.js';
 import { BackupService, type NativeOps } from './service.js';
@@ -181,5 +183,57 @@ describe('wiring during a restore (D-098)', () => {
     const res = await app.inject({ method: 'GET', url: '/api/wiring' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ running: false });
+  });
+
+  it('POST /api/backup/upload answers 409 restore_running during a restore', async () => {
+    const { app } = await restoring();
+    const res = await app.inject({
+      method: 'POST',
+      url: UPLOAD_PATH,
+      headers: { 'content-type': 'application/octet-stream', [UPLOAD_HEADER]: '1' },
+      payload: Buffer.from('not-even-read'),
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ error: 'restore_running' });
+  });
+
+  it('inspecting another backup does not clobber the live secret redactor', async () => {
+    const stateDir = path.join(dir, 'state');
+    const otherDir = path.join(dir, 'other');
+    await finishedInstall(stateDir);
+    await finishedInstall(otherDir);
+    await secretsStore(otherDir, { notify: false }).save({
+      ...defaultSecrets(),
+      apiKeys: { sonarr: 'c'.repeat(32) },
+      account: { password: 'other-backup-password' },
+    });
+    const config = {
+      version: '0.0.24',
+      webDir: dir,
+      licensesDir: '/nonexistent',
+      stateDir,
+      dataDir: dir,
+    };
+    const services = createServices(config, undefined, undefined, async () => system);
+    if (!services.wiring || !services.backup) throw new Error('missing services');
+    const otherBackup = new BackupService({
+      stateDir: otherDir,
+      backupsDir: path.join(dir, 'other-backups'),
+      version: config.version,
+      lock: services.lock,
+      native: new HangingNative(),
+      vpn: fakeVpn,
+      wiring: services.wiring,
+      collectSystemInfo: async () => system,
+      scryptParams: FAST,
+    });
+    const { data } = await otherBackup.create('manual');
+    // Reload live install's secrets so currentKnown() holds the live password.
+    await secretsStore(stateDir).load();
+    await services.backup.saveUpload(data);
+    await services.backup.inspect({ kind: 'upload' });
+    const known = currentKnown().map((k) => k.value);
+    expect(known).toContain('owner-password');
+    expect(known).not.toContain('other-backup-password');
   });
 });

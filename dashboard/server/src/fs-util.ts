@@ -15,13 +15,18 @@ export async function writeFileAtomic(file: string, data: string, mode = 0o600):
   );
   const handle = await fs.open(tmp, 'w', mode);
   try {
-    await handle.writeFile(data, 'utf8');
-    await handle.sync();
-  } finally {
-    await handle.close();
+    try {
+      await handle.writeFile(data, 'utf8');
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await fs.chmod(tmp, mode);
+    await fs.rename(tmp, file);
+  } catch (err) {
+    await fs.rm(tmp, { force: true }).catch(() => undefined);
+    throw err;
   }
-  await fs.chmod(tmp, mode);
-  await fs.rename(tmp, file);
   try {
     const dirHandle = await fs.open(dir, 'r');
     await dirHandle.sync();

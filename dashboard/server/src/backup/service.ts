@@ -333,8 +333,13 @@ export class BackupService {
       await fs.mkdir(this.opts.backupsDir, { recursive: true });
       // Binary-safe atomic write: temp file + rename (writeFileAtomic is text-only).
       const tmp = path.join(this.opts.backupsDir, `.${name}.tmp`);
-      await fs.writeFile(tmp, data, { mode: 0o600 });
-      await fs.rename(tmp, path.join(this.opts.backupsDir, name));
+      try {
+        await fs.writeFile(tmp, data, { mode: 0o600 });
+        await fs.rename(tmp, path.join(this.opts.backupsDir, name));
+      } catch (writeErr) {
+        await fs.rm(tmp, { force: true }).catch(() => undefined);
+        throw writeErr;
+      }
       await this.prune();
       result = { ok: true, error: null };
     } catch (err) {
@@ -406,10 +411,19 @@ export class BackupService {
 
   /** Stores an uploaded file for the restore screen (one at a time) and returns its manifest. */
   async saveUpload(data: Buffer): Promise<RestoreSummary> {
+    // Do not overwrite the staged upload while a restore (or backup/wiring) is running.
+    this.refuseWhileBusy();
     const manifest = this.manifestOf(data);
     const file = this.uploadPath();
     await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
-    await fs.writeFile(file, data, { mode: 0o600 });
+    const tmp = `${file}.${process.pid}.tmp`;
+    try {
+      await fs.writeFile(tmp, data, { mode: 0o600 });
+      await fs.rename(tmp, file);
+    } catch (err) {
+      await fs.rm(tmp, { force: true }).catch(() => undefined);
+      throw err;
+    }
     // Nothing to unlock without a password: show what's inside right away.
     return manifest.encrypted ? this.summaryFrom(manifest, null) : this.inspect({ kind: 'upload' });
   }
@@ -463,8 +477,8 @@ export class BackupService {
     try {
       await fs.writeFile(path.join(tmp, 'state.json'), stateRaw, { mode: 0o600 });
       await fs.writeFile(path.join(tmp, 'secrets.json'), secretsRaw, { mode: 0o600 });
-      const state = (await stateStore(tmp).load()).value;
-      const secrets = (await secretsStore(tmp).load()).value;
+      const state = (await stateStore(tmp, { notify: false }).load()).value;
+      const secrets = (await secretsStore(tmp, { notify: false }).load()).value;
       return { manifest: opened.manifest, files: opened.files, state, secrets };
     } catch (err) {
       if (err instanceof ApiError) throw err;

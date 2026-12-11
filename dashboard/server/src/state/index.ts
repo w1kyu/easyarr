@@ -16,24 +16,27 @@ import {
 export * from './schema.js';
 export { JsonStore } from './json-store.js';
 
-export function stateStore(stateDir: string): JsonStore<State> {
+export function stateStore(stateDir: string, opts: { notify?: boolean } = {}): JsonStore<State> {
   return new JsonStore({
     file: path.join(stateDir, 'state.json'),
     schema: stateSchema,
     version: STATE_SCHEMA_VERSION,
     migrations: stateMigrations,
     defaults: () => defaultState(),
-    onChange: noteState,
+    ...(opts.notify !== false ? { onChange: noteState } : {}),
   });
 }
 
-export function secretsStore(stateDir: string): JsonStore<Secrets> {
+export function secretsStore(
+  stateDir: string,
+  opts: { notify?: boolean } = {},
+): JsonStore<Secrets> {
   return new JsonStore({
     file: path.join(stateDir, 'secrets.json'),
     schema: secretsSchema,
     version: SECRETS_SCHEMA_VERSION,
     migrations: secretsMigrations,
     defaults: defaultSecrets,
-    onChange: noteSecrets,
+    ...(opts.notify !== false ? { onChange: noteSecrets } : {}),
   });
 }

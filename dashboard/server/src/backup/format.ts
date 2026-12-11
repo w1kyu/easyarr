@@ -1,4 +1,11 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  scrypt,
+  type DecipherGCM,
+} from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { z } from 'zod';
 import { readTar, TarError, writeTar, type TarEntry } from './tar.js';
@@ -27,6 +34,9 @@ const AAD = Buffer.from(`${BACKUP_FORMAT}/encrypted-payload`);
 export const DEFAULT_SCRYPT = { N: 2 ** 17, r: 8, p: 1 } as const;
 /** Upper bounds when reading, so a crafted file can't make us allocate gigabytes. */
 const MAX_SCRYPT_N = 2 ** 20;
+const MAX_SCRYPT_BYTES = 256 * 1024 * 1024;
+/** Upper bound on inflated gzip output (protects against gzip bombs). */
+export const MAX_DECOMPRESSED_BYTES = 1024 * 1024 * 1024;
 
 export type BackupErrorCode =
   | 'not_a_backup' // not a .easyarr file at all
@@ -45,19 +55,31 @@ export class BackupFormatError extends Error {
   }
 }
 
-const encryptionSchema = z.object({
-  cipher: z.literal('aes-256-gcm'),
-  kdf: z.literal('scrypt'),
-  N: z
-    .number()
-    .int()
-    .min(2 ** 10)
-    .max(MAX_SCRYPT_N),
-  r: z.number().int().min(1).max(32),
-  p: z.number().int().min(1).max(16),
-  salt: z.string().min(16),
-  iv: z.string().min(16),
-});
+const isPowerOfTwo = (n: number) => n > 0 && (n & (n - 1)) === 0;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+const encryptionSchema = z
+  .object({
+    cipher: z.literal('aes-256-gcm'),
+    kdf: z.literal('scrypt'),
+    N: z
+      .number()
+      .int()
+      .min(2 ** 10)
+      .max(MAX_SCRYPT_N)
+      .refine(isPowerOfTwo, 'N must be a power of two'),
+    r: z.number().int().min(1).max(32),
+    p: z.number().int().min(1).max(16),
+    salt: z
+      .string()
+      .regex(BASE64)
+      .refine((s) => Buffer.from(s, 'base64').length >= 16, 'salt too short'),
+    iv: z
+      .string()
+      .regex(BASE64)
+      .refine((s) => Buffer.from(s, 'base64').length === 12, 'iv must be 12 bytes'),
+  })
+  .refine((e) => 128 * e.N * e.r <= MAX_SCRYPT_BYTES, 'scrypt memory limit exceeded');
 
 export const backupPartSchema = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
 
@@ -195,10 +217,10 @@ interface Outer {
   entries: TarEntry[];
 }
 
-function readOuter(file: Buffer): Outer {
+function readOuter(file: Buffer, maxDecompressedBytes = MAX_DECOMPRESSED_BYTES): Outer {
   let tar: Buffer;
   try {
-    tar = gunzipSync(file);
+    tar = gunzipSync(file, { maxOutputLength: maxDecompressedBytes });
   } catch {
     // gzip magic present but inflating fails = damaged; anything else isn't ours.
     throw file[0] === 0x1f && file[1] === 0x8b
@@ -256,6 +278,8 @@ export interface ReadOptions {
   /** Defaults to the real ones; tests inject their own. */
   currentVersion?: number;
   migrations?: readonly FormatMigration[];
+  /** Override max inflated bytes (tests use a small cap to test bomb protection). */
+  maxDecompressedBytes?: number;
 }
 
 /**
@@ -264,7 +288,7 @@ export interface ReadOptions {
  */
 export function readManifest(file: Buffer, opts: ReadOptions = {}): BackupManifest {
   const current = opts.currentVersion ?? BACKUP_FORMAT_VERSION;
-  const { rawManifest, entries } = readOuter(file);
+  const { rawManifest, entries } = readOuter(file, opts.maxDecompressedBytes);
   const version = checkVersion(rawManifest, current);
   // An older manifest is only shown after its migration (fields may have moved).
   const manifest =
@@ -313,7 +337,8 @@ export interface OpenedBackup {
 
 export async function readBackup(file: Buffer, opts: ReadOptions = {}): Promise<OpenedBackup> {
   const current = opts.currentVersion ?? BACKUP_FORMAT_VERSION;
-  const { rawManifest, entries } = readOuter(file);
+  const maxBytes = opts.maxDecompressedBytes ?? MAX_DECOMPRESSED_BYTES;
+  const { rawManifest, entries } = readOuter(file, maxBytes);
   const version = checkVersion(rawManifest, current);
   // The payload layout is described by the manifest of *its* version; check it before migrating.
   const stored = parseManifest({ ...rawManifest, formatVersion: version });
@@ -325,10 +350,15 @@ export async function readBackup(file: Buffer, opts: ReadOptions = {}): Promise<
     if (!enc) throw new BackupFormatError('corrupted', 'encryption settings missing');
     if (!opts.password) throw new BackupFormatError('password_required', 'password required');
     if (payload.length < 16) throw new BackupFormatError('corrupted', 'payload too short');
-    const key = await deriveKey(opts.password, Buffer.from(enc.salt, 'base64'), enc);
-    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(enc.iv, 'base64'));
-    decipher.setAAD(AAD);
-    decipher.setAuthTag(payload.subarray(payload.length - 16));
+    let decipher: DecipherGCM;
+    try {
+      const key = await deriveKey(opts.password, Buffer.from(enc.salt, 'base64'), enc);
+      decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(enc.iv, 'base64'));
+      decipher.setAAD(AAD);
+      decipher.setAuthTag(payload.subarray(payload.length - 16));
+    } catch {
+      throw new BackupFormatError('corrupted', 'invalid encryption parameters');
+    }
     let compressed: Buffer;
     try {
       compressed = Buffer.concat([
@@ -340,7 +370,7 @@ export async function readBackup(file: Buffer, opts: ReadOptions = {}): Promise<
       throw new BackupFormatError('wrong_password', 'wrong password');
     }
     try {
-      innerTar = gunzipSync(compressed);
+      innerTar = gunzipSync(compressed, { maxOutputLength: maxBytes });
     } catch {
       throw new BackupFormatError('corrupted', 'the backup content is damaged (gzip)');
     }
