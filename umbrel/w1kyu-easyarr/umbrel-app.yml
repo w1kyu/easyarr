@@ -5,13 +5,9 @@ storage:
 category: media
 name: EasyArr
 icon: https://raw.githubusercontent.com/w1kyu/easyarr/main/assets/icon.svg
-version: '0.0.24'
+version: '0.1.0'
 tagline: Your own Netflix-style media setup, wired up for you
 description: >-
-  ⚠️ PREVIEW — not ready for everyday use yet. Setup wizard, dashboard, settings, backups, in-app
-  help and diagnostics work; it still needs more real-world testing.
-
-
   EasyArr sets up a complete media automation stack on your Umbrel and connects everything for
   you: request a movie, show or album, and it gets found, downloaded through a VPN, organised,
   given subtitles and shows up in Jellyfin automatically.
@@ -28,10 +24,10 @@ description: >-
 
   Jellyfin opens on port 39096 and the request page on port 39055 of your Umbrel.
 releaseNotes: >-
-  Security and restore fixes. A custom OpenVPN file can no longer run scripts inside the VPN
-  container: EasyArr removes those lines when you connect (files that used them for DNS keep
-  working). After you restore a backup, Jellyfin fetches missing posters and artwork again by
-  itself.
+  First full release (0.1.0). Tightened VPN firewall updates, custom OpenVPN file cleaning,
+  backup validation, and secret redaction across logs and diagnostics. Also fixed setup error
+  messages, Cleanuparr search setup when adding movies or TV shows later, and in-app VPN guide
+  links.
 
 developer: w1kyu
 website: https://github.com/w1kyu/easyarr
