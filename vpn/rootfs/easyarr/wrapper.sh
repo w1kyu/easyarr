@@ -159,7 +159,7 @@ while [ "$STOPPING" = 0 ]; do
     start_gluetun
   elif [ -n "$GLUETUN_PID" ] && [ "$CRASHES" -gt 0 ] && [ $((now - STARTED_AT)) -ge "$STABLE_AFTER" ]; then
     CRASHES=0
-    write_status "$STATUS_FILE" running '' 0
+    write_status "$STATUS_FILE" running '' 0 '' "$STARTED_AT"
   fi
 
   # Inbound allowlist changed (the dashboard or the request page got a new address).
@@ -173,6 +173,8 @@ while [ "$STOPPING" = 0 ]; do
   size=$(stat -c %s "$LOG_FILE" 2>/dev/null || echo 0)
   if [ "$size" -gt "$LOG_MAX_BYTES" ]; then
     tail -c 1000000 "$LOG_FILE" >"$LOG_FILE.1" 2>/dev/null
+    chmod 640 "$LOG_FILE.1" 2>/dev/null
+    chown 1000:1000 "$LOG_FILE.1" 2>/dev/null || true
     : >"$LOG_FILE"
   fi
 

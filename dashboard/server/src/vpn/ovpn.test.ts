@@ -4,7 +4,17 @@ import { OVPN_BLOCKED_DIRECTIVES, stripOvpnScripts } from './ovpn.js';
 describe('stripOvpnScripts (D-103)', () => {
   it('removes every blocked directive, in any spelling OpenVPN accepts', () => {
     for (const d of OVPN_BLOCKED_DIRECTIVES) {
-      for (const line of [`${d} /bin/x arg`, `  ${d}`, `--${d} y`, `\t${d.toUpperCase()}\tz`]) {
+      for (const line of [
+        `${d} /bin/x arg`,
+        `  ${d}`,
+        `--${d} y`,
+        `\t${d.toUpperCase()}\tz`,
+        `"${d}" /bin/x`,
+        `'${d}' /bin/x`,
+        `"--${d}" /bin/x`,
+        `\\${d} /bin/x`,
+        `${d[0]}"${d.slice(1)}" /bin/x`,
+      ]) {
         const out = stripOvpnScripts(`client\n${line}\nremote 192.0.2.1 1194\n`);
         expect(out.text, line).toBe('client\nremote 192.0.2.1 1194\n');
         expect(out.removed).toEqual([d]);

@@ -4,6 +4,7 @@ import {
   buildVpnEnv,
   getVpnProvider,
   parseWireguardConf,
+  redactText,
   serializeVpnEnv,
   validateVpnConfig,
   vpnConfigInputSchema,
@@ -19,6 +20,7 @@ import {
 import type { Logger } from 'pino';
 import { ApiError, type Issue } from '../http-errors.js';
 import { registerSecrets } from '../logger.js';
+import { currentKnown } from '../support/known.js';
 import { secretsStore, stateStore, type State, type VpnTestResult } from '../state/index.js';
 import type { Mutex } from '../state/mutex.js';
 import { diagnoseGluetunLog } from './errors.js';
@@ -222,7 +224,13 @@ export class VpnService {
       return { ...base, connection: 'unknown', problem: { code: 'vpnContainer', line: null } };
     }
     const logLines = await this.opts.files.readLogTail();
-    const diagnosis = diagnoseGluetunLog(logLines);
+    const rawDiagnosis = diagnoseGluetunLog(logLines);
+    const diagnosis = rawDiagnosis
+      ? {
+          code: rawDiagnosis.code,
+          line: rawDiagnosis.line ? redactText(rawDiagnosis.line, { known: currentKnown() }) : null,
+        }
+      : null;
     const configuredAt = Math.floor(Date.parse(st.configuredAt) / 1000);
 
     // The wrapper picks up new settings within a second; until then status.json (and the log)

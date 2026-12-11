@@ -75,6 +75,7 @@ export class ClientAllowlist {
   }
 
   start(intervalMs = 30_000): void {
+    this.stop();
     const tick = () =>
       void this.runOnce().catch((err: unknown) =>
         this.deps.log?.warn({ err }, 'could not update the allowed-clients list'),
@@ -86,5 +87,6 @@ export class ClientAllowlist {
 
   stop(): void {
     if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
   }
 }

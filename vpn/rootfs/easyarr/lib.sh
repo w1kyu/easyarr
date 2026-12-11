@@ -48,8 +48,9 @@ vpn_env_lines() {
 # `export "$line"` assigns the value literally: no globbing, word splitting or command substitution.
 export_vpn_env() {
   _lines=$(vpn_env_lines "$1" "$2") || return 1
-  # Split on newlines only.
+  # Split on newlines only; disable globbing so values like `*` never expand against files in cwd.
   _old_ifs=$IFS
+  case $- in *f*) _had_noglob=1 ;; *) _had_noglob=0; set -f ;; esac
   IFS='
 '
   for _line in $_lines; do
@@ -57,6 +58,8 @@ export_vpn_env() {
     export "$_line"
   done
   IFS=$_old_ifs
+  [ "$_had_noglob" = 0 ] && set +f
+  return 0
 }
 
 # fingerprint FILE... — changes whenever any file's content, size or mtime changes (or it appears/goes).
@@ -70,14 +73,15 @@ fingerprint() {
   done
 }
 
-# write_status FILE STATE [EXIT_CODE] [RESTARTS] [RETRY_AT]
+# write_status FILE STATE [EXIT_CODE] [RESTARTS] [RETRY_AT] [SINCE]
 # Small JSON status for the dashboard (SPEC §5.3). Values are numbers or fixed words — no escaping needed.
 write_status() {
   _file=$1
   _tmp="$_file.tmp.$$"
+  _since=${6:-$(date +%s)}
   {
     printf '{"state":"%s","since":%s,"pid":%s,"exitCode":%s,"restarts":%s,"retryAt":%s,"configFingerprint":"%s"}\n' \
-      "$2" "$(date +%s)" "${GLUETUN_PID:-null}" "${3:-null}" "${4:-0}" "${5:-null}" \
+      "$2" "$_since" "${GLUETUN_PID:-null}" "${3:-null}" "${4:-0}" "${5:-null}" \
       "$(printf '%s' "${CONFIG_FP:-}" | cksum | cut -d' ' -f1)"
   } >"$_tmp" && chmod 644 "$_tmp" && mv -f "$_tmp" "$_file"
 }

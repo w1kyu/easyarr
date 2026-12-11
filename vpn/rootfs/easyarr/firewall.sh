@@ -92,18 +92,36 @@ apply_guard() {
 # own and the request page's). An empty or missing list allows the whole network (first start,
 # before the dashboard has written it). Lives in the mangle table, next to the guard, where Gluetun
 # never looks; VPN traffic arrives from outside the Docker network and is never affected.
+#
+# Double-buffered across EASYARR_IN_A / EASYARR_IN_B: the new chain is populated (RETURN + DROP)
+# and wired into PREROUTING before the old jump is removed, so rebuilding never opens a window
+# where untrusted containers can slip through.
 apply_inbound_allowlist() {
-  "$IPT4" -t mangle -N EASYARR_IN 2>/dev/null || true
   _ips=$(client_ips "$1")
-  _ipt -t mangle -F EASYARR_IN
-  if [ -n "$_ips" ]; then
-    for _ip in $_ips; do _ipt -t mangle -A EASYARR_IN -s "$_ip" -j RETURN; done
-    _ipt -t mangle -A EASYARR_IN -j DROP
-  fi
-  for _s in $OUTBOUND_SUBNETS; do
-    "$IPT4" -t mangle -C PREROUTING -i "$NET_IF" -s "$_s" -m conntrack --ctstate NEW -j EASYARR_IN 2>/dev/null ||
-      _ipt -t mangle -A PREROUTING -i "$NET_IF" -s "$_s" -m conntrack --ctstate NEW -j EASYARR_IN
+  _old=''
+  for _c in EASYARR_IN_A EASYARR_IN_B EASYARR_IN; do
+    if "$IPT4" -t mangle -S PREROUTING 2>/dev/null | grep -q -- "-j $_c$"; then
+      _old=$_c
+      break
+    fi
   done
+  if [ "$_old" = EASYARR_IN_A ]; then _new=EASYARR_IN_B; else _new=EASYARR_IN_A; fi
+  if [ -n "$_ips" ]; then
+    "$IPT4" -t mangle -N "$_new" 2>/dev/null || _ipt -t mangle -F "$_new"
+    for _ip in $_ips; do _ipt -t mangle -A "$_new" -s "$_ip" -j RETURN; done
+    _ipt -t mangle -A "$_new" -j DROP
+    for _s in $OUTBOUND_SUBNETS; do
+      "$IPT4" -t mangle -C PREROUTING -i "$NET_IF" -s "$_s" -m conntrack --ctstate NEW -j "$_new" 2>/dev/null ||
+        _ipt -t mangle -I PREROUTING 1 -i "$NET_IF" -s "$_s" -m conntrack --ctstate NEW -j "$_new"
+    done
+  fi
+  if [ -n "$_old" ]; then
+    for _s in $OUTBOUND_SUBNETS; do
+      while "$IPT4" -t mangle -D PREROUTING -i "$NET_IF" -s "$_s" -m conntrack --ctstate NEW -j "$_old" 2>/dev/null; do :; done
+    done
+    _ipt -t mangle -F "$_old"
+    "$IPT4" -t mangle -X "$_old" 2>/dev/null || true
+  fi
   if [ -n "$_ips" ]; then
     log "inbound from the Docker network: only $(echo "$_ips" | tr '\n' ' ')"
   else

@@ -54,10 +54,10 @@ done
 printf '%s\n' \
   'OPENVPN_PASSWORD=$(touch '"$T"'/pwned) `touch '"$T"'/pwned2` * ; rm -rf /' \
   'OPENVPN_USER=  spaced  user  ' \
-  'SERVER_COUNTRIES=a=b=c' >"$T/evil.env"
+  'SERVER_COUNTRIES=*' >"$T/evil.env"
 (
   cd "$T" || exit 1
-  touch decoy1 decoy2
+  touch decoy1 decoy2 'SERVER_COUNTRIES=glob-decoy'
   export_vpn_env "$T/evil.env" /gluetun/easyarr 2>/dev/null
   printf '%s' "$OPENVPN_PASSWORD" >"$T/got-password"
   printf '%s' "$OPENVPN_USER" >"$T/got-user"
@@ -67,7 +67,13 @@ printf '%s\n' \
 # shellcheck disable=SC2016
 eq "export: no command substitution or globbing" "$(cat "$T/got-password")" '$(touch '"$T"'/pwned) `touch '"$T"'/pwned2` * ; rm -rf /'
 eq "export: whitespace kept" "$(cat "$T/got-user")" '  spaced  user  '
-eq "export: '=' inside values kept" "$(cat "$T/got-countries")" 'a=b=c'
+eq "export: bare '*' value is not glob-expanded against cwd" "$(cat "$T/got-countries")" '*'
+printf 'SERVER_COUNTRIES=a=b=c\n' >"$T/eq.env"
+(
+  export_vpn_env "$T/eq.env" /gluetun/easyarr 2>/dev/null
+  printf '%s' "$SERVER_COUNTRIES" >"$T/got-eq"
+)
+eq "export: '=' inside values kept" "$(cat "$T/got-eq")" 'a=b=c'
 if [ -e "$T/pwned" ] || [ -e "$T/pwned2" ]; then fail "export: nothing was executed"; else pass "export: nothing was executed"; fi
 if [ -e "$T/exported" ]; then pass "export: variables reach child processes"; else fail "export: variables reach child processes"; fi
 
@@ -107,6 +113,11 @@ case $(cat "$T/status.json") in
   *) fail "status.json nulls" "$(cat "$T/status.json")" ;;
 esac
 eq "status.json is world-readable (dashboard runs as 1000)" "$(stat -c %a "$T/status.json")" "644"
+GLUETUN_PID=123 CONFIG_FP=x write_status "$T/status.json" running '' 0 '' 1700000123
+case $(cat "$T/status.json") in
+  *'"state":"running","since":1700000123,'*'"restarts":0'*) pass "status.json keeps explicit since timestamp" ;;
+  *) fail "status.json keeps explicit since timestamp" "$(cat "$T/status.json")" ;;
+esac
 
 # --- client_ips -------------------------------------------------------------------------------
 printf '%s\n' '10.21.0.5' ' 10.21.0.9 # request page' '10.21.0.5' '999.1.1.1' '1.2.3' '10.21.0.7; rm -rf /' \
@@ -136,6 +147,59 @@ eq "guard: DROP policy untouched" "$(guard -P OUTPUT DROP)" "$T/real/iptables -P
 eq "guard: -t filter prefix" "$(guard -t filter -P OUTPUT ACCEPT)" "$T/real/iptables -t filter -P OUTPUT DROP"
 eq "guard: ACCEPT targets are not policies" "$(guard -A OUTPUT -j ACCEPT)" "$T/real/iptables -A OUTPUT -j ACCEPT"
 eq "guard: arguments with spaces survive" "$(guard -A OUTPUT -m comment --comment 'a b' -j ACCEPT)" "$T/real/iptables -A OUTPUT -m comment --comment a b -j ACCEPT"
+
+# --- apply_inbound_allowlist: atomic chain swap (no open window) --------------------------------
+# shellcheck source=vpn/rootfs/easyarr/firewall.sh
+. "$ROOT/firewall.sh"
+cat >"$T/fake-ipt" <<'EOF'
+#!/bin/sh
+echo "$*" >>"$FAKE_IPT_LOG"
+case "$*" in
+  "-t mangle -S PREROUTING")
+    [ -f "$FAKE_IPT_ACTIVE" ] && echo "-A PREROUTING -i eth0 -s 10.21.0.0/16 -m conntrack --ctstate NEW -j $(cat "$FAKE_IPT_ACTIVE")"
+    exit 0
+    ;;
+  "-t mangle -C "*) exit 1 ;;
+  "-t mangle -I PREROUTING 1 "*" -j EASYARR_IN_"*)
+    echo "${*##* }" >"$FAKE_IPT_ACTIVE"
+    exit 0
+    ;;
+  "-t mangle -D PREROUTING "*" -j EASYARR_IN_"*)
+    if [ -f "$FAKE_IPT_DEL" ]; then exit 1; fi
+    touch "$FAKE_IPT_DEL"
+    exit 0
+    ;;
+esac
+exit 0
+EOF
+chmod +x "$T/fake-ipt"
+printf '10.21.0.5\n' >"$T/clients1"
+printf '10.21.0.5\n10.21.0.9\n' >"$T/clients2"
+(
+  IPT4="$T/fake-ipt"
+  NET_IF=eth0
+  OUTBOUND_SUBNETS='10.21.0.0/16'
+  FAKE_IPT_LOG="$T/ipt.log"
+  FAKE_IPT_ACTIVE="$T/ipt.active"
+  FAKE_IPT_DEL="$T/ipt.del"
+  export FAKE_IPT_LOG FAKE_IPT_ACTIVE FAKE_IPT_DEL
+  apply_inbound_allowlist "$T/clients1" 2>/dev/null
+  : >"$T/ipt.log"
+  rm -f "$T/ipt.del"
+  apply_inbound_allowlist "$T/clients2" 2>/dev/null
+)
+# During the rebuild from EASYARR_IN_A -> EASYARR_IN_B: B must be populated (incl. DROP) and
+# inserted into PREROUTING BEFORE A is removed or flushed.
+drop_b=$(grep -n -- '-t mangle -A EASYARR_IN_B -j DROP' "$T/ipt.log" | cut -d: -f1 | head -1)
+ins_b=$(grep -n -- '-t mangle -I PREROUTING 1 .*-j EASYARR_IN_B' "$T/ipt.log" | cut -d: -f1 | head -1)
+del_a=$(grep -n -- '-t mangle -D PREROUTING .*-j EASYARR_IN_A' "$T/ipt.log" | cut -d: -f1 | head -1)
+flush_a=$(grep -n -- '-t mangle -F EASYARR_IN_A' "$T/ipt.log" | cut -d: -f1 | head -1)
+if [ -n "$drop_b" ] && [ -n "$ins_b" ] && [ -n "$del_a" ] && [ -n "$flush_a" ] &&
+   [ "$drop_b" -lt "$ins_b" ] && [ "$ins_b" -lt "$del_a" ] && [ "$del_a" -lt "$flush_a" ]; then
+  pass "allowlist swap: new chain (DROP + PREROUTING jump) installed before old chain is removed/flushed"
+else
+  fail "allowlist swap ordering" "drop_b=$drop_b ins_b=$ins_b del_a=$del_a flush_a=$flush_a"
+fi
 
 echo
 if [ "$fails" -gt 0 ]; then

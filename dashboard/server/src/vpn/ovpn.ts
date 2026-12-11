@@ -1,7 +1,8 @@
 /**
- * OpenVPN directives that run a program, load a plugin or choose the binary OpenVPN calls. In a
- * custom .ovpn file they would run as root in the VPN container and could change the firewall past
- * the kill-switch guard (D-040), so EasyArr removes them before Gluetun sees the file (D-103).
+ * OpenVPN directives that run a program, load a plugin, choose the binary OpenVPN calls, include
+ * another file from the container, write container files or open a management socket. In a custom
+ * .ovpn file they run as root in the VPN container and could bypass the kill-switch guard (D-040)
+ * or read/overwrite container files, so EasyArr removes them before Gluetun sees the file (D-103).
  * Gluetun v3.41.3 keeps them (internal/provider/custom/openvpnconf.go `modifyConfig`).
  */
 export const OVPN_BLOCKED_DIRECTIVES = [
@@ -12,20 +13,60 @@ export const OVPN_BLOCKED_DIRECTIVES = [
   'route-pre-down',
   'ipchange',
   'tls-verify',
+  'tls-crypt-v2-verify',
   'auth-user-pass-verify',
   'client-connect',
   'client-disconnect',
   'learn-address',
   'plugin',
   'iproute',
+  'config',
+  'management',
+  'management-client',
+  'management-user-pass',
+  'management-hold',
+  'management-query-passwords',
+  'management-signal',
+  'management-forget-disconnect',
+  'log',
+  'log-append',
+  'status',
+  'writepid',
 ] as const;
 
 const BLOCKED = new Set<string>(OVPN_BLOCKED_DIRECTIVES);
 
-/** `  --Up /x` → `up`. OpenVPN accepts a leading `--` in config files too. */
+/**
+ * Parses the first token of a config line the way OpenVPN's `parse_line()` does (handles leading
+ * `--`, single/double quotes and backslash escapes so `"up" /bin/sh` or `\up` cannot slip past).
+ */
 function directiveOf(line: string): string | null {
-  const m = /^\s*(?:--)?([A-Za-z][A-Za-z0-9-]*)(?:\s|$)/.exec(line);
-  return m?.[1] ? m[1].toLowerCase() : null;
+  let i = 0;
+  while (i < line.length && (line[i] === ' ' || line[i] === '\t')) i++;
+  if (i >= line.length || line[i] === '#' || line[i] === ';') return null;
+  let token = '';
+  let quote: '"' | "'" | null = null;
+  for (; i < line.length; i++) {
+    const ch = line[i] as string;
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      else token += ch;
+    } else if (quote === '"') {
+      if (ch === '"') quote = null;
+      else if (ch === '\\' && i + 1 < line.length) token += line[++i] as string;
+      else token += ch;
+    } else if (ch === ' ' || ch === '\t' || ch === '#' || ch === ';') {
+      break;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '\\' && i + 1 < line.length) {
+      token += line[++i] as string;
+    } else {
+      token += ch;
+    }
+  }
+  const stripped = token.startsWith('--') ? token.slice(2) : token;
+  return /^[A-Za-z][A-Za-z0-9-]*$/.test(stripped) ? stripped.toLowerCase() : null;
 }
 
 /**

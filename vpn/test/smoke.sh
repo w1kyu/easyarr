@@ -67,7 +67,7 @@ echo "== Inbound allowlist (D-046): only listed Docker-network addresses reach t
 allowed() { docker run --rm --network "$NET" --ip 10.99.0.50 "$BUSYBOX" wget -q -T 5 -O /dev/null http://ea-vpn:8989/passwd; }
 other() { docker run --rm --network "$NET" --ip 10.99.0.51 "$BUSYBOX" wget -q -T 5 -O /dev/null http://ea-vpn:8989/passwd; }
 docker exec ea-vpn sh -c 'printf "10.99.0.50\n" > /gluetun/easyarr/allowed-clients'
-check "wrapper applied the list" ok wait_for 10 sh -c "docker exec ea-vpn iptables -t mangle -S EASYARR_IN | grep -q -- '-s 10.99.0.50/32'"
+check "wrapper applied the list" ok wait_for 10 sh -c "docker exec ea-vpn iptables -t mangle -S | grep -q -- '-A EASYARR_IN_.* -s 10.99.0.50/32'"
 check "listed address -> service port works" ok allowed
 check "other address -> service port blocked" fail other
 check "inside -> Docker network still works (replies aren't new connections)" ok docker run --rm --network container:ea-vpn "$BUSYBOX" sh -c "wget -T 5 -O /dev/null http://10.99.0.1:1/ 2>&1 | grep -q refused"
