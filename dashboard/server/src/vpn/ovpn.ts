@@ -42,8 +42,8 @@ const BLOCKED = new Set<string>(OVPN_BLOCKED_DIRECTIVES);
  */
 function directiveOf(line: string): string | null {
   let i = 0;
-  // OpenVPN splits tokens on C isspace() (also \v, \f, \r); \s covers all of them.
-  while (i < line.length && /\s/.test(line[i] as string)) i++;
+  // OpenVPN's space() is `c == '\0' || isspace(c)` (also \v, \f, \r).
+  while (i < line.length && /[\s\0]/.test(line[i] as string)) i++;
   if (i >= line.length || line[i] === '#' || line[i] === ';') return null;
   let token = '';
   let quote: '"' | "'" | null = null;
@@ -56,7 +56,7 @@ function directiveOf(line: string): string | null {
       if (ch === '"') quote = null;
       else if (ch === '\\' && i + 1 < line.length) token += line[++i] as string;
       else token += ch;
-    } else if (/\s/.test(ch) || ch === '#' || ch === ';') {
+    } else if (/[\s\0]/.test(ch) || ch === '#' || ch === ';') {
       break;
     } else if (ch === '"' || ch === "'") {
       quote = ch;
