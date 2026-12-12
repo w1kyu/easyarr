@@ -16,6 +16,9 @@ describe('stripOvpnScripts (D-103)', () => {
         `${d[0]}"${d.slice(1)}" /bin/x`,
         // OpenVPN splits on NUL and isspace(): \v, \f and \r separate tokens too.
         `${d}\0/bin/x`,
+        // A closing quote ends the token: `"up"/bin/x` is `up` + `/bin/x`.
+        `"${d}"/bin/x`,
+        `'${d}'x /bin/x`,
         `${d}\v/bin/x`,
         `\f${d}\f/bin/x`,
         `${d}\r`,
