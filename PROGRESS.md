@@ -151,7 +151,13 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
-### 2026-12-12 — v0.1.0 released (Claude Code on oni)
+### 2026-12-12 — Review of the D-104 fixes (Claude Code on oni)
+- Read all 41 changed files of `58826ae..00902fd`. One regression: the new `.ovpn` tokenizer split
+  tokens only on space/tab, but OpenVPN splits on C `isspace()`. `up\v/bin/sh` or `\fup …` slipped
+  past D-103 (the old regex used `\s`). Fixed in `vpn/ovpn.ts` with tests. Ships with the next release.
+- Nits left as they are: `vpn-setup.tsx` doesn't encode the anchor (doc anchors are slugs);
+  `encodeURIComponent` in `redact.ts` throws on a lone surrogate (not reachable from typed input).
+
 - Continued the 2026-12-11 run: `d523f18` had `CI` + `Umbrel app` green. `STORE_PUSH_TOKEN` is not
   set, so `scripts/sync-store.sh` synced the store by hand (58bf615), then tag `v0.1.0` was pushed.
 - `Release` run 49036231201 green; GitHub release https://github.com/w1kyu/easyarr/releases/tag/v0.1.0.
