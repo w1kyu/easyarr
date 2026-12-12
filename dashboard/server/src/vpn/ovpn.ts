@@ -49,11 +49,12 @@ function directiveOf(line: string): string | null {
   let quote: '"' | "'" | null = null;
   for (; i < line.length; i++) {
     const ch = line[i] as string;
+    // Like OpenVPN, a closing quote ends the token.
     if (quote === "'") {
-      if (ch === "'") quote = null;
+      if (ch === "'") break;
       else token += ch;
     } else if (quote === '"') {
-      if (ch === '"') quote = null;
+      if (ch === '"') break;
       else if (ch === '\\' && i + 1 < line.length) token += line[++i] as string;
       else token += ch;
     } else if (/[\s\0]/.test(ch) || ch === '#' || ch === ';') {
