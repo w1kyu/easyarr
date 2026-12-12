@@ -153,8 +153,10 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
 ## Session log
 ### 2026-12-12 — Review of the D-104 fixes (Claude Code on oni)
 - Read all 41 changed files of `58826ae..00902fd`. One regression: the new `.ovpn` tokenizer split
-  tokens only on space/tab, but OpenVPN splits on C `isspace()`. `up\v/bin/sh` or `\fup …` slipped
-  past D-103 (the old regex used `\s`). Fixed in `vpn/ovpn.ts` with tests. Ships with the next release.
+  tokens only on space/tab, but OpenVPN splits on NUL and C `isspace()`. `up\v/bin/sh` or `\fup …`
+  slipped past D-103 (the old regex used `\s`). The sol-loop review (GPT Luna + Claude Sonnet, 3
+  rounds) found two more gaps: NUL after the name, and a closing quote that must end the token
+  (`"up"/bin/sh`). All fixed in `vpn/ovpn.ts` with tests (PR fix/ovpn-isspace). Ships with the next release.
 - Nits left as they are: `vpn-setup.tsx` doesn't encode the anchor (doc anchors are slugs);
   `encodeURIComponent` in `redact.ts` throws on a lone surrogate (not reachable from typed input).
 
