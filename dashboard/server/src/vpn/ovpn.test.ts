@@ -14,6 +14,10 @@ describe('stripOvpnScripts (D-103)', () => {
         `"--${d}" /bin/x`,
         `\\${d} /bin/x`,
         `${d[0]}"${d.slice(1)}" /bin/x`,
+        // OpenVPN splits on isspace(): \v, \f and \r separate tokens too.
+        `${d}\v/bin/x`,
+        `\f${d}\f/bin/x`,
+        `${d}\r`,
       ]) {
         const out = stripOvpnScripts(`client\n${line}\nremote 192.0.2.1 1194\n`);
         expect(out.text, line).toBe('client\nremote 192.0.2.1 1194\n');
