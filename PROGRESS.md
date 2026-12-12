@@ -24,6 +24,9 @@ test release first; v0.1.0 follows after the owner's setup steps (`STORE_PUSH_TO
 bug/reliability issues across `vpn/`, `dashboard/{shared,server,web}/`, and `release.yml` (442 unit
 tests + 29 VPN shell tests green). Next: push code → wait for CI + Image + VPN image → pin both
 images + set `0.1.0` (remove preview banner) → wait for `Umbrel app` → tag `v0.1.0`.
+2026-12-12: **v0.1.0 released** (release commit d523f18, pins sha-00902fd, store synced by hand
+58bf615, `Release` workflow green, not a pre-release). Owner still: `STORE_PUSH_TOKEN`, Renovate app,
+update their Umbrel to 0.1.0 and run the release checklist on it.
 
 ## Phase status
 | Phase | Title | Status | Notes |
@@ -39,7 +42,7 @@ images + set `0.1.0` (remove preview banner) → wait for `Umbrel app` → tag `
 | 08 | Backup & restore | 🟨 built (owner test pending) | v0.0.17; backuptest green (amd64 + arm64) |
 | 09 | Diagnostics + AI help | 🟨 built (owner test pending) | v0.0.18; redaction unit tests, e2e (prompt + zip after a full first run), stack test (zip with real service logs) |
 | 10 | Documentation | 🟨 built (owner test pending) | v0.0.19; markdownlint + offline link/anchor check in lint, Links workflow; help e2e also on the stack |
-| 11 | Release v0.1.0 | 🟨 in progress | tasks 1–6b done (v0.0.20); owner-test bugs fixed (v0.0.22); v0.1.0 tag + announcement wait for owner tests, `STORE_PUSH_TOKEN`, Renovate app |
+| 11 | Release v0.1.0 | ✅ released 2026-12-12 | v0.1.0 tagged + store synced; announcement, `STORE_PUSH_TOKEN`, Renovate app left for the owner |
 
 Legend: ⬜ todo · 🟨 in progress · ✅ done · ⛔ blocked
 
@@ -148,6 +151,13 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-12 — v0.1.0 released (Claude Code on oni)
+- Continued the 2026-12-11 run: `d523f18` had `CI` + `Umbrel app` green. `STORE_PUSH_TOKEN` is not
+  set, so `scripts/sync-store.sh` synced the store by hand (58bf615), then tag `v0.1.0` was pushed.
+- `Release` run 49036231201 green; GitHub release https://github.com/w1kyu/easyarr/releases/tag/v0.1.0.
+- **Owner:** update the Umbrel to 0.1.0 and run `docs/dev/release-checklist.md` on it; add
+  `STORE_PUSH_TOKEN`; install the Renovate app; announce when happy.
+
 ### 2026-12-11 — Pre-v0.1.0 full codebase review & fixes (D-104) (Antigravity on oni)
 Full audit of `vpn/`, `dashboard/{shared,server,web}/`, `umbrel/`, `scripts/`, `.github/`, and `docs/`. Fixed 14 verified findings with regression tests:
 - **Security (D-104):**
