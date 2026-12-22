@@ -129,10 +129,10 @@ Open bugs and gaps that need code live in GitHub issues (milestones `v1.1` and `
 - Releases without a must-have audio language are refused; "Needs your OK" offers them (D-068).
 - "Needs your OK" is only proven against fakes; the real interactive-search/grab path needs an owner
   test (request something only available in another language).
-- Bazarr profile + Jellyfin metadata language set only once ([#7](https://github.com/w1kyu/easyarr/issues/7)).
-  Since D-100, Bazarr gets a profile when subtitle languages are added later; a changed list
-  still doesn't change an existing profile.
-- Usenet servers/indexers removed in the wizard stay in SABnzbd/Prowlarr ([#5](https://github.com/w1kyu/easyarr/issues/5)).
+- Usenet servers/indexers that v0.1.0 created stay in SABnzbd/Prowlarr when they are removed in the
+  wizard. Delete them there by hand (D-106).
+- After a language change, titles already in Jellyfin keep their old texts until a manual metadata
+  refresh (D-107).
 - No Bazarr, Seerr or Cleanuparr logs in the log viewer/diagnostics ([#6](https://github.com/w1kyu/easyarr/issues/6)).
 - umbrelOS doesn't tell apps its version, so diagnostics and the AI prompt say "not visible to apps".
 - Seerr's "Open in Sonarr/Radarr" link uses one fixed address and fails via IP/Tailscale; not
@@ -143,7 +143,6 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
 - v1.1: [#1](https://github.com/w1kyu/easyarr/issues/1) change the password everywhere (D-060),
   [#2](https://github.com/w1kyu/easyarr/issues/2) Settings → Search sites,
   [#3](https://github.com/w1kyu/easyarr/issues/3) "Both": prefer Usenet? (delay profiles),
-  [#4](https://github.com/w1kyu/easyarr/issues/4) split the web bundle (main chunk ~1.07 MB),
   [#8](https://github.com/w1kyu/easyarr/issues/8) safe settings (TZ) in Umbrel's app settings.
 - v2: [#10](https://github.com/w1kyu/easyarr/issues/10) media on an external drive/NAS (`folderAccess`),
   [#11](https://github.com/w1kyu/easyarr/issues/11) music requests (waits for Seerr; **check at the
@@ -152,6 +151,29 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-22 — v1.1: Usenet cleanup (#5), language change (#7), smaller pages (#4) (Claude Code on oni)
+- **#5 (D-106):** Usenet servers and indexers removed or replaced in the wizard are removed from
+  SABnzbd/Prowlarr on the next run, if EasyArr created them and they are unchanged. Checked against
+  SABnzbd 5.1.3 and Prowlarr 2.7.0 containers.
+- **#7 (D-107):** a language change now also reaches Bazarr's profile and the metadata language of
+  Jellyfin's libraries; values changed by hand stay. Checked against Bazarr 1.6.2 and Jellyfin 12.4.
+- **#4 (D-108):** JS per first screen, raw: wizard 1067 → 808 kB, dashboard 858, settings 828,
+  help 652. In throttled Chromium, settings and help show about 0.5 s sooner; wizard and dashboard
+  are unchanged within noise.
+- Verified facts: Bazarr's `languages-profiles` replaces the whole list, and a deleted profile is
+  cleared from its titles. Jellyfin's `POST /Library/VirtualFolders/LibraryOptions` replaces all
+  options of the library.
+- Local branch only: no CI run, no image, not tested on the owner's Umbrel.
+- Owner test:
+  1. Add a second Usenet server and indexer, then Finish. Remove both, then Finish. They are gone
+     from SABnzbd, Prowlarr and Sonarr/Radarr/Lidarr.
+  2. Repeat, but change the priority in the app first. They stay, with a note.
+  3. Change the languages in Settings → Libraries & quality. Check Bazarr → Settings → Languages and
+     each Jellyfin library's language and country.
+  4. Change one library by hand, then change the languages again. This library stays.
+  5. Keep an EasyArr tab open during the next app update, then open Settings or Help in it. You see
+     the page or a reload message, never a blank page.
+
 ### 2026-12-22 — Error alerts for screen readers (#15) (Claude Code on oni)
 - **Fixed (#15):** the vendored `ErrorAlert` has `role="alert"` (marked in PROVENANCE.md), so every
   caller is covered. Two places would have read an error twice and changed too: the VPN test result
