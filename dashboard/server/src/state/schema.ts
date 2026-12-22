@@ -48,6 +48,12 @@ export const ledgerEntrySchema = z.object({
    * Optional: missing for adopted resources and in files from before #5 (those are never removed).
    */
   fingerprint: z.string().optional(),
+  /**
+   * For a value that follows the wizard's answers (#7): what EasyArr wrote last, or two values while
+   * a write is under way. Any other value in the app is the user's. Optional: missing in entries from
+   * older versions and for values EasyArr never wrote.
+   */
+  written: z.array(z.string()).optional(),
 });
 export type LedgerEntry = z.infer<typeof ledgerEntrySchema>;
 

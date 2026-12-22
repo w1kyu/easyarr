@@ -72,6 +72,15 @@ What each app does with this:
 - **Request page (Jellyseerr):** has no language setting of its own. Requests use the EasyArr
   profiles above, so they follow your languages too.
 
+You can change the lists later in **Settings → Libraries & quality**, and all of these apps follow.
+Two things to know:
+
+- **Your own changes stay.** If you changed the language profile in Bazarr, or a library's language
+  or country in Jellyfin, EasyArr leaves that one alone.
+- **Movies and shows you already have** keep their titles and descriptions in Jellyfin. To get them
+  in the new language, open the library's menu in Jellyfin, choose **Refresh metadata**, then
+  **Replace all metadata**.
+
 If you installed EasyArr before this, your lists now read: audio "Original language, then (the
 language you chose)", subtitles "(the language you chose)", nothing marked as must-have. Change them
 in **Settings → Libraries & quality**.

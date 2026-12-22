@@ -384,7 +384,9 @@ on app start (silently, "add missing only"), and on "Repair connections".
 - **Idempotent:** running twice changes nothing.
 - **Ledger:** every resource EasyArr creates is recorded (service, type, id, name) in state.
   Names are prefixed "EasyArr – …" for recognisability.
-- **Never overwrite user changes:** if a ledger resource exists but differs, leave it.
+- **Never overwrite user changes:** if a ledger resource exists but differs, leave it. Values that
+  follow the wizard's answers (Bazarr's language profile, Jellyfin's library metadata language) are
+  updated only while the app still has the value EasyArr wrote last; if that's unclear, leave it.
 - **Respect deletions:** if a ledger resource is missing, assume the user deleted it → do not recreate
   automatically; "Repair connections" (explicit) recreates it.
 - **Remove only what is ours:** a Usenet server or indexer taken out of the wizard (or replaced there)

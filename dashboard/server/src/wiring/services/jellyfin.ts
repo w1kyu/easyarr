@@ -31,11 +31,19 @@ const keysSchema = z.object({
   ),
 });
 
+/** Posted back whole like encoding. */
+const libraryOptionsSchema = z.looseObject({
+  PreferredMetadataLanguage: z.string().nullish(),
+  MetadataCountryCode: z.string().nullish(),
+});
+export type LibraryOptions = z.infer<typeof libraryOptionsSchema>;
+
 export const virtualFolderSchema = z.object({
   Name: z.string(),
   Locations: z.array(z.string()),
   CollectionType: z.string().nullish(),
   ItemId: z.string(),
+  LibraryOptions: libraryOptionsSchema.optional(),
 });
 export type VirtualFolder = z.infer<typeof virtualFolderSchema>;
 
@@ -243,6 +251,18 @@ export class JellyfinClient {
           MetadataCountryCode: metadata.country,
         },
       },
+    });
+  }
+
+  /**
+   * Replaces a library's options (v12.4 LibraryStructureController.UpdateLibraryOptions). New titles
+   * use a new metadata language; existing ones keep their texts until their metadata is refreshed.
+   */
+  async setLibraryOptions(apiKey: string, id: string, options: LibraryOptions): Promise<void> {
+    await this.http.json('/Library/VirtualFolders/LibraryOptions', undefined, {
+      method: 'POST',
+      headers: this.auth(apiKey),
+      body: { Id: id, LibraryOptions: options },
     });
   }
 

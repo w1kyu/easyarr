@@ -526,6 +526,33 @@ describe('restoring', () => {
     expect((await stateStore(b).load()).value).toMatchObject({ backups, requestRetries });
   });
 
+  it("keeps what EasyArr noted about this device's Bazarr, which a restore never replaces (#7)", async () => {
+    const file = await backupFromA();
+    const b = path.join(root, 'b');
+    await finishedInstall(b);
+    const here = (await stateStore(b).load()).value;
+    const profile = {
+      key: 'bazarr.languageprofile',
+      service: 'bazarr',
+      kind: 'languageprofile',
+      id: '1',
+      name: 'Subtitle languages',
+      createdAt: here.createdAt,
+      adopted: false,
+      written: ['german'],
+    };
+    await stateStore(b).save({ ...here, wiring: { ...here.wiring, ledger: [profile] } });
+    const { svc, native } = service(b);
+    native.failRestore.add('jellyfin'); // the fallback prunes the ledger a second time
+    await svc.saveUpload(file);
+    await (
+      await svc.prepareRestore({ kind: 'upload' }, undefined)
+    )(() => undefined);
+    const { ledger } = (await stateStore(b).load()).value.wiring;
+    expect(ledger.map((e) => e.key)).toEqual(['sonarr.rootfolder', 'bazarr.languageprofile']);
+    expect(ledger[1]).toEqual(profile);
+  });
+
   it('falls back to setting a service up again when its own backup cannot be restored', async () => {
     const file = await backupFromA();
     const b = await freshB();
