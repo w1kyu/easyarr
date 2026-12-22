@@ -157,6 +157,13 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   left its `aria-live` box, and in "Needs your attention" only the header is the alert now.
 - Checked in Chromium's accessibility tree (alert after load, assertive, not nested). Not checked
   with a real screen reader.
+- **Not built (#14, wrong WireGuard key takes ~93 s):** the time is the 90 s `connectTimeoutSec` in
+  `vpn/service.ts` plus one 2 s status poll. A wrong key can't be told from a slow connection:
+  WireGuard never answers either way, and Gluetun v3.41.3 logs the same line ("restarting VPN because
+  it failed to pass the healthcheck … i/o timeout", every ~6 s) for a server that never answers (CI
+  run 41284677594) as #12 did for a valid key. Reading the handshake time would not help: in #12
+  there was none for 8 min. For a valid key we only know "under a minute", so 30 s has no evidence.
+  Owner decision: keep 90 s, or show a "the key may be wrong" hint while it goes on connecting.
 
 ### 2026-12-12 — Review of the D-104 fixes (Claude Code on oni)
 - Read all 41 changed files of `58826ae..00902fd`. One regression: the new `.ovpn` tokenizer split
