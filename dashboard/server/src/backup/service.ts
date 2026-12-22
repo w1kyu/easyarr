@@ -582,15 +582,27 @@ export class BackupService {
     const secrets: Secrets = { ...backup.secrets, apiKeys: current.apiKeys };
     try {
       registerSecrets(secretValues(secrets));
+      // The install time and the automatic-backup schedule belong to this device, not the file (the
+      // install time decides which automatic backups rotation may delete, D-089). A device without
+      // a schedule takes the file's, but never its `lastAuto`: that is another day's backup, so
+      // due() started one minutes after the restore (#16). The restore day counts as done instead.
+      const schedule = this.settingsFrom(currentState.backups ? currentState : backup.state);
+      const at = this.now();
+      const lastAuto = currentState.backups?.lastAuto ?? {
+        at: at.toISOString(),
+        day: localParts(at, schedule.timeZone).day,
+        ok: true,
+        error: null,
+      };
       await this.opts.lock.run(async () => {
         await secretsFile.save(secrets);
         await stateFile.save(
           prune({
             ...backup.state,
-            // The install time and the automatic-backup schedule belong to this device, not the
-            // file (the install time decides which automatic backups rotation may delete, D-089).
             createdAt: currentState.createdAt,
-            ...(currentState.backups ? { backups: currentState.backups } : {}),
+            backups: { ...schedule, lastAuto },
+            // Seerr isn't in the backup: its requests, and so their retries, are this device's.
+            requestRetries: currentState.requestRetries ?? [],
           }),
         );
       });

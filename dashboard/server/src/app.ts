@@ -10,7 +10,7 @@ import type { ServeConfig } from './config.js';
 import { secretsStore, stateStore } from './state/index.js';
 import { statusRoutes } from './status/routes.js';
 import { MissingRecheck } from './status/recheck.js';
-import { StuckFinder } from './status/stuck.js';
+import { claimRequestRetry, StuckFinder } from './status/stuck.js';
 import { IndexerHealer } from './status/indexer-health.js';
 import {
   fetchStoreVersion,
@@ -165,6 +165,9 @@ export function createServices(
     used: async () => usedServices((await stateStore(config.stateDir).load()).value),
     autoAccept: async () =>
       (await stateStore(config.stateDir).load()).value.searches?.autoAccept ?? false,
+    // Not while a restore, backup or wiring run restarts the apps: the retry would be wasted.
+    claimRetry: async (key) =>
+      wiring.gate.current === null && (await claimRequestRetry(config.stateDir, lock, key)),
     ...(logger ? { log: logger } : {}),
   });
   const wiring = wiringFor(config, lock, collect, logger);

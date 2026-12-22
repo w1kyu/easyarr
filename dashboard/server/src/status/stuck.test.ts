@@ -1,7 +1,19 @@
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { ServiceId } from '@easyarr/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { stateStore } from '../state/index.js';
+import { Mutex } from '../state/mutex.js';
 import { NONE_YOU_NEED } from '../wiring/languages.js';
-import { classify, STUCK_AFTER_MS, StuckFinder, type StuckDeps } from './stuck.js';
+import {
+  claimRequestRetry,
+  classify,
+  REQUEST_RETRY_AFTER_MS,
+  STUCK_AFTER_MS,
+  StuckFinder,
+  type StuckDeps,
+} from './stuck.js';
 
 const NOW = Date.parse('2026-11-10T12:00:00Z');
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
@@ -84,6 +96,78 @@ describe('classify', () => {
   });
 });
 
+/**
+ * What Seerr v3.5.1 answers on GET /settings/logs (newest first) after a request failed. Recorded
+ * from the pinned Seerr, Radarr 6.4.4 and Sonarr 4.0.20 images; stack traces shortened. The line
+ * with the request id has no reason; the reason is in the app's error line just before it.
+ */
+const seerrLine = (at: number, level: string, label: string, message: string, data: object) => ({
+  timestamp: new Date(at).toISOString(),
+  level,
+  label,
+  message,
+  ...data,
+  data,
+});
+const seerrFailure = (requestId: number, at: number, why: object, tmdbId = 9761) => {
+  const options = { title: 'Elephants Dream', tmdbId, rootFolderPath: '/movies', searchNow: true };
+  return [
+    seerrLine(
+      at,
+      'warn',
+      'Media Request',
+      'Something went wrong sending movie request to Radarr, marking status as FAILED',
+      { mediaId: 1, radarrMovieOptions: options, requestId },
+    ),
+    seerrLine(
+      at - 4,
+      'error',
+      'Radarr',
+      'Failed to add movie to Radarr. This might happen if the movie already exists, in which case you can safely ignore this error.',
+      { options, ...why },
+    ),
+  ];
+};
+const seerrShowFailure = (requestId: number, at: number, why: object) => {
+  const options = { title: 'Breaking Bad', tvdbid: 81189, seasons: [1], rootFolderPath: '/tv' };
+  return [
+    seerrLine(
+      at,
+      'warn',
+      'Media Request',
+      'Something went wrong sending series request to Sonarr, marking status as FAILED',
+      { mediaId: 2, requestId, sonarrSeriesOptions: options },
+    ),
+    seerrLine(
+      at - 4,
+      'error',
+      'Sonarr API',
+      'Something went wrong while adding a series to Sonarr.',
+      { options, ...why },
+    ),
+  ];
+};
+const arrDnsError = (host: string, term: string) => ({
+  errorMessage: 'Request failed with status code 503',
+  response: {
+    message: `Search for '${term}' failed. Invalid response received from RadarrAPI. Resource temporarily unavailable (${host}:443)`,
+    description: `NzbDrone.Core.MetadataSource.SkyHook.SkyHookException: Search for '${term}' failed. Invalid response received from RadarrAPI. Resource temporarily unavailable (${host}:443)\n ---> System.Net.Http.HttpRequestException: Resource temporarily unavailable (${host}:443)\n ---> System.Net.Sockets.SocketException (11): Resource temporarily unavailable\n   at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)`,
+  },
+});
+const DNS_ERROR = arrDnsError('api.radarr.video', 'tmdb:9761');
+const ROOT_FOLDER_ERROR = {
+  errorMessage: 'Request failed with status code 400',
+  response: [
+    {
+      propertyName: 'RootFolderPath',
+      errorMessage: "Root folder '/movies' does not exist",
+      attemptedValue: '/movies',
+      severity: 'error',
+      errorCode: 'RootFolderExistsValidator',
+    },
+  ],
+};
+
 function fakeArr() {
   const calls: string[] = [];
   const posts: { url: string; body: unknown }[] = [];
@@ -93,6 +177,7 @@ function fakeArr() {
     radarrQueue: [] as Record<string, unknown>[],
     releases: [] as unknown[],
     seerrFailed: [] as Record<string, unknown>[],
+    seerrLogs: [] as unknown[],
   };
   const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
@@ -102,6 +187,7 @@ function fakeArr() {
     if (method !== 'GET')
       posts.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
     if (url.includes('/request?filter=failed')) return json({ results: data.seerrFailed });
+    if (url.includes('/settings/logs?')) return json({ results: data.seerrLogs });
     if (url.includes('/api/v1/movie/')) return json({ title: 'Elephants Dream' });
     if (url.includes('/request/') && url.endsWith('/retry')) return json({});
     if (url.includes('/queue?'))
@@ -116,6 +202,7 @@ function fakeArr() {
 
 function make(over: Partial<StuckDeps> = {}) {
   const arr = fakeArr();
+  const claimed = new Set<string>();
   const finder = new StuckFinder({
     url: (id) => `http://${id}`,
     keys: async () => ({ radarr: 'r', sonarr: 's', jellyseerr: 'j' }),
@@ -124,6 +211,7 @@ function make(over: Partial<StuckDeps> = {}) {
     sitesUsable: () => true,
     used: async () => new Set<ServiceId>(['radarr', 'sonarr', 'jellyseerr']),
     autoAccept: async () => false,
+    claimRetry: async (key) => !claimed.has(key) && !!claimed.add(key),
     now: () => NOW,
     ...over,
   });
@@ -276,6 +364,140 @@ describe('StuckFinder (D-068)', () => {
     await finder.runOnce();
     expect(finder.list()).toEqual([]); // still hidden
     expect(posts).toEqual([]);
+  });
+
+  describe('sends a request that failed on a network error again by itself, once (D-105)', () => {
+    const LATER = NOW - REQUEST_RETRY_AFTER_MS;
+    const failed = (id: number, type = 'movie') => ({
+      id,
+      status: 4,
+      type,
+      media: { tmdbId: 9761 },
+      createdAt: ago(DAY),
+    });
+    const retries = (posts: { url: string }[]) =>
+      posts.map((p) => p.url.replace('http://jellyseerr/api/v1', ''));
+
+    it.each([
+      ['Radarr could not resolve its metadata server', seerrFailure(5, LATER, DNS_ERROR)],
+      [
+        'Radarr ran into a timeout',
+        seerrFailure(5, LATER, {
+          errorMessage: 'Request failed with status code 503',
+          response: {
+            message: "Search for 'tmdb:9761' failed. Unable to communicate with RadarrAPI.",
+            description:
+              'NzbDrone.Core.MetadataSource.SkyHook.SkyHookException: …\n ---> System.Net.WebException: Http request timed out',
+          },
+        }),
+      ],
+      [
+        'Radarr was restarting',
+        seerrFailure(5, LATER, { errorMessage: 'connect ECONNREFUSED 172.18.0.2:7878' }),
+      ],
+      [
+        'Sonarr could not resolve its metadata server',
+        seerrShowFailure(5, LATER, arrDnsError('skyhook.sonarr.tv', 'tvdb:81189')),
+      ],
+      [
+        'Seerr could not reach TMDB',
+        [
+          seerrLine(
+            LATER,
+            'warn',
+            'Media Request',
+            'Failed to send movie request to Radarr due to connection or configuration error, marking status as FAILED',
+            {
+              requestId: 5,
+              mediaId: 1,
+              errorMessage:
+                '[TMDB] Failed to fetch movie details: getaddrinfo EAI_AGAIN api.themoviedb.org',
+            },
+          ),
+        ],
+      ],
+    ])('%s', async (_name, logs) => {
+      const { finder, data, posts } = make();
+      data.seerrFailed = [failed(5)];
+      data.seerrLogs = logs;
+      await finder.runOnce();
+      expect(retries(posts)).toEqual(['/request/5/retry']);
+      expect(finder.list()).toEqual([]);
+      // It failed again: back on the home screen with the button, but no second automatic retry.
+      await finder.runOnce();
+      expect(retries(posts)).toHaveLength(1);
+      expect(finder.list()).toMatchObject([
+        { id: 'seerr:request:5', actions: ['retry', 'dismiss'] },
+      ]);
+    });
+
+    it.each([
+      ['a permanent error', seerrFailure(5, LATER, ROOT_FOLDER_ERROR)],
+      ['not found', seerrFailure(5, LATER, { errorMessage: 'Movie not found' })],
+      [
+        'a wrong key',
+        seerrFailure(5, LATER, {
+          errorMessage: 'Request failed with status code 401',
+          response: '',
+        }),
+      ],
+      [
+        'a permanent error after an earlier network error',
+        [
+          ...seerrFailure(5, LATER, ROOT_FOLDER_ERROR),
+          ...seerrFailure(5, LATER - 60_000, DNS_ERROR),
+        ],
+      ],
+      [
+        "another request's network error",
+        [
+          ...seerrFailure(6, LATER, DNS_ERROR, 45745),
+          ...seerrFailure(5, LATER - 60_000, ROOT_FOLDER_ERROR),
+        ],
+      ],
+      ['no reason in the log', seerrFailure(5, LATER, DNS_ERROR).slice(0, 1)],
+      ['an empty log', []],
+      ['a failure only just now', seerrFailure(5, LATER + 1000, DNS_ERROR)],
+    ])('not for %s', async (_name, logs) => {
+      const { finder, data, posts } = make();
+      data.seerrFailed = [failed(5)];
+      data.seerrLogs = logs;
+      await finder.runOnce();
+      expect(posts).toEqual([]);
+      expect(finder.list()).toMatchObject([{ id: 'seerr:request:5', kind: 'requestFailed' }]);
+    });
+
+    it('waits while the VPN is down, without using up the retry', async () => {
+      let up = false;
+      const { finder, data, posts } = make({ canReach: async () => up });
+      data.seerrFailed = [failed(5)];
+      data.seerrLogs = seerrFailure(5, LATER, DNS_ERROR);
+      await finder.runOnce();
+      expect(posts).toEqual([]);
+      up = true;
+      await finder.runOnce();
+      expect(retries(posts)).toEqual(['/request/5/retry']);
+    });
+
+    it('remembers the retry across a restart', async () => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'easyarr-stuck-'));
+      try {
+        for (const expected of [['/request/5/retry'], []]) {
+          // A new finder and lock on the same state folder = the server after a restart.
+          const lock = new Mutex();
+          const { finder, data, posts } = make({
+            claimRetry: (key) => claimRequestRetry(dir, lock, key),
+          });
+          data.seerrFailed = [failed(5)];
+          data.seerrLogs = seerrFailure(5, LATER, DNS_ERROR);
+          await finder.runOnce();
+          expect(retries(posts)).toEqual(expected);
+        }
+        expect((await stateStore(dir).load()).value.requestRetries).toHaveLength(1);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
   });
 
   it('stays quiet while the VPN is down or every search site is paused', async () => {

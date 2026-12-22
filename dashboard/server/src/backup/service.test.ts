@@ -445,6 +445,66 @@ describe('restoring', () => {
     expect(await apiCode(svc.inspect({ kind: 'upload' }))).toBe('no_upload');
   });
 
+  it.each([
+    { file: 'a file written by an automatic backup', scheduled: true },
+    { file: 'a file without a backup schedule', scheduled: false },
+  ])('no automatic backup on the day of a restore onto a fresh install ($file)', async (c) => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    const schedule = { enabled: true, hour: 4, minute: 0, keep: 3, timeZone: 'Europe/Berlin' };
+    let now = new Date('2026-12-07T03:00:00Z');
+    const old = service(a, { now: () => now });
+    if (c.scheduled) {
+      await old.svc.saveSettings(schedule);
+      await old.svc.runAutomatic(); // the file below says: last automatic backup on 7 December
+    }
+    const file = (await old.svc.create('automatic')).data;
+
+    // Installed the day before the restore, Settings → Backups never saved.
+    const b = await freshB();
+    const fresh = (await stateStore(b).load()).value;
+    await stateStore(b).save({ ...fresh, createdAt: '2026-12-07T18:00:00.000Z' });
+    now = new Date('2026-12-08T18:00:00Z');
+    const { svc } = service(b, { now: () => now });
+    await svc.saveUpload(file);
+    const run = await svc.prepareRestore({ kind: 'upload' }, undefined);
+    expect(await run(() => undefined)).toEqual({ ok: true });
+    // The real wiring run at the end of the restore records itself (FakeWiring doesn't).
+    const restored = (await stateStore(b).load()).value;
+    const lastRun = { at: now.toISOString(), mode: 'run' as const, ok: true, changes: 9 };
+    await stateStore(b).save({ ...restored, wiring: { ...restored.wiring, lastRun } });
+
+    now = new Date('2026-12-08T18:06:00Z');
+    expect(await svc.due()).toBe(false);
+    now = new Date('2026-12-09T04:00:00Z'); // the next day, after 04:00 in both time zones
+    expect(await svc.due()).toBe(true);
+    if (c.scheduled) expect(await svc.view()).toMatchObject(schedule);
+  });
+
+  it('a restore keeps the backup schedule, last backup and request retries of this device', async () => {
+    const file = await backupFromA();
+    const b = await freshB();
+    const backups = {
+      enabled: true,
+      hour: 5,
+      minute: 30,
+      keep: 2,
+      timeZone: 'Europe/Berlin',
+      lastAuto: { at: '2026-12-08T04:30:00.000Z', day: '2026-12-08', ok: true, error: null },
+    };
+    const requestRetries = ['5@2026-12-08T10:00:00.000Z'];
+    await stateStore(b).save({
+      ...(await stateStore(b).load()).value,
+      backups,
+      requestRetries,
+    });
+    const { svc } = service(b, { now: () => new Date('2026-12-09T01:00:00Z') });
+    await svc.saveUpload(file);
+    const run = await svc.prepareRestore({ kind: 'upload' }, undefined);
+    expect(await run(() => undefined)).toEqual({ ok: true });
+    expect((await stateStore(b).load()).value).toMatchObject({ backups, requestRetries });
+  });
+
   it('falls back to setting a service up again when its own backup cannot be restored', async () => {
     const file = await backupFromA();
     const b = await freshB();

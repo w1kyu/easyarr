@@ -1,5 +1,7 @@
 import type { ServiceId, StuckAction, StuckItem, StuckKind } from '@easyarr/shared';
 import type { Logger } from 'pino';
+import { stateStore } from '../state/index.js';
+import type { Mutex } from '../state/mutex.js';
 import { NONE_YOU_NEED } from '../wiring/languages.js';
 import type { ProbeDeps } from './collect.js';
 
@@ -34,6 +36,15 @@ export const DISMISS_MS = 7 * 24 * 3600_000;
 /** Interactive searches per app per check (each one queries every search site). */
 const SEARCHES_PER_CHECK = 1;
 const SEARCH_TIMEOUT_MS = 120_000;
+/** A request that failed on a network error is sent again once the failure is this old (D-105). */
+export const REQUEST_RETRY_AFTER_MS = 3 * 60_000;
+/** Seerr itself got no connection, DNS answer or reply (Node/axios texts). */
+const NETWORK_ERROR =
+  /\b(EAI_AGAIN|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH)\b|socket hang up|timeout of \d+ms exceeded/;
+/** Sonarr/Radarr got none from their metadata server: the .NET exception in their reply. */
+const APP_NETWORK_ERROR = /System\.Net\.Sockets\.SocketException|Http request timed out/;
+/** Remembered automatic retries (state.json); Seerr's log only goes back a day anyway. */
+const RETRIES_KEPT = 200;
 /** Never offered, whatever the user wants: recordings from a cinema and the like. */
 const CAM_LIKE = /^(CAM|TELESYNC|TELECINE|WORKPRINT|DVDSCR|REGIONAL)$/i;
 
@@ -43,6 +54,8 @@ export interface StuckDeps extends ProbeDeps {
   used(): Promise<Set<ServiceId>>;
   /** Settings → Advanced "Accept alternatives automatically". */
   autoAccept(): Promise<boolean>;
+  /** Uses up a failed request's one automatic retry; false = not (or no longer) allowed. */
+  claimRetry(key: string): Promise<boolean>;
   log?: Pick<Logger, 'info' | 'warn'>;
   now?: () => number;
 }
@@ -132,6 +145,64 @@ const ACTIONS: Record<StuckKind, StuckAction[]> = {
   requestFailed: ['retry', 'dismiss'],
   autoAccepted: ['dismiss'],
 };
+
+/** A line of Seerr's own log (GET /settings/logs, seerr v3.5.1 routes/settings/index.ts). */
+interface SeerrLogLine {
+  timestamp?: string;
+  level?: string;
+  message?: string;
+  data?: {
+    requestId?: number;
+    errorMessage?: string;
+    options?: { tmdbId?: number; tvdbid?: number };
+    radarrMovieOptions?: { tmdbId?: number };
+    sonarrSeriesOptions?: { tvdbid?: number };
+    /** The app's reply; validation errors are an array. */
+    response?: { description?: string };
+  };
+}
+
+/**
+ * When a request last failed, if that was a network error; null for any other or unknown reason.
+ * A request itself has no reason (seerr v3.5.1 MediaRequestSubscriber.ts). Seerr's log does: the
+ * "marking status as FAILED" line names the request and, for a movie/show the app didn't take, the
+ * app's error line for the same title just before it says why. `lines`: newest first.
+ */
+function networkFailureAt(lines: SeerrLogLine[], requestId: number): number | null {
+  const i = lines.findIndex(
+    (l) => l.data?.requestId === requestId && l.message?.endsWith('marking status as FAILED'),
+  );
+  const failed = lines[i];
+  if (!failed) return null;
+  const tmdbId = failed.data?.radarrMovieOptions?.tmdbId;
+  const tvdbId = failed.data?.sonarrSeriesOptions?.tvdbid;
+  const why = failed.data?.errorMessage
+    ? failed
+    : lines.slice(i + 1).find((l) => {
+        const o = l.data?.options;
+        if (l.level !== 'error' || !o) return false;
+        return tmdbId !== undefined
+          ? o.tmdbId === tmdbId
+          : tvdbId !== undefined && o.tvdbid === tvdbId;
+      });
+  const network =
+    NETWORK_ERROR.test(why?.data?.errorMessage ?? '') ||
+    APP_NETWORK_ERROR.test(why?.data?.response?.description ?? '');
+  const at = Date.parse(failed.timestamp ?? '');
+  return network && Number.isFinite(at) ? at : null;
+}
+
+/** Notes a request's automatic retry in state.json; false when it already had one. */
+export function claimRequestRetry(stateDir: string, lock: Mutex, key: string): Promise<boolean> {
+  return lock.run(async () => {
+    const store = stateStore(stateDir);
+    const { value: state } = await store.load();
+    const done = state.requestRetries ?? [];
+    if (done.includes(key)) return false;
+    await store.save({ ...state, requestRetries: [...done, key].slice(-RETRIES_KEPT) });
+    return true;
+  });
+}
 
 const pad = (n: unknown) => String(n ?? 0).padStart(2, '0');
 
@@ -464,6 +535,27 @@ export class StuckFinder {
     }
     for (const id of [...this.entries.keys()])
       if (id.startsWith('seerr:') && !live.has(id)) this.entries.delete(id);
+    if (live.size > 0) await this.retryNetworkFailures(key, res.results ?? []);
+  }
+
+  /** One automatic "Send it again" for requests that failed on a network error (D-105). */
+  private async retryNetworkFailures(key: string, failed: Record<string, unknown>[]) {
+    if (!(await this.deps.canReach())) return;
+    const log = await this.seerr<{ results?: SeerrLogLine[] }>(
+      key,
+      'GET',
+      '/settings/logs?filter=warn&take=200',
+    );
+    for (const r of failed) {
+      const at = networkFailureAt(log.results ?? [], Number(r['id']));
+      if (at === null || this.now() - at < REQUEST_RETRY_AFTER_MS) continue;
+      // Noted before it is sent, so a crash in between can't cause a second one. With the creation
+      // time, because a new Seerr counts its ids from 1 again.
+      if (!(await this.deps.claimRetry(`${String(r['id'])}@${String(r['createdAt'])}`))) continue;
+      const id = `seerr:request:${String(r['id'])}`;
+      this.deps.log?.info({ id }, 'sending a request again after a network error');
+      await this.act(id, 'retry');
+    }
   }
 
   private seerr<T>(key: string, method: string, path: string): Promise<T> {

@@ -99,6 +99,7 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-11-15 — Umbrel's Tailscale app runs with `network_mode: host` (tailscale0 on the host), so published ports (39096, 39055, Umbrel UI) answer on the Tailscale IP. — https://github.com/getumbrel/umbrel-apps/blob/f4c4f96a2498035f5778d29cba0a2a83be8c531b/tailscale/docker-compose.yml
 - 2026-11-15 — Servarr `AnalyticsEnabled` defaults to true and isn't written to config.xml until changed (D-081). — https://github.com/Sonarr/Sonarr/blob/cab419ade8ac7fcab5bf80394ee492abd35d5f5a/src/NzbDrone.Core/Configuration/ConfigFileProvider.cs#L227
 - 2026-11-09 — The compose restart policy isn't involved in restores: Servarr restarts in a new process, Jellyfin in-process → `restart: on-failure` stays (SPEC §11 [VERIFY]). (D-071)
+- 2026-12-22 — Seerr v3.5.1 requests carry no failure reason; `GET /api/v1/settings/logs` (admin key) does: "… marking status as FAILED" has `data.requestId`, the error line before it has `data.errorMessage` and `data.response` (Radarr's/Sonarr's reply with the .NET exception) (D-105). — https://github.com/seerr-team/seerr/blob/v3.5.1/server/subscriber/MediaRequestSubscriber.ts , `server/routes/settings/index.ts`, `server/api/servarr/radarr.ts`
 
 - 2026-11-27 — umbrelOS app update = stop → copy only `docker-compose.yml`, `*.template`, `exports.sh`, `torrc`, `hooks` (then `umbrel-app.yml`) → pull → start; `data/` is never copied on update → D-083 upgrade test. — https://github.com/getumbrel/umbrel/blob/1cd9cd68ca46854fbeb5fbe02d89edba984c3fa4/packages/umbreld/source/modules/apps/legacy-compat/app-script#L866-L904
 - 2026-11-27 — Gallery entries of community-store apps are used as given (only the official store prefixes `umbrel-apps-gallery`) → full https URLs in `gallery:`. — https://github.com/getumbrel/umbrel/blob/1cd9cd68ca46854fbeb5fbe02d89edba984c3fa4/packages/umbreld/source/modules/apps/app-repository.ts#L189-L192
@@ -164,6 +165,14 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   run 41284677594) as #12 did for a valid key. Reading the handshake time would not help: in #12
   there was none for 8 min. For a valid key we only know "under a minute", so 30 s has no evidence.
   Owner decision: keep 90 s, or show a "the key may be wrong" hint while it goes on connecting.
+
+### 2026-12-22 — v1.1 fixes: backup after a restore (#16), request retry (#13) (Claude Code on oni)
+- #16: a restore onto an install without its own backup schedule took `lastAuto` from the file, so a
+  backup started minutes later. The restore now takes the file's schedule, counts the restore day as
+  done, and the first automatic backup comes the next day.
+- #13: a Seerr request that failed on a network error is sent again once by itself (D-105). Checked
+  with the pinned Seerr/Radarr/Sonarr images in throwaway containers with broken DNS.
+- Not released, not tested on the owner's Umbrel yet.
 
 ### 2026-12-12 — Review of the D-104 fixes (Claude Code on oni)
 - Read all 41 changed files of `58826ae..00902fd`. One regression: the new `.ovpn` tokenizer split

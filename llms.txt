@@ -584,7 +584,8 @@ with a button where there's a way out:
 - Every version failed before → **Try the best one again**.
 - Nothing found, or nobody is sharing it → **Search now** (EasyArr also keeps looking by itself).
 - A download got stuck or couldn't be added to your library → **Try another version**.
-- Your request didn't reach Sonarr or Radarr → **Send it again**.
+- Your request didn't reach Sonarr or Radarr → **Send it again**. If a short network problem was the
+  cause, EasyArr sends it again once by itself after a few minutes.
 
 Nothing switches to another language or quality unless you click. If you'd rather not be asked,
 turn on **Settings → Advanced → Accept alternatives automatically**: EasyArr then takes the best
@@ -1773,8 +1774,8 @@ encrypted (AES-256), so anyone who finds it can't read them.
 
 EasyArr makes a backup every day at 04:00 (your time) and keeps the newest 7. You can change the
 time and how many to keep in **Settings → Backups**, or turn them off. The first automatic backup
-comes on the day after you install EasyArr. Automatic backups from an earlier install of EasyArr
-stay in the folder until you delete them.
+comes on the day after you install EasyArr or restore a backup onto a new install. Automatic
+backups from an earlier install of EasyArr stay in the folder until you delete them.
 
 Automatic backups stay on your Umbrel, without a password, in **Files → Home → EasyArr → backups**. That
 protects you from mistakes and broken apps, but not from a broken Umbrel. To keep a copy somewhere
