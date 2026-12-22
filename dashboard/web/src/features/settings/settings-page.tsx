@@ -209,7 +209,8 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
 
       {phase === 'edit' ? (
         <>
-          <LazyBoundary>
+          {/* key: without it a load error would stay when the user opens another section. */}
+          <LazyBoundary key={step}>
             <Form formId={FORM_ID} view={view} onSaved={(next) => void apply(next)} inSettings />
           </LazyBoundary>
           <footer className="flex border-t border-white/8 pt-5">
