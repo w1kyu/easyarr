@@ -24,7 +24,6 @@ export function StuckList({ items }: { items: StuckItem[] }) {
     <section
       aria-labelledby="stuck-title"
       data-testid="stuck"
-      role={waiting > 0 ? 'alert' : undefined}
       className={cn(
         'rounded-24 border p-1',
         waiting > 0
@@ -32,7 +31,11 @@ export function StuckList({ items }: { items: StuckItem[] }) {
           : 'border-white/10',
       )}
     >
-      <div className="flex items-center gap-3 px-3 pt-3 pb-2">
+      {/* Only the header is the alert: a row's ErrorAlert inside it would be read out twice. */}
+      <div
+        role={waiting > 0 ? 'alert' : undefined}
+        className="flex items-center gap-3 px-3 pt-3 pb-2"
+      >
         <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-amber-400/20">
           {waiting > 0 && (
             <span

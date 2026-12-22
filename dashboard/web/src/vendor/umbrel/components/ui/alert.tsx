@@ -1,3 +1,4 @@
+// Modified by EasyArr — originally from getumbrel/umbrel packages/ui/src/components/ui/alert.tsx@11e7f5bdfcb5bb8b46f39edd6defb4c37641763a
 import {cva, VariantProps} from 'class-variance-authority'
 
 import {cn} from '@/lib/utils'
@@ -21,6 +22,7 @@ export function ErrorAlert({
 
 	return (
 		<div
+			role='alert'
 			className={cn(
 				'flex items-center gap-2 rounded-8 bg-[#3C1C1C] p-2.5 text-13 leading-tight -tracking-2 text-[#FF3434]',
 				selectable && 'select-text',

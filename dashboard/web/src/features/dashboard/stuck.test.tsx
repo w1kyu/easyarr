@@ -3,6 +3,7 @@ import type { StuckItem } from '@easyarr/shared';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { liveRegions } from '~/test/live-regions';
 import { StuckList } from './stuck';
 
 const item = (over: Partial<StuckItem>): StuckItem => ({
@@ -69,6 +70,23 @@ describe('Needs your attention (D-068)', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Try another version' }));
     await waitFor(() => expect(posts.at(-1)?.body).toEqual({ action: 'replace' }));
+  });
+
+  it('announces a failed action once, without reading the whole list again', async () => {
+    renderList([item({})]);
+    expect(screen.getByRole('alert').textContent).toContain('Needs your attention');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: 'internal' }), { status: 500 })),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Download in English' }));
+    const regions = liveRegions(
+      await screen.findByText("That didn't work. The app didn't answer; try again in a minute."),
+    );
+    expect(regions).toHaveLength(1);
+    expect(regions[0]?.textContent).toBe(
+      "That didn't work. The app didn't answer; try again in a minute.",
+    );
   });
 
   it('shows nothing when nothing is stuck', () => {

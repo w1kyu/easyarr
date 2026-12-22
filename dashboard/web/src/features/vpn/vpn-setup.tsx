@@ -241,6 +241,23 @@ function ProviderSetup({
     </Suspense>
   );
 
+  const outcome = result && phase !== 'connecting' && !test.isPending && (
+    <div className="flex flex-col gap-2">
+      <VpnTestResult result={result} providerName={provider.name} />
+      <Button
+        size="sm"
+        className="self-start"
+        onClick={() => {
+          client.removeQueries({ queryKey: VPN_STATUS_KEY });
+          setStartedAt(Date.now());
+          setPhase('connecting');
+        }}
+      >
+        {t('vpn.testAgain')}
+      </Button>
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -400,28 +417,17 @@ function ProviderSetup({
         </form>
       </div>
 
-      <div aria-live="polite">
-        {phase === 'connecting' && !test.isPending && (
-          <VpnConnecting status={status.data} seconds={seconds} />
-        )}
-        {test.isPending && <Loading>{t('vpn.testing')}</Loading>}
+      <div>
+        <div aria-live="polite">
+          {phase === 'connecting' && !test.isPending && (
+            <VpnConnecting status={status.data} seconds={seconds} />
+          )}
+          {test.isPending && <Loading>{t('vpn.testing')}</Loading>}
+          {result?.ok && outcome}
+        </div>
+        {/* Errors are role="alert" themselves; inside the live region they would be read twice. */}
         {test.isError && <ErrorAlert description={t('vpn.error.test')} />}
-        {result && phase !== 'connecting' && !test.isPending && (
-          <div className="flex flex-col gap-2">
-            <VpnTestResult result={result} providerName={provider.name} />
-            <Button
-              size="sm"
-              className="self-start"
-              onClick={() => {
-                client.removeQueries({ queryKey: VPN_STATUS_KEY });
-                setStartedAt(Date.now());
-                setPhase('connecting');
-              }}
-            >
-              {t('vpn.testAgain')}
-            </Button>
-          </div>
-        )}
+        {!result?.ok && outcome}
       </div>
     </div>
   );
