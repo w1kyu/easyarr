@@ -187,6 +187,124 @@ describe('redactText: patterns from real service logs', () => {
     ).toBe(`token ${R('token')}`);
   });
 
+  // Line shapes: Bazarr 1.6.2, Seerr 3.5.1, Cleanuparr 2.10.12 (real output or their source; docs/dev/research).
+  it.each([
+    // Bazarr masks only the last 8 characters of a key.
+    [
+      'url: /api/v3/series/?apikey=0123456789abcdef01234567xxxxxxxx (Caused by',
+      `url: /api/v3/series/?apikey=${R('apikey')} (Caused by`,
+    ],
+    [
+      "HTTPConnectionPool(host='sonarr.quokka-home.net', port=8989): Failed to resolve 'sonarr.quokka-home.net' (",
+      `HTTPConnectionPool(host='${R('host')}', port=8989): Failed to resolve '${R('host')}' (`,
+    ],
+    ['submitting email to "smtp.quokka-home.net"', `submitting email to "${R('host')}"`],
+    [
+      'Failed to retrieve profiles: getaddrinfo EAI_AGAIN radarr.quokka-home.net',
+      `Failed to retrieve profiles: getaddrinfo EAI_AGAIN ${R('host')}`,
+    ],
+    [
+      "Host: media.quokka-home.net. is not in the cert's altnames: DNS:*.quokka-home.net, DNS:nas.quokka-home.net",
+      `Host: ${R('host')}. is not in the cert's altnames: DNS:*.${R('host')}, DNS:${R('host')}`,
+    ],
+    // Notification addresses.
+    [
+      'Could not load Discord URL: discord://1122334455/FakeTok',
+      `Could not load Discord URL: discord://${R('secret')}`,
+    ],
+    [
+      'Unparseable URL mailtos://quokka:Mail-55@gmail.com?to=a',
+      `Unparseable URL mailtos://${R('secret')}`,
+    ],
+    ['Unparseable URL gibberish://t...c/def', `Unparseable URL gibberish://${R('secret')}`],
+    [
+      'POST https://discord.com/api/webhooks/112233445566778899/FakeWebhook_Token-1 401',
+      `POST https://${R('host')}/api/webhooks/${R('secret')} 401`,
+    ],
+    [
+      'POST https://hooks.slack.com/services/T0FAKE/B0FAKE/FakeSlack 404',
+      `POST https://${R('host')}/services/${R('secret')} 404`,
+    ],
+    [
+      'POST https://notifiarr.com/api/v1/notification/passthrough/01234567-89ab-cdef-0123-456789abcdef 401',
+      `POST https://${R('host')}/api/v1/notification/passthrough/${R('secret')} 401`,
+    ],
+    [
+      'https://api.telegram.org/bot7123456789:AAHfakeTelegramBotTokenFake12345678/sendMessage',
+      `https://${R('host')}/bot${R('token')}/sendMessage`,
+    ],
+    ['GET /x?url=a%26apikey%3Dabc123%26t%3D1 500', `GET /x?url=a%26apikey%3D${R('apikey')} 500`],
+    ['next=https%3A%2F%2Fbob%3Apw%40nas.quokka.net%2Fx', `next=https%3A%2F%2F${R('secret')}`],
+    // Who a notification goes to.
+    [
+      'A connection error occurred sending Telegram:-1001234567890 notification.',
+      `A connection error occurred sending Telegram:${R('secret')} notification.`,
+    ],
+    [
+      'A Connection error occurred sending JSON notification to hook.quokka-home.net.',
+      `A Connection error occurred sending JSON notification to ${R('secret')}`,
+    ],
+    [
+      "Failed to send ntfy notification to topic 'quokka-topic': Unauthorized, error=401.",
+      `Failed to send ntfy notification to topic '${R('secret')}': Unauthorized, error=401.`,
+    ],
+    [
+      'Dropped invalid phone # (+49 170 1234567) specified.',
+      `Dropped invalid phone # ${R('secret')}`,
+    ],
+    // User names in sentences.
+    [
+      'Failed authentication from 172.21.0.1 for user Quokka Admin',
+      `Failed authentication from 172.21.0.1 for user ${R('username')}`,
+    ],
+    [
+      'Failed login attempt 1 for user quokka, locked for 2s',
+      `Failed login attempt 1 for user ${R('username')}, locked for 2s`,
+    ],
+    [
+      "Migrated Plex configuration to OAuth for user 'quokka'",
+      `Migrated Plex configuration to OAuth for user ${R('username')}`,
+    ],
+    [
+      'Plex account linked for user quokka: Quokka P.',
+      `Plex account linked for user ${R('username')}`,
+    ],
+    [
+      'User Quokka Admin logged in (2FA disabled)',
+      `User ${R('username')} logged in (2FA disabled)`,
+    ],
+    [
+      'User quokka authenticated via OIDC (subject: abc-1)',
+      `User ${R('username')} authenticated via OIDC (subject: ${R('username')})`,
+    ],
+    [
+      'User New Person has no valid email address',
+      `User ${R('username')} has no valid email address`,
+    ],
+    ['Username changed from quokka to wombat', `Username changed from ${R('username')}`],
+    [
+      'OIDC account linked with subject: abc-1 by user: quokka',
+      `OIDC account linked with subject: ${R('username')} by user: ${R('username')}`,
+    ],
+    [
+      'OIDC subject mismatch. Expected: abc-1, Got: xyz-2',
+      `OIDC subject mismatch. ${R('username')}`,
+    ],
+    [
+      'Sending reset password email for quokka@quokka-home.net',
+      `Sending reset password email for ${R('email')}`,
+    ],
+    // Cookies: every pair, not only the first.
+    ['Cookie: sid=abc; PHPSESSID=def', `Cookie: ${R('token')}`],
+    [
+      'Generated new persistent Plex client identifier: 168e3fcb-0000',
+      `Generated new persistent Plex client identifier: ${R('secret')}`,
+    ],
+  ])('Bazarr / Seerr / Cleanuparr: %s', (line, safe) => {
+    expect(red(line)).toBe(safe);
+    expect(red(safe)).toBe(safe);
+  });
+
   it('e-mail addresses and IPv6', () => {
     expect(red('mail from Jane.Doe+arr@proton.me')).toBe(`mail from ${R('email')}`);
     expect(red('connect to 2a02:810d:4b3f:1200::1 failed')).toBe(`connect to ${R('ip')} failed`);
@@ -216,6 +334,10 @@ describe('redactText: patterns from real service logs', () => {
       'Open http://umbrel.local:39000',
       'The.Show.S01E02.1080p.WEB-DL.mkv imported',
       'see https://github.com/w1kyu/easyarr/issues',
+      "Failed to resolve 'api.github.com'",
+      "HTTPConnectionPool(host='jellyfin', port=8096)",
+      'Handled 400 during request to /api/configuration/sonarr/instances/test',
+      'User settings saved',
       'Recyclarr fetched https://raw.githubusercontent.com/TRaSH-Guides/Guides/master/x.json',
     ]) {
       expect(red(ok)).toBe(ok);

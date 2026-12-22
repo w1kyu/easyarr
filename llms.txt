@@ -2183,6 +2183,7 @@ Before anything leaves EasyArr, these are replaced with `[REDACTED:…]`:
 - passwords, API keys, tokens and VPN keys (`[REDACTED:password]`, `[REDACTED:apikey]`,
   `[REDACTED:key]`, `[REDACTED:token]`),
 - usernames and e-mail addresses,
+- notification addresses, such as webhooks, phone numbers and chat IDs (`[REDACTED:secret]`),
 - your public IP address (`[REDACTED:ip]`),
 - the names of your Usenet servers, VPN servers and search sites (`[REDACTED:host]`).
 
@@ -2207,7 +2208,7 @@ Inside are:
 |---|---|
 | `diagnostics.json` | EasyArr version, hardware, your setup choices, which apps answer, the VPN's state (no IP addresses) |
 | `ai-prompt.txt` | The same text as **Get help with AI** |
-| `logs/` | The newest lines from EasyArr, the VPN and each app's log |
+| `logs/` | The newest lines from EasyArr, the VPN and the apps (also Bazarr, Jellyseerr and Cleanuparr) |
 | `README.txt` | What the file is and what was hidden |
 
 The same things are hidden as in the AI prompt. It's still a good idea to open the zip and have a

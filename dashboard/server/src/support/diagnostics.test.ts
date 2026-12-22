@@ -44,6 +44,9 @@ const S = {
   publicIp: '185.213.154.69',
   homeIp: '84.150.12.34',
   email: 'mira@example.com',
+  // Not stored by EasyArr: only the patterns catch these (Bazarr, Seerr, Cleanuparr logs).
+  otherUser: 'Family Member',
+  botToken: '7123456789:AAHfakeTelegramBotTokenFake12345678',
 };
 const SECRETS = [
   S.sonarrKey,
@@ -63,6 +66,8 @@ const IDENTIFYING = [
   S.homeIp,
   S.email,
   S.vpnUser,
+  S.otherUser,
+  S.botToken,
 ];
 
 function finishedState(): State {
@@ -160,6 +165,9 @@ function nastyLines(source: LogSource): LogView {
     `[wireguard] private key ${S.wgKey} public IP ${S.publicIp}`,
     `OpenVPN AUTH user ${S.vpnUser} password ${S.vpnPassword}`,
     `login ${S.password} from ${S.homeIp} (${S.email})`,
+    `getaddrinfo ENOTFOUND ${S.usenetHost}`,
+    `Failed login attempt 1 for user ${S.otherUser}, locked for 2s`,
+    `Unparseable URL tgram://${S.botToken}/-1001234567890`,
   ].map((message, i) => ({
     time: `2026-11-01T10:0${i}:00Z`,
     level: i % 2 ? ('error' as const) : ('warn' as const),

@@ -160,16 +160,51 @@ const AUTH_HEADER =
 
 /**
  * `name=value`, `name: value`, `"name":"value"` for sensitive names, optionally prefixed
- * (`WIREGUARD_PRIVATE_KEY=`, `x-api-key:`, `email_pwd =`).
+ * (`WIREGUARD_PRIVATE_KEY=`, `x-api-key:`, `email_pwd =`) or URL-encoded (`%26apikey%3D`).
  */
 const KEY_VALUE = new RegExp(
-  String.raw`(["']?\b(?:[A-Za-z0-9]+[_-])*` +
+  String.raw`(["']?(?:\b|%[0-9a-f]{2})(?:[A-Za-z0-9]+[_-])*` +
     String.raw`(password|passwd|passphrase|pwd|pass|passkey|api[_-]?key|apikey|nzb[_-]?key|` +
     String.raw`access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|private[_-]?key|` +
-    String.raw`preshared[_-]?key|session[_-]?id|cookie|username|user|email)\b["']?)` +
-    String.raw`(\s*[=:]\s*)(["']?)(?!\[REDACTED)([^\s"'&,;<>{}\[\]]+)`,
+    String.raw`preshared[_-]?key|session[_-]?id|client[ _-]identifier|cookie|username|user|email)\b["']?)` +
+    String.raw`(\s*[=:]\s*|%3[AD])(["']?)(?!\[REDACTED)([^\s"'&,;<>{}\[\]]+)`,
   'gi',
 );
+
+/** `Cookie: a=1; b=2`: every pair of the header, not only the first. */
+const COOKIE_HEADER = /\b((?:set-)?cookie["']?\s*[:=]\s*["']?)(?=[^\s"';]+=)[^"'\n]+/gi;
+
+/**
+ * Notification services put their secrets in the address: Apprise URLs (Bazarr, Cleanuparr:
+ * `tgram://bot-token/chat`, `mailto://user:pass@host`), webhook paths and Telegram bot tokens.
+ * Any scheme that isn't a plain network or file address is masked whole, typos included.
+ */
+const OTHER_URL =
+  /\b(?!(?:https?|wss?|ftps?|nntps?|udp|tcp|tls|socks\w*|file):\/\/)([a-z][a-z0-9+.-]*:\/\/)[^\s"'<>]+/gi;
+const WEBHOOK_PATH =
+  /(\/api\/webhooks\/|hooks\.slack\.com\/services\/|\/passthrough\/|\/notify\/)[^\s"'<>?#)]+/gi;
+const TELEGRAM_TOKEN = /\b(bot)?\d{6,12}:[A-Za-z0-9_-]{30,}/g;
+/** A whole URL inside another URL's query: host, credentials and keys are all encoded. */
+const ENCODED_URL = /(%3A%2F%2F)[^\s"'&<>]+/gi;
+
+/**
+ * Who a notification goes to (phone number, chat id, topic, host): "error occurred sending
+ * Telegram:-100123 notification", "Failed to send ntfy notification to topic 'x'", "Dropped invalid
+ * phone # (+49…) specified" (Apprise 1.x plugins).
+ */
+const NOTIFY_TARGETS = [
+  /\b(error occurred (?:sending|posting) [^:\n[]*:).+?(?= notification|$)/gim,
+  /\b((?:error occurred|failed to) send(?:ing)? .*?\b(?:notification|attachment)s? to (?:topic )?["']?)[^\s"']+/gi,
+  /\b((?:Dropp|Ignor)(?:ed|ing) invalid [^(:'\n[]*)[(:'].+/gi,
+];
+
+/** User names in sentences (Bazarr, Seerr, Cleanuparr). They may contain spaces. */
+const USER_PHRASES = [
+  /\b((?:for|by) user:? ).+?(?=, locked for |$)/gim,
+  /\b(User (?!\[REDACTED)).+?(?= (?:logged in|authenticated via|has no valid email)\b)/g,
+  /\b(Username changed from ).+/g,
+  /\b(subject: |subject mismatch\. ).+?(?=\)| by user|$)/gim,
+];
 
 /** qBittorrent API keys and JWTs (Cleanuparr, Seerr sessions). */
 const QBT_KEY = /\bqbt_[A-Za-z0-9]{28}\b/g;
@@ -189,6 +224,9 @@ const URL_HOST =
   /\b((?:https?|wss?|ftps?|nntps?|udp|tcp):\/\/(?:[^\s/@?#'"<>]*@)?)([A-Za-z0-9.-]+)(?=[:/?#\s"'<>)\]]|$)/gi;
 /** `news.example.com:563` outside a URL. */
 const HOST_PORT = /(?<![\w./@-])((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?=:\d{2,5}\b)/g;
+/** A host without scheme or port, after the words Node, Python and TLS errors put before it. */
+const BARE_HOST =
+  /\b((?:ENOTFOUND|EAI_AGAIN|resolve(?: host(?:name)?)?|email to|configuration from|(?:not )?valid for|Host:|DNS:|host(?:name)?=?)\s*["']?(?:\*\.)?)((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![\w-])/gi;
 const IPV4 = /(?<![\w.])(\d{1,3}(?:\.\d{1,3}){3})(?![\w]|\.\d)/g;
 const IPV6 = /(?<![\w:.])([0-9a-f]{1,4}(?::[0-9a-f]{0,4}){2,7})(?![\w:])/gi;
 /** "version 1.0.1.0", "v10.11.0.0" — not addresses. */
@@ -232,6 +270,13 @@ export function redactText(text: string, opts: RedactOptions = {}): string {
   out = out.replace(PEM_BLOCK, redacted('key'));
   out = out.replace(OVPN_BLOCK, (_m, tag: string) => `<${tag}>${redacted('key')}</${tag}>`);
   if (opts.known?.length) out = maskKnown(out, opts.known);
+  out = out.replace(OTHER_URL, `$1${redacted('secret')}`);
+  out = out.replace(WEBHOOK_PATH, `$1${redacted('secret')}`);
+  out = out.replace(TELEGRAM_TOKEN, `$1${redacted('token')}`);
+  out = out.replace(ENCODED_URL, `$1${redacted('secret')}`);
+  for (const re of NOTIFY_TARGETS) out = out.replace(re, `$1${redacted('secret')}`);
+  for (const re of USER_PHRASES) out = out.replace(re, `$1${redacted('username')}`);
+  out = out.replace(COOKIE_HEADER, `$1${redacted('token')}`);
   out = out.replace(URL_CREDENTIALS, (_m, scheme: string, _user: string, pass?: string) =>
     pass === undefined
       ? `${scheme}${redacted('username')}@`
@@ -261,6 +306,9 @@ export function redactText(text: string, opts: RedactOptions = {}): string {
   });
   out = out.replace(HOST_PORT, (m, host: string) =>
     ipv4Kind(host) !== null || hostAllowed(host, allow) ? m : redacted('host'),
+  );
+  out = out.replace(BARE_HOST, (m, before: string, host: string) =>
+    hostAllowed(host, allow) ? m : `${before}${redacted('host')}`,
   );
   out = out.replace(IPV4, (m, ip: string, offset: number, whole: string) => {
     const kind = ipv4Kind(ip);

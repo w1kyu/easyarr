@@ -473,6 +473,11 @@ Seerr has **no base-URL setting** ("Base URLs cannot be configured in Seerr… o
 
 Not an issue for EasyArr: Seerr gets its own published port 39055 at `/`.
 
+## 11. Reading Seerr's log (issue #6, run against the pinned image 2026-12-22)
+- `GET /api/v1/settings/logs?take=200&skip=0&filter=info` with `X-Api-Key` (admin; user 1 must exist) → `{"pageInfo":…,"results":[{"timestamp","level","label"?,"message","data"?}]}`, newest first. `filter=info` returns info, warn and error. Limit: 50 requests per minute. No key → 401, wrong key → 403, unreadable file → 500: https://github.com/seerr-team/seerr/blob/564bfb08b54caa374bddaf820abfd226e5e69151/server/routes/settings/index.ts#L600-L717.
+- Extra fields of a line are repeated under `data`. Seen there: `email`, `ip`, `recipient`, `hostname`, `slider` (a settings object). EasyArr shows only `errorMessage`, `error`, `status` and `statusCode`, and only the first line of each text.
+- Messages can contain e-mail addresses (`Sending reset password email for …`), user names (`User X has no valid email address`) and host names (`getaddrinfo EAI_AGAIN …`).
+
 ---
 
 ## Doubts / unconfirmed
