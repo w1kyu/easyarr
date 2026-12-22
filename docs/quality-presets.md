@@ -99,7 +99,8 @@ with a button where there's a way out:
 - Every version failed before → **Try the best one again**.
 - Nothing found, or nobody is sharing it → **Search now** (EasyArr also keeps looking by itself).
 - A download got stuck or couldn't be added to your library → **Try another version**.
-- Your request didn't reach Sonarr or Radarr → **Send it again**.
+- Your request didn't reach Sonarr or Radarr → **Send it again**. If a short network problem was the
+  cause, EasyArr sends it again once by itself after a few minutes.
 
 Nothing switches to another language or quality unless you click. If you'd rather not be asked,
 turn on **Settings → Advanced → Accept alternatives automatically**: EasyArr then takes the best

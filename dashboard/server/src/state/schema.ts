@@ -73,6 +73,11 @@ export const stateSchema = z.object({
       autoAccept: z.boolean().optional(),
     })
     .optional(),
+  /**
+   * Seerr requests EasyArr already sent again by itself after a network error, as
+   * "<id>@<createdAt>" (D-105): one automatic retry each. Optional like `searches`.
+   */
+  requestRetries: z.array(z.string()).optional(),
   /** Automatic backups (phase 08, D-069). Optional: older files load as they are (defaults). */
   backups: z
     .object({
