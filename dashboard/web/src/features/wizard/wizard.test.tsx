@@ -15,6 +15,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { liveRegions } from '~/test/live-regions';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { SetupIndex, WizardPage } from './wizard-page';
 
@@ -26,6 +27,7 @@ function fakeServer(info: SystemInfo) {
     account: null as null | { username: string },
     vpn: null as null | Record<string, unknown>,
     vpnConnection: 'connected' as string,
+    vpnTest: 'ok' as 'ok' | 'unreachable' | 'http500',
     prowlarrCount: 0,
     /** Server-sent events the fake wiring run sends. */
     wiringEvents: [] as unknown[],
@@ -91,6 +93,21 @@ function fakeServer(info: SystemInfo) {
       if (url === '/api/vpn/config') return json({ config: db.vpn });
       if (url === '/api/vpn/status') {
         return json({ connection: db.vpnConnection, wrapper: 'running', provider: 'protonvpn' });
+      }
+      if (url === '/api/vpn/test' && db.vpnTest === 'http500') {
+        return json({ error: 'internal' }, 500);
+      }
+      if (url === '/api/vpn/test' && db.vpnTest === 'unreachable') {
+        return json({
+          ok: false,
+          at: '2026-10-31T12:00:00Z',
+          code: 'unreachable',
+          publicIp: null,
+          country: null,
+          homeIpHidden: null,
+          portForwarding: { mode: 'auto', port: null, state: 'waiting' },
+          problemLine: null,
+        });
       }
       if (url === '/api/vpn/test') {
         const result = {
@@ -266,6 +283,28 @@ describe('setup wizard', () => {
     next();
     await waitFor(() => expect(router.state.location.pathname).toBe('/setup/indexers'));
     expect(server.posts.at(-1)).toEqual({ step: 'vpn', body: { mode: 'configured' } });
+  });
+
+  it.each([
+    ['unreachable', "Couldn't reach the VPN server"],
+    ['http500', "The connection test didn't finish. Check that EasyArr is running and try again."],
+  ] as const)('VPN step: a failed test (%s) is announced once', async (vpnTest, text) => {
+    server.db.completed = ['welcome', 'system', 'account', 'download'];
+    server.db.answers = { download: { method: 'torrents' } } as WizardAnswers;
+    server.db.vpnConnection = 'error';
+    server.db.vpnTest = vpnTest;
+    renderAt('/setup/vpn');
+    fireEvent.click(await screen.findByTestId('vpn-provider-protonvpn'));
+    fireEvent.change(await screen.findByLabelText('WireGuard private key'), {
+      target: { value: 'wOEI9rqqbDwnN8/Bpp22sVz48T71vJ4fYmFWujulwUU=' },
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    const message = await screen.findByText(text, {}, { timeout: 5000 });
+    const [region, ...outer] = liveRegions(message);
+    expect(region?.getAttribute('role')).toBe('alert');
+    expect(outer).toEqual([]);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
   it('validates the account form before sending anything', async () => {

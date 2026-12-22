@@ -151,6 +151,13 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-22 — Error alerts for screen readers (#15) (Claude Code on oni)
+- **Fixed (#15):** the vendored `ErrorAlert` has `role="alert"` (marked in PROVENANCE.md), so every
+  caller is covered. Two places would have read an error twice and changed too: the VPN test result
+  left its `aria-live` box, and in "Needs your attention" only the header is the alert now.
+- Checked in Chromium's accessibility tree (alert after load, assertive, not nested). Not checked
+  with a real screen reader.
+
 ### 2026-12-12 — Review of the D-104 fixes (Claude Code on oni)
 - Read all 41 changed files of `58826ae..00902fd`. One regression: the new `.ovpn` tokenizer split
   tokens only on space/tab, but OpenVPN splits on NUL and C `isspace()`. `up\v/bin/sh` or `\fup …`
