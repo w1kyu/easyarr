@@ -420,7 +420,7 @@ diagnostics_clean() {
   python3 -m zipfile -e "$dir/diagnostics.zip" "$dir/x" || return 1
   [[ -s "$dir/x/diagnostics.json" && -s "$dir/x/ai-prompt.txt" ]] || { echo "summary missing" >&2; return 1; }
   # Real logs came through the services' APIs (not just "didn't answer").
-  for f in sonarr prowlarr qbittorrent; do
+  for f in sonarr prowlarr qbittorrent bazarr jellyseerr cleanuparr; do
     if grep -q "didn't answer" "$dir/x/logs/$f.log"; then echo "no $f log" >&2; return 1; fi
   done
   rm -f "$dir/diagnostics.zip"

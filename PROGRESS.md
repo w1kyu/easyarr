@@ -133,7 +133,6 @@ Open bugs and gaps that need code live in GitHub issues (milestones `v1.1` and `
   wizard. Delete them there by hand (D-106).
 - After a language change, titles already in Jellyfin keep their old texts until a manual metadata
   refresh (D-107).
-- No Bazarr, Seerr or Cleanuparr logs in the log viewer/diagnostics ([#6](https://github.com/w1kyu/easyarr/issues/6)).
 - umbrelOS doesn't tell apps its version, so diagnostics and the AI prompt say "not visible to apps".
 - Seerr's "Open in Sonarr/Radarr" link uses one fixed address and fails via IP/Tailscale; not
   fixable in EasyArr, documented in troubleshooting.
@@ -151,6 +150,15 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-22 — v1.1: logs for Bazarr, Jellyseerr and Cleanuparr (#6) (Claude Code on oni)
+- Advanced → Logs and the diagnostics zip include the three apps (D-109). Redaction also covers
+  notification addresses and targets, user names in sentences and host names without a port.
+- Checked against the pinned images with made-up secrets; log APIs in `docs/dev/research/`.
+- Local branch only. `dev/stack.sh` now expects the three logs and was not run; the first CI run is
+  the real test.
+- Owner test: open Advanced → Logs and look at the three new entries. Download the diagnostics and
+  look for names or keys.
+
 ### 2026-12-22 — v1.1: Usenet cleanup (#5), language change (#7), smaller pages (#4) (Claude Code on oni)
 - **#5 (D-106):** Usenet servers and indexers removed or replaced in the wizard are removed from
   SABnzbd/Prowlarr on the next run, if EasyArr created them and they are unchanged. Checked against

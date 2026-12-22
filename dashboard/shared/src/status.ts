@@ -145,7 +145,10 @@ export const LOG_SOURCES = [
   'radarr',
   'lidarr',
   'prowlarr',
+  'bazarr',
   'jellyfin',
+  'jellyseerr',
+  'cleanuparr',
 ] as const;
 export type LogSource = (typeof LOG_SOURCES)[number];
 

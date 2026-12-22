@@ -374,6 +374,17 @@ Base: `http://w1kyu-easyarr_vpn_1:11011/apps/cleanuparr`
 - qBittorrent auth in Cleanuparr: with `apiKey` it sends `Authorization: Bearer <key>` and skips login [QBitService.cs#L46](https://github.com/Cleanuparr/Cleanuparr/blob/b7d5918fbb4813427ce8c07f23830a12a1561c77/code/backend/Cleanuparr.Infrastructure/Features/DownloadClient/QBittorrent/QBitService.cs#L46) [QBitService.cs#L76](https://github.com/Cleanuparr/Cleanuparr/blob/b7d5918fbb4813427ce8c07f23830a12a1561c77/code/backend/Cleanuparr.Infrastructure/Features/DownloadClient/QBittorrent/QBitService.cs#L76); with empty username **and** password it skips login entirely [QBitService.cs#L86](https://github.com/Cleanuparr/Cleanuparr/blob/b7d5918fbb4813427ce8c07f23830a12a1561c77/code/backend/Cleanuparr.Infrastructure/Features/DownloadClient/QBittorrent/QBitService.cs#L86) — relies on qBittorrent's bypass, i.e. **`WebUI\LocalHostAuth=false`** (Cleanuparr is in the netns → `localhost`).
 
 
+### 4.7 Reading the log (issue #6, run against the pinned image 2026-12-22)
+- There is no REST endpoint. The UI asks a SignalR hub at `/api/hubs/app` [ApiDI.cs#L147](https://github.com/Cleanuparr/Cleanuparr/blob/b7d5918fbb4813427ce8c07f23830a12a1561c77/code/backend/Cleanuparr.Api/DependencyInjection/ApiDI.cs#L147): `GetRecentLogs` is answered with `LogsReceived` [AppHub.cs#L38](https://github.com/Cleanuparr/Cleanuparr/blob/b7d5918fbb4813427ce8c07f23830a12a1561c77/code/backend/Cleanuparr.Api/Hubs/AppHub.cs#L38). The lines are the last 100 kept in memory, oldest first [RealtimeLogSink.cs](https://github.com/Cleanuparr/Cleanuparr/blob/b7d5918fbb4813427ce8c07f23830a12a1561c77/code/backend/Cleanuparr.Infrastructure/Logging/RealtimeLogSink.cs), as `{timestamp, level, message, exception, …}` [LogEntryResponse.cs](https://github.com/Cleanuparr/Cleanuparr/blob/b7d5918fbb4813427ce8c07f23830a12a1561c77/code/backend/Cleanuparr.Api/Features/Logging/Contracts/Responses/LogEntryResponse.cs).
+- Long polling needs no SignalR client. All calls send `X-Api-Key`; frames end with U+001E:
+  1. `POST …/negotiate?negotiateVersion=1` → `{"connectionToken":…}`.
+  2. `GET ?id=<token>` → 200, empty (opens the connection).
+  3. `POST ?id=` `{"protocol":"json","version":1}`, then `POST ?id=` `{"type":1,"target":"GetRecentLogs","arguments":[]}`.
+  4. `GET ?id=` again until `LogsReceived` arrives. `{}` and `AppStatusUpdated` come first, one per poll.
+  5. `DELETE ?id=` → 202.
+- Before the first-run setup, negotiate answers `403 {"error":"Setup required"}`; with no or a wrong key, 401.
+- Seen in real lines: user names (`Failed login attempt 1 for user X, locked for 2s`), host names (`HttpRequestException: … (host:443)`) and the Apprise CLI's output with parts of notification addresses. `exception` is a full .NET stack trace; EasyArr keeps the first line and the `--->` causes.
+
 ---
 
 ## 5. Doubts / not verified at runtime

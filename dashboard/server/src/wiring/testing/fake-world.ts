@@ -544,10 +544,14 @@ export class World {
   jfBackupsDir: string | null = null;
   /** EasyArr's account (a restore brings back the backup's). */
   accountName = 'owner';
+  /** Bazarr's GET /api/system/logs `data`: newest first. */
+  bzLog: Json[] = [];
   seerr = {
     type: 4,
     initialized: false,
     apiKey: 'seerr-key',
+    /** GET /settings/logs `results`: newest first; extra fields are repeated in `data`. */
+    log: [] as Json[],
     /** How many sessions Seerr refuses after the first sign-in (seen after a restore, CI). */
     refuseSessions: 0,
     /** How many POST /settings/jellyfin time out (a slow Jellyfin right after a restore). */
@@ -568,6 +572,10 @@ export class World {
     setup: false,
     account: null as null | Json,
     apiKey: 'cu-key',
+    /** What the SignalR hub sends for GetRecentLogs: oldest first. */
+    log: [] as Json[],
+    /** Frames waiting for the next long poll of the hub. */
+    frames: [] as string[],
     general: {
       auth: { disableAuthForLocalAddresses: false, trustForwardedHeaders: true },
       keep: 1,
@@ -632,7 +640,9 @@ export class World {
           ? undefined
           : type.includes('json')
             ? JSON.parse(raw)
-            : new URLSearchParams(raw);
+            : type.startsWith('text/plain')
+              ? raw
+              : new URLSearchParams(raw);
     }
     const host = url.hostname;
     this.calls.push(`${m} ${host}${url.pathname}`);
@@ -765,6 +775,7 @@ export class World {
     if (p === '/system/ping') return [200, { status: 'OK' }];
     if (h.get('x-api-key') !== this.keys['bazarr']) return [401, ''];
     if (p === '/system/status') return [200, { data: { bazarr_version: '1.5.3' } }];
+    if (p === '/system/logs') return [200, { data: this.bzLog }];
     if (p === '/system/languages/profiles') return [200, this.bz.profiles];
     // Every language Bazarr knows, sorted by name (api/system/languages.py; a few of 180+ here).
     if (p === '/system/languages')
@@ -937,7 +948,7 @@ export class World {
     return undefined;
   };
 
-  jellyseerr: Handler = (m, path, _q, body, h) => {
+  jellyseerr: Handler = (m, path, q, body, h) => {
     const b = body as Json;
     if (path === '/api/v1/settings/public')
       return [200, { initialized: this.seerr.initialized, mediaServerType: this.seerr.type }];
@@ -981,6 +992,11 @@ export class World {
       (h.get('cookie') === 'connect.sid=abc' && this.seerr.session === 1) ||
       h.get('x-api-key') === this.seerr.apiKey;
     if (!ok) return [403, ''];
+    if (path === '/api/v1/settings/logs') {
+      const wanted = q.get('filter') === 'info' ? ['info', 'warn', 'error'] : [];
+      const all = this.seerr.log.filter((l) => wanted.includes(l['level'] as string));
+      return [200, { pageInfo: {}, results: all.slice(0, Number(q.get('take') ?? 25)) }];
+    }
     const jfKeyOk = (key: unknown) => this.jf.keys.some((k) => k['AccessToken'] === key);
     if (path === '/api/v1/settings/main' && m === 'POST') {
       Object.assign(this.seerr, b['mediaServerType'] ? { type: b['mediaServerType'] } : {});
@@ -1046,7 +1062,7 @@ export class World {
     return undefined;
   };
 
-  cleanuparr: Handler = (m, path, _q, body, h) => {
+  cleanuparr: Handler = (m, path, q, body, h) => {
     if (!path.startsWith('/apps/cleanuparr/')) return [404, ''];
     const p = path.slice('/apps/cleanuparr'.length);
     const b = body as Json;
@@ -1073,6 +1089,22 @@ export class World {
         : [401, ''];
     if (h.get('x-api-key') !== this.cu.apiKey) return [401, ''];
     if (p === '/api/status') return [200, { application: { version: '2.10.12.0' } }];
+    // SignalR long polling (JSON protocol), as a real 2.10.12 answers it.
+    if (p === '/api/hubs/app/negotiate')
+      return [200, { negotiateVersion: 1, connectionId: 'c', connectionToken: 'conn/token+1' }];
+    if (p === '/api/hubs/app') {
+      if (q.get('id') !== 'conn/token+1') return [404, 'No Connection with that ID'];
+      if (m === 'DELETE') return [202, undefined];
+      if (m === 'GET') return [200, this.cu.frames.shift() ?? ''];
+      const frame = JSON.parse(String(body).split('\u001e')[0] ?? '') as Json;
+      if (frame['protocol'] === 'json') this.cu.frames = ['{}\u001e'];
+      if (frame['target'] === 'GetRecentLogs')
+        this.cu.frames.push(
+          '{"type":1,"target":"AppStatusUpdated","arguments":[{}]}\u001e',
+          `${JSON.stringify({ type: 1, target: 'LogsReceived', arguments: [this.cu.log] })}\u001e`,
+        );
+      return [200, ''];
+    }
     if (p === '/api/configuration/general') {
       if (m === 'GET') return [200, this.cu.general];
       this.cu.general = b;

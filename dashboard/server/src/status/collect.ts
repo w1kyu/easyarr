@@ -341,7 +341,7 @@ export async function jellyfinImage(
 
 function level(v: unknown): LogLine['level'] {
   const s = String(v).toLowerCase();
-  if (s.startsWith('err') || s === 'fatal' || s === '8') return 'error';
+  if (s.startsWith('err') || s === 'fatal' || s === 'critical' || s === '8') return 'error';
   if (s.startsWith('warn') || s === '4') return 'warn';
   if (s === 'debug' || s === 'trace') return 'debug';
   return 'info';
@@ -355,6 +355,9 @@ export async function serviceLog(
 ): Promise<LogLine[] | null> {
   if (source === 'sabnzbd') return sabnzbdLog(deps, limit);
   if (source === 'jellyfin') return jellyfinLog(deps, limit);
+  if (source === 'bazarr') return bazarrLog(deps, limit);
+  if (source === 'jellyseerr') return seerrLog(deps, limit);
+  if (source === 'cleanuparr') return cleanuparrLog(deps, limit);
   if (source === 'qbittorrent') {
     const r = await get(deps, `${deps.url('qbittorrent')}/api/v2/log/main?last_known_id=-1`);
     if (!r || r.status !== 200 || !Array.isArray(r.body)) return null;
@@ -410,6 +413,142 @@ async function sabnzbdLog(deps: ProbeDeps, limit: number): Promise<LogLine[] | n
         message: String(l['text'] ?? ''),
       };
     });
+}
+
+const firstLine = (s: string): string => s.trim().split('\n', 1)[0] ?? '';
+
+/**
+ * Bazarr: `GET /api/system/logs` returns today's file, newest first, times in the container's zone
+ * (UTC here). `exception` is a Python repr of the traceback; its last line is the actual error.
+ * Debug lines are left out: the subtitle providers write cookies and request bodies there.
+ */
+async function bazarrLog(deps: ProbeDeps, limit: number): Promise<LogLine[] | null> {
+  const key = (await deps.keys())['bazarr'];
+  if (!key) return null;
+  const r = await get(deps, `${deps.url('bazarr')}/apps/bazarr/api/system/logs`, {
+    'x-api-key': key,
+  });
+  const data = obj(r?.body)['data'];
+  if (!r || r.status !== 200 || !Array.isArray(data)) return null;
+  return data
+    .map((raw): LogLine => {
+      const l = obj(raw);
+      const t = new Date(`${String(l['timestamp']).trim().replace(' ', 'T')}Z`);
+      const cause = (str(l['exception']) ?? '')
+        .replace(/\\([n'"\\]|$)/g, (_m, c: string) => (c === 'n' ? '\n' : c))
+        .trim()
+        .split('\n')
+        .at(-1);
+      return {
+        time: Number.isNaN(t.getTime()) ? null : t.toISOString(),
+        level: level(String(l['type']).trim()),
+        message: `${firstLine(String(l['message'] ?? ''))}${cause ? `\n${cause}` : ''}`,
+      };
+    })
+    .filter((l) => l.level !== 'debug')
+    .slice(0, limit)
+    .reverse();
+}
+
+/** The only fields of a Seerr log line's `data` that are shown; others hold users, IPs, settings. */
+const SEERR_DATA = ['errorMessage', 'error', 'status', 'statusCode'];
+
+/** Seerr: `GET /api/v1/settings/logs`, newest first; `filter=info` means info and worse. */
+async function seerrLog(deps: ProbeDeps, limit: number): Promise<LogLine[] | null> {
+  const key = (await deps.keys())['jellyseerr'];
+  if (!key) return null;
+  const r = await get(
+    deps,
+    `${deps.url('jellyseerr')}/api/v1/settings/logs?take=${String(limit)}&skip=0&filter=info`,
+    { 'x-api-key': key },
+  );
+  const results = obj(r?.body)['results'];
+  if (!r || r.status !== 200 || !Array.isArray(results)) return null;
+  return results.reverse().map((raw) => {
+    const l = obj(raw);
+    const data = obj(l['data']);
+    const label = str(l['label']);
+    const details = SEERR_DATA.filter((k) => ['string', 'number'].includes(typeof data[k]))
+      .map((k) => `${k}: ${firstLine(String(data[k]))}`)
+      .join(', ');
+    return {
+      time: str(l['timestamp']),
+      level: level(l['level']),
+      message: `${label ? `[${label}] ` : ''}${firstLine(String(l['message'] ?? ''))}${details ? ` (${details})` : ''}`,
+    };
+  });
+}
+
+/**
+ * Cleanuparr has no REST endpoint for its log. Its own page asks the SignalR hub for the last 100
+ * lines (`GetRecentLogs` → `LogsReceived`, oldest first); this does the same over long polling,
+ * which is plain HTTP: negotiate, open, handshake, invoke, then poll until the answer arrives.
+ * Frames are JSON, each ended by U+001E.
+ */
+async function cleanuparrLog(deps: ProbeDeps, limit: number): Promise<LogLine[] | null> {
+  const key = (await deps.keys())['cleanuparr'];
+  if (!key) return null;
+  const f = deps.fetch ?? fetch;
+  const hub = `${deps.url('cleanuparr')}/apps/cleanuparr/api/hubs/app`;
+  // One deadline for the whole exchange: a poll without news would stay open for 90 s.
+  const signal = AbortSignal.timeout(deps.timeoutMs ?? 4000);
+  const call = async (method: string, url: string, frame?: object): Promise<string> => {
+    const res = await f(url, {
+      method,
+      headers: { 'x-api-key': key, 'content-type': 'text/plain;charset=UTF-8' },
+      ...(frame ? { body: `${JSON.stringify(frame)}\u001e` } : {}),
+      signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
+    return res.text();
+  };
+  let session: string | null = null;
+  try {
+    const hello = obj(JSON.parse(await call('POST', `${hub}/negotiate?negotiateVersion=1`)));
+    const token = str(hello['connectionToken']);
+    if (!token) return null;
+    session = `${hub}?id=${encodeURIComponent(token)}`;
+    await call('GET', session);
+    await call('POST', session, { protocol: 'json', version: 1 });
+    await call('POST', session, { type: 1, target: 'GetRecentLogs', arguments: [] });
+    // Handshake answer and the app status usually come first, each in its own poll.
+    for (let i = 0; i < 10; i++) {
+      for (const frame of (await call('GET', session)).split('\u001e').filter(Boolean)) {
+        const msg = obj(JSON.parse(frame));
+        if (msg['target'] !== 'LogsReceived') continue;
+        return arr(arr(msg['arguments'])[0])
+          .map(cleanuparrLine)
+          .filter((l) => l.level !== 'debug')
+          .slice(-limit);
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    if (session) {
+      void f(session, {
+        method: 'DELETE',
+        headers: { 'x-api-key': key },
+        signal: AbortSignal.timeout(deps.timeoutMs ?? 4000),
+      }).catch(() => undefined);
+    }
+  }
+}
+
+function cleanuparrLine(raw: unknown): LogLine {
+  const l = obj(raw);
+  // A .NET exception: keep the error and its causes ("--->"), not the stack trace.
+  const cause = (str(l['exception']) ?? '')
+    .split('\n')
+    .filter((s, i) => i === 0 || s.trimStart().startsWith('--->'))
+    .map((s) => s.trim())
+    .join('\n');
+  return {
+    time: str(l['timestamp']),
+    level: l['level'] === 'Verbose' ? 'debug' : level(l['level']),
+    message: `${firstLine(String(l['message'] ?? ''))}${cause ? `\n${cause}` : ''}`,
+  };
 }
 
 /**

@@ -572,3 +572,8 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** Issue #4: every page loaded one 1.07 MB bundle.
 **Alternatives:** Reload automatically — rejected, because a form can hold unsaved input.
 **Trade-off:** The reload message helps only from the update after this one, because the old version has no boundary.
+
+### D-109 — Bazarr, Jellyseerr and Cleanuparr logs come over their own APIs (2026-12-22)
+**Decision:** The dashboard asks the apps for their logs with the stored key. Cleanuparr only offers a SignalR hub; EasyArr reads it with long polling over plain `fetch`, without a client library. Debug lines and stack traces are dropped, and Seerr's `data` is limited to four harmless fields. The redactor masks every URL scheme that is not a plain network or file address, and it masks from "for user" to the end of the line.
+**Why:** Issue #6. The dashboard does not mount the config folders of these apps. An allowlist of fields is safer than patterns. Apprise URLs carry secrets in any scheme, and user names can contain spaces.
+**Trade-off:** The new rules apply to all log sources, so a line with "for user …" or "by user …" loses the rest of its text. Patterns cannot catch every host or name in free text.

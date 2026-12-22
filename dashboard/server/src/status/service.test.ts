@@ -403,6 +403,163 @@ describe('StatusService', () => {
     ]);
   });
 
+  it('log viewer: Bazarr shows the cause of an error, never debug lines or secrets', async () => {
+    const { svc, world } = setup();
+    world.keys['bazarr'] = 'bz-key';
+    // Real 1.6.2 lines (made-up secrets); Bazarr masks only the last 8 characters of a key.
+    world.bzLog = [
+      {
+        timestamp: '2026-12-22 19:18:40',
+        type: 'ERROR',
+        message: 'BAZARR Error trying to get series from Sonarr. Connection Error.',
+        exception:
+          'Traceback (most recent call last):\\n  File "/app/x.py", line 1, in f\\n    raise e\\n' +
+          "requests.exceptions.ConnectionError: HTTPConnectionPool(host=\\'sonarr.quokka-home.net\\', port=8989): " +
+          'Max retries exceeded with url: /api/v3/series/?apikey=0123456789abcdef01234567xxxxxxxx (Caused by ' +
+          'NameResolutionError("Failed to resolve \\\'sonarr.quokka-home.net\\\' ([Errno -3] Try again)"))',
+      },
+      { timestamp: '2026-12-22 19:18:30', type: 'DEBUG', message: 'cookies: PHPSESSID=abc' },
+      {
+        timestamp: '2026-12-22 19:18:20',
+        type: 'INFO',
+        message: 'Failed authentication from 172.21.0.1 for user quokka admin',
+      },
+      { type: 'CRITICAL', message: 'See exception' },
+    ];
+    expect(await svc.log('bazarr')).toEqual({
+      source: 'bazarr',
+      available: true,
+      lines: [
+        { time: null, level: 'error', message: 'See exception' },
+        {
+          time: '2026-12-22T19:18:20.000Z',
+          level: 'info',
+          message: `Failed authentication from 172.21.0.1 for user ${redacted('username')}`,
+        },
+        {
+          time: '2026-12-22T19:18:40.000Z',
+          level: 'error',
+          message:
+            'BAZARR Error trying to get series from Sonarr. Connection Error.\n' +
+            `requests.exceptions.ConnectionError: HTTPConnectionPool(host='${redacted('host')}', port=8989): ` +
+            `Max retries exceeded with url: /api/v3/series/?apikey=${redacted('apikey')} (Caused by ` +
+            `NameResolutionError("Failed to resolve '${redacted('host')}' ([Errno -3] Try again)"))`,
+        },
+      ],
+    });
+  });
+
+  it('log viewer: Jellyseerr shows only harmless extra fields', async () => {
+    const { svc, world } = setup();
+    world.keys['jellyseerr'] = world.seerr.apiKey;
+    const seerrLine = (label: string, level: string, message: string, data: object) => ({
+      ...data,
+      label,
+      level,
+      message,
+      timestamp: '2026-12-22T19:21:24.845Z',
+      data,
+    });
+    world.seerr.log = [
+      seerrLine('Auth', 'error', 'The provided Emby is invalid.', {
+        error: 'INVALID_URL',
+        hostname: 'http://jellyfin.quokka-home.net:8096',
+        status: 404,
+      }),
+      seerrLine('Notifications', 'error', 'Error sending email notification', {
+        errorMessage: 'getaddrinfo EAI_AGAIN smtp.quokka-home.net\n    at x',
+        recipient: 'quokka_admin',
+        response: { token: 'x' },
+      }),
+      seerrLine('API', 'debug', 'debug line', {}),
+      seerrLine('API', 'warn', 'Failed sign-in attempt using invalid Seerr password', {
+        email: 'quokka@quokka-home.net',
+        ip: '::ffff:172.21.0.1',
+        userId: 1,
+      }),
+    ];
+    const log = await svc.log('jellyseerr');
+    expect(log.available).toBe(true);
+    expect(log.lines.map((l) => [l.level, l.message])).toEqual([
+      ['warn', '[API] Failed sign-in attempt using invalid Seerr password'],
+      [
+        'error',
+        `[Notifications] Error sending email notification (errorMessage: getaddrinfo EAI_AGAIN ${redacted('host')})`,
+      ],
+      ['error', '[Auth] The provided Emby is invalid. (error: INVALID_URL, status: 404)'],
+    ]);
+  });
+
+  it('log viewer: Cleanuparr log comes from its SignalR hub, without stack traces', async () => {
+    const { svc, world } = setup();
+    world.cu.setup = true;
+    world.cu.log = [
+      {
+        timestamp: '2026-12-22T19:15:45.31+00:00',
+        level: 'Information',
+        message: 'Admin account created for user quokka_admin',
+        exception: null,
+      },
+      { timestamp: '2026-12-22T19:15:46+00:00', level: 'Verbose', message: 'noise' },
+      {
+        timestamp: '2026-12-22T19:16:09.43+00:00',
+        level: 'Error',
+        message: 'Failed to test Sonarr instance connection',
+        exception:
+          'System.Net.Http.HttpRequestException: Resource temporarily unavailable (sonarr.quokka-home.net:8989)\n' +
+          ' ---> System.Net.Sockets.SocketException (11): Resource temporarily unavailable\n' +
+          '   at System.Net.Http.HttpConnectionPool.ConnectAsync()',
+      },
+    ];
+    expect(await svc.log('cleanuparr')).toEqual({
+      source: 'cleanuparr',
+      available: true,
+      lines: [
+        {
+          time: '2026-12-22T19:15:45.31+00:00',
+          level: 'info',
+          message: `Admin account created for user ${redacted('username')}`,
+        },
+        {
+          time: '2026-12-22T19:16:09.43+00:00',
+          level: 'error',
+          message:
+            'Failed to test Sonarr instance connection\n' +
+            `System.Net.Http.HttpRequestException: Resource temporarily unavailable (${redacted('host')}:8989)\n` +
+            '---> System.Net.Sockets.SocketException (11): Resource temporarily unavailable',
+        },
+      ],
+    });
+    // The hub connection is closed again.
+    expect(world.calls).toContain('DELETE cleanuparr/apps/cleanuparr/api/hubs/app');
+  });
+
+  it('log viewer: Bazarr, Jellyseerr and Cleanuparr without a key, refused or silent', async () => {
+    const sources = ['bazarr', 'jellyseerr', 'cleanuparr'] as const;
+    const none = (source: string) => ({ source, available: false, lines: [] });
+    const { svc, world } = setup();
+    world.keys = {}; // not set up yet
+    for (const s of sources) expect(await svc.log(s)).toEqual(none(s));
+    // Cleanuparr also answers 403 "Setup required" until its account exists.
+    world.cu.setup = false;
+    Object.assign(world.keys, { jellyseerr: 'old', cleanuparr: world.cu.apiKey });
+    for (const s of ['jellyseerr', 'cleanuparr'] as const) {
+      expect(await svc.log(s)).toEqual(none(s));
+    }
+    // A long poll without news stays open: the deadline ends it.
+    const hanging = setup({
+      timeoutMs: 50,
+      fetch: (url, init) =>
+        init?.method === 'GET'
+          ? new Promise((_resolve, reject) =>
+              init.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
+            )
+          : world.fetch(url, init),
+    });
+    world.cu.setup = true;
+    expect(await hanging.svc.log('cleanuparr')).toEqual(none('cleanuparr'));
+  });
+
   it('log viewer: a service that does not answer is "unavailable", not an error', async () => {
     const world = new World();
     world.qbittorrent = () => undefined;

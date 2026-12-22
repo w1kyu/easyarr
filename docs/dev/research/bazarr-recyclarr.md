@@ -148,6 +148,15 @@ Multiple languages: `languages-enabled=en&languages-enabled=de`, plus one item p
 - Socket.IO path: `<base_url>/api/socket.io`, i.e. `/apps/bazarr/api/socket.io`. It uses **`transports='polling'` and `allow_upgrades=False`**, so long-polling over plain HTTP only. The proxy needs **no WebSocket upgrade** for Bazarr: `BZ/bazarr/app/app.py#L46-L47`.
 - Image routes `/images/series/...` and `/images/movies/...` proxy posters from Sonarr/Radarr using `sonarr.base_url` (`BZ/bazarr/app/ui.py#L155-L180`).
 
+### 4a. Reading the log (issue #6, run against the pinned image 2026-12-22)
+
+- `GET /apps/bazarr/api/system/logs` with `X-API-KEY` → `{"data":[{"timestamp":"2026-12-22 19:18:40","type":"ERROR","message":"…","exception":"…"}]}`, newest first, the whole file of the day, no limit parameter. Times are in the container's zone (`TZ=Etc/UTC` in our compose): `BZ/bazarr/api/system/logs.py#L40-L74`.
+- Lines without a timestamp are added to the entry before them. If the file starts with one, that entry has only `type: ERROR`, `message: "See exception"` and `exception`: `BZ/bazarr/api/system/logs.py#L26-L38`.
+- `exception` is a Python `repr` of the traceback on one line (`\n`, `\'`), without its outer quotes: `BZ/bazarr/app/logger.py#L35-L40`. EasyArr shows only its last line, the error itself.
+- **Bazarr's own masking is not enough.** It replaces only the last 8 characters of `apikey=`/`token=` values, so 24 of 32 stay readable: `BZ/bazarr/app/logger.py#L42-L52`. IPv4 addresses are masked, except after "Failed authentication from": `BZ/bazarr/app/logger.py#L31-L32`.
+- Also seen in real lines: user names (`… for user X`), Apprise addresses (`discord://…`), Telegram chat IDs, and host names of Sonarr, mail and webhook servers.
+- Debug lines can hold cookies and request bodies of the subtitle providers, so EasyArr drops them.
+
 ### 5. Subtitle providers that need no account
 
 Nothing is enabled by default (`general.enabled_providers: []`, `BZ/bazarr/app/config.py#L142`). `podnapisi` no longer exists: Bazarr deletes its settings section (`#L636-L638`) and has no provider module for it.
