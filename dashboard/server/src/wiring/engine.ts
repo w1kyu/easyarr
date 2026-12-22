@@ -103,6 +103,9 @@ export interface LedgerStore {
   finish(summary: WiringRunSummary): Promise<void>;
 }
 
+/** Ledger id of a resource whose create() has not answered yet (see StepContext.create()). */
+const CREATING = '';
+
 export class StepContext {
   changes = 0;
   readonly notes: WiringNote[] = [];
@@ -141,7 +144,7 @@ export class StepContext {
     // Persist right away: a crash after create() but before recording would otherwise
     // make the next run treat our own resource as foreign (find() still catches that).
     await this.save(entry);
-    const fingerprint = adopted ? null : await spec.fingerprint?.(id);
+    const fingerprint = adopted || id === CREATING ? null : await spec.fingerprint?.(id);
     if (fingerprint) await this.save({ ...entry, fingerprint });
   }
 
@@ -188,7 +191,7 @@ export class StepContext {
    */
   async resource(spec: ResourceSpec): Promise<string | null> {
     const known = this.entry(spec.key);
-    if (known) {
+    if (known && known.id !== CREATING) {
       if (await spec.exists(known.id)) {
         // An entry from before #5: note its target while the wizard and the service still agree.
         if (spec.target !== undefined && known.target === undefined) {
@@ -201,22 +204,42 @@ export class StepContext {
         return null;
       }
       const found = await spec.find();
-      const id = found ?? (await spec.create());
+      const id = found ?? (await this.create(spec));
       if (!found) this.changes += 1;
       await this.record(spec, id, found !== null);
       this.notes.push({ code: 'recreated', name: spec.name });
       return id;
     }
     const found = await spec.find();
+    if (found !== null && known) {
+      // Our own create() landed after EasyArr stopped waiting; it has the value noted back then.
+      await this.save({ ...known, id: found });
+      return found;
+    }
     if (found !== null) {
       await this.record(spec, found, true);
       this.notes.push({ code: 'adopted', name: spec.name });
       return found;
     }
-    const id = await spec.create();
+    const id = await this.create(spec);
     this.changes += 1;
     await this.record(spec, id, false);
     return id;
+  }
+
+  /**
+   * create(), noted first when follow() needs to know later that the value is EasyArr's: a create
+   * that times out can still land. A refused one can't, so what turns up then is the user's.
+   */
+  private async create(spec: ResourceSpec): Promise<string> {
+    if (spec.written === undefined) return spec.create();
+    await this.record(spec, CREATING, false);
+    try {
+      return await spec.create();
+    } catch (err) {
+      if (err instanceof ServiceError && err.code === 'rejected') await this.forget([spec.key]);
+      throw err;
+    }
   }
 
   /**
@@ -231,13 +254,16 @@ export class StepContext {
     service: {
       fingerprint(id: string): Promise<string | null>;
       remove(id: string): Promise<void>;
+      /** The target of an entry from before #5, when its id tells. */
+      targetOf?(id: string): string;
     },
   ): Promise<void> {
     const ours = () => this.snapshot.ledger.filter((e) => e.key.startsWith(prefix));
     for (const entry of ours()) {
       if (!this.entry(entry.key)) continue; // went together with an earlier one (same id)
       const target = wanted.get(entry.key);
-      if (target !== undefined && (entry.target ?? target) === target) continue;
+      const was = entry.target ?? (entry.adopted ? undefined : service.targetOf?.(entry.id));
+      if (target !== undefined && (was ?? target) === target) continue;
       const current = await service.fingerprint(entry.id);
       if (current !== null && !entry.adopted && current === entry.fingerprint) {
         await service.remove(entry.id);

@@ -391,7 +391,8 @@ on app start (silently, "add missing only"), and on "Repair connections".
   automatically; "Repair connections" (explicit) recreates it.
 - **Remove only what is ours:** a Usenet server or indexer taken out of the wizard (or replaced there)
   is deleted from SABnzbd/Prowlarr only if the ledger proves EasyArr created it and it is unchanged
-  since. In any other case it stays, with a note.
+  since. In any other case it stays, with a note. Exception: both apps mask the password and API key,
+  so EasyArr cannot see a change of only that field.
 - **Ordered + dependency-aware:** wait for each service's health endpoint with timeout + backoff.
 - Every step reports progress events (for the live checklist) and a plain-language error.
 - Unit-tested with mocked APIs; integration-tested in CI against real containers.

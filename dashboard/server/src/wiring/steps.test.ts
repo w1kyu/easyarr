@@ -781,6 +781,64 @@ describe('wiring steps', () => {
       }
     });
 
+    it('follows a value whose first write landed after EasyArr stopped waiting', async () => {
+      for (const write of [
+        'POST bazarr/apps/bazarr/api/system/settings',
+        'POST jellyfin/Library/VirtualFolders',
+      ]) {
+        const { world: w, store, run } = setup();
+        w.timeoutAfter = write;
+        expect((await run('run', en)).failed).toMatchObject([{ error: { code: 'timeout' } }]);
+        // The languages change before EasyArr looks again.
+        const r = await run('run', de);
+        expect(r).toMatchObject({ failed: [], notes: [] });
+        expect(metadata(w)).toEqual(all('de-DE'));
+        expect(subtitles(w)).toEqual([[1, 'German', 'de']]);
+        expect(store.ledger.filter((e) => e.id === '')).toEqual([]);
+        expect(await run('run', de)).toMatchObject({ failed: [], changes: 0 });
+      }
+    });
+
+    it("does not take the user's library for its own after Jellyfin refused one", async () => {
+      const { world: w, run } = setup();
+      const real = w.jellyfin;
+      w.jellyfin = (m, path, ...rest) =>
+        m === 'POST' && path === '/Library/VirtualFolders' ? [400, 'no'] : real(m, path, ...rest);
+      expect((await run('run', en)).failed).toMatchObject([{ error: { code: 'rejected' } }]);
+      w.jellyfin = real;
+      w.jf.libs.push({
+        Name: 'Films',
+        Locations: ['/data/media/movies'],
+        CollectionType: 'movies',
+        LibraryOptions: { PreferredMetadataLanguage: 'en', MetadataCountryCode: 'US' },
+        ItemId: 'mine',
+      });
+      for (const p of [en, de]) expect((await run('run', p)).failed).toEqual([]);
+      expect(metadata(w)).toEqual({ Films: 'en-US', Shows: 'de-DE', Music: 'de-DE' });
+    });
+
+    it('keeps a value set back by hand after a write that landed late', async () => {
+      const { world: w, run } = setup();
+      await run('run', en);
+      w.timeoutAfter = 'POST jellyfin/Library/VirtualFolders/LibraryOptions';
+      expect((await run('run', de)).ok).toBe(false);
+      expect((await run('run', de)).failed).toEqual([]);
+      Object.assign(options(w, 'Movies'), {
+        PreferredMetadataLanguage: 'en',
+        MetadataCountryCode: 'US',
+      });
+      expect((await run('run', fr)).failed).toEqual([]);
+      expect(metadata(w)).toEqual({ Movies: 'en-US', Shows: 'fr-FR', Music: 'fr-FR' });
+    });
+
+    it('still follows when a Bazarr update adds a setting to subtitle languages', async () => {
+      const { world: w, run } = setup();
+      await run('run', en);
+      for (const i of (w.bz.profiles[0] as Json)['items'] as Json[]) i['new_option'] = 'False';
+      expect((await run('run', de)).failed).toEqual([]);
+      expect(subtitles(w)).toEqual([[1, 'German', 'de']]);
+    });
+
     describe('installs set up by an older version', () => {
       it('follow the next change when nothing was changed by hand', async () => {
         const { world: w, store, run } = setup();
@@ -1026,6 +1084,16 @@ describe('wiring steps', () => {
       expect(t.keys()).toEqual(['sabnzbd.server.backup', 'prowlarr.indexer.slug']);
     });
 
+    it('is removed also when an app update added settings', async () => {
+      const t = await wired();
+      t.server()['new_option'] = 0;
+      t.indexer()['newOption'] = false;
+      (t.indexer()['fields'] as Json[]).push({ name: 'baseSettings.queryTimeout', value: null });
+      expect(await t.run('run', without)).toMatchObject({ failed: [], changes: 2 });
+      expect(t.servers()).toEqual(['backup.example.com']);
+      expect(t.indexers()).toEqual(['EasyArr – Slug']);
+    });
+
     it('is only forgotten when the user deleted it in the app already', async () => {
       const t = await wired();
       t.w.sab.servers = t.w.sab.servers.filter((x) => x !== t.server());
@@ -1107,6 +1175,44 @@ describe('wiring steps', () => {
       const r = await t.run('run', { ...both, usenetServers: [moved, backup] });
       expect(r.notes).toEqual([{ code: 'kept', name: FAKE_USENET_HOST }]);
       expect(t.servers()).toContain('new.example.com');
+    });
+
+    it('keeps an indexer changed by hand, and adds the new address under a free name', async () => {
+      const t = await wired();
+      t.indexer()['priority'] = 1;
+      const moved = {
+        ...both,
+        usenetIndexers: [{ ...geek, preset: null, url: 'https://new.example' }, slug],
+      };
+      const r = await t.run('run', moved);
+      expect(r).toMatchObject({ failed: [], changes: 1 });
+      expect(r.notes).toEqual([{ code: 'kept', name: 'EasyArr – NZBgeek' }]);
+      expect(t.indexers()).toEqual([
+        'EasyArr – NZBgeek',
+        'EasyArr – Slug',
+        'EasyArr – NZBgeek (2)',
+      ]);
+      expect(await t.run('repair', moved)).toMatchObject({ failed: [], notes: [] });
+      expect(t.indexers()).toHaveLength(3);
+    });
+
+    it('an entry replaced before the update: the server is added, the indexer stays as it is', async () => {
+      const t = await wired();
+      t.store.ledger = t.store.ledger.map((e) => ({
+        ...e,
+        target: undefined,
+        fingerprint: undefined,
+      }));
+      const r = await t.run('run', {
+        ...both,
+        usenetServers: [{ ...news, preset: null, host: 'new.example.com' }, backup],
+        usenetIndexers: [{ ...geek, preset: null, url: 'https://new.example' }, slug],
+      });
+      expect(r.failed).toEqual([]);
+      expect(t.servers()).toContain('new.example.com');
+      // An indexer's id does not tell its old address, so nothing may be noted about it.
+      expect(t.store.ledger.find((e) => e.key === 'prowlarr.indexer.geek')?.target).toBeUndefined();
+      expect(t.store.ledger.find((e) => e.key === 'prowlarr.indexer.slug')?.target).toBeDefined();
     });
 
     it('stays when the lists are empty (unreadable answers) or Usenet is off', async () => {

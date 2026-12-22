@@ -145,7 +145,8 @@ export class ServarrClient {
 
   /**
    * Hash of what a user can change on a Prowlarr indexer (IndexerResourceMapper.ToModel), plus
-   * its creation time (`added`). Null when it is gone. The API key is always masked.
+   * its creation time (`added`). Null when it is gone. Without the API key: it is always masked.
+   * A fixed list, so a setting that a Prowlarr update adds doesn't look like the user's change.
    */
   async indexerFingerprint(id: string): Promise<string | null> {
     const x = (await this.providers('indexer')).find((p) => String(p.id) === id);
@@ -154,7 +155,10 @@ export class ServarrClient {
       ...['name', 'implementation', 'enable', 'redirect', 'priority', 'appProfileId'],
       ...['downloadClientId', 'tags', 'added'],
     ].map((k) => [k, x[k]]);
-    const fields = x.fields.map((f) => [f.name, f.value]);
+    const fields = [
+      ...['baseUrl', 'apiPath', 'additionalParameters', 'vipExpiration'],
+      ...['baseSettings.queryLimit', 'baseSettings.grabLimit', 'baseSettings.limitsUnit'],
+    ].map((k) => fieldValue(x, k));
     return createHash('sha256')
       .update(JSON.stringify([settings, fields]))
       .digest('hex');

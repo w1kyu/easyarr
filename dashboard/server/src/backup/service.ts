@@ -567,15 +567,17 @@ export class BackupService {
     const current = (await secretsFile.load()).value;
     const currentState = (await stateFile.load()).value;
     const restoredNative = new Set<NativeBackupService>(native);
-    // Bazarr is never restored (D-070): what EasyArr wrote into this device's Bazarr stays true.
-    const bazarrHere = currentState.wiring.ledger.filter((e) => e.service === 'bazarr');
+    // Bazarr and SABnzbd are never restored (D-070): what EasyArr wrote into them here stays true.
+    const notRestored = currentState.wiring.ledger.filter((e) =>
+      ['bazarr', 'sabnzbd'].includes(e.service),
+    );
     const prune = (st: State): State => ({
       ...st,
       wiring: {
         // Services set up fresh must be wired as new; restored ones keep their resource ids.
         ledger: [
           ...st.wiring.ledger.filter((e) => restoredNative.has(e.service as NativeBackupService)),
-          ...bazarrHere,
+          ...notRestored,
         ],
         applied: st.wiring.applied.filter((k) =>
           restoredNative.has(appliedService(k) as NativeBackupService),

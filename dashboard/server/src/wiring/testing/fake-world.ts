@@ -402,7 +402,9 @@ export class FakeServarr {
       if (key !== FAKE_INDEXER_KEY)
         return [400, [{ propertyName: 'ApiKey', errorMessage: 'Invalid API Key' }]];
       if (id === 'test') return [200, {}];
-      if (this.coll('indexer').items.some((x) => x['name'] === b['name']))
+      // ProviderControllerBase compares names with EqualsIgnoreCase.
+      const lower = (x: Json) => String(x['name']).toLowerCase();
+      if (this.coll('indexer').items.some((x) => lower(x) === lower(b)))
         return [400, [{ propertyName: 'Name', errorMessage: 'Should be unique' }]];
       // Fields of a new indexer the client didn't send (Prowlarr 2.7.0 IndexerResource).
       const added = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
