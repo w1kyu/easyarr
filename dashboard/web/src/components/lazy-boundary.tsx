@@ -25,7 +25,7 @@ export class LazyBoundary extends Component<{ children: ReactNode }, { failed: b
 function LoadFailed() {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="flex flex-col items-start gap-3" data-testid="load-failed">
+    <div className="flex flex-col items-start gap-3" data-testid="load-failed">
       <ErrorAlert description={t('loadFailed.body')} />
       <Button size="md" onClick={() => window.location.reload()}>
         {t('loadFailed.reload')}
