@@ -1,4 +1,6 @@
 import { promises as fs } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { NativeBackupService, RestoreEvent, SystemInfo } from '@easyarr/shared';
@@ -176,6 +178,61 @@ describe('wiring during a restore (D-098)', () => {
     // It tries again later (the restore runs its own wiring check at the end).
     expect(timers).toHaveLength(1);
     startup.stop();
+  });
+
+  it('a failed request is sent again only after the restore (D-105)', async () => {
+    const stateDir = path.join(dir, 'state');
+    await finishedInstall(stateDir);
+    const { value: secrets } = await secretsStore(stateDir).load();
+    await secretsStore(stateDir).save({
+      ...secrets,
+      apiKeys: { ...secrets.apiKeys, jellyseerr: 'd'.repeat(32) },
+    });
+    const posts: string[] = [];
+    const seerr = createServer((req, res) => {
+      const url = req.url ?? '';
+      if (req.method === 'POST') posts.push(url);
+      const request = { id: 5, type: 'movie', media: { tmdbId: 1 }, createdAt: '2026-12-08' };
+      const line = {
+        timestamp: new Date(Date.now() - 5 * 60_000).toISOString(),
+        level: 'warn',
+        message: 'Something went wrong, marking status as FAILED',
+        data: { requestId: 5, errorMessage: 'getaddrinfo EAI_AGAIN api.themoviedb.org' },
+      };
+      const results = url.includes('/settings/logs') ? [line] : [request];
+      res.setHeader('content-type', 'application/json').end(JSON.stringify({ results }));
+    });
+    await new Promise<void>((r) => seerr.listen(0, '127.0.0.1', r));
+    try {
+      const dead = 'http://127.0.0.1:9';
+      const { stuck, wiring } = createServices(
+        {
+          version: '0.0.24',
+          webDir: dir,
+          licensesDir: '/nonexistent',
+          stateDir,
+          dataDir: dir,
+          vpnDir: path.join(dir, 'vpn'),
+          serviceUrls: {
+            jellyseerr: `http://127.0.0.1:${(seerr.address() as AddressInfo).port}`,
+            sonarr: dead,
+            radarr: dead,
+          },
+        },
+        undefined,
+        undefined,
+        async () => system,
+      );
+      if (!stuck || !wiring) throw new Error('missing services');
+      await wiring.gate.run('restore', async () => {
+        await stuck.runOnce();
+      });
+      expect(posts).toEqual([]);
+      await stuck.runOnce();
+      expect(posts).toEqual(['/api/v1/request/5/retry']);
+    } finally {
+      seerr.close();
+    }
   });
 
   it('GET /api/wiring still answers during a restore', async () => {

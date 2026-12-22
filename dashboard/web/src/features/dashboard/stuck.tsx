@@ -120,7 +120,11 @@ function StuckRow({ item }: { item: StuckItem }) {
           {offer && offer.seeders !== null && (
             <p className="text-12 text-white/45">{t('stuck.seeders', { count: offer.seeders })}</p>
           )}
-          {changed && <p className="text-12 text-amber-200">{t('stuck.changed')}</p>}
+          {changed && (
+            <p role="status" className="text-12 text-amber-200">
+              {t('stuck.changed')}
+            </p>
+          )}
           {act.isError && <ErrorAlert description={t('stuck.failed')} />}
         </div>
       </div>
