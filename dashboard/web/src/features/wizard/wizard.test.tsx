@@ -27,6 +27,7 @@ function fakeServer(info: SystemInfo) {
     account: null as null | { username: string },
     vpn: null as null | Record<string, unknown>,
     vpnConnection: 'connected' as string,
+    vpnRunningFor: 5,
     vpnTest: 'ok' as 'ok' | 'unreachable' | 'http500',
     prowlarrCount: 0,
     /** Server-sent events the fake wiring run sends. */
@@ -92,7 +93,13 @@ function fakeServer(info: SystemInfo) {
       }
       if (url === '/api/vpn/config') return json({ config: db.vpn });
       if (url === '/api/vpn/status') {
-        return json({ connection: db.vpnConnection, wrapper: 'running', provider: 'protonvpn' });
+        return json({
+          connection: db.vpnConnection,
+          wrapper: 'running',
+          provider: 'protonvpn',
+          protocol: db.vpn?.['protocol'] ?? null,
+          runningFor: db.vpnRunningFor,
+        });
       }
       if (url === '/api/vpn/test' && db.vpnTest === 'http500') {
         return json({ error: 'internal' }, 500);
@@ -306,6 +313,38 @@ describe('setup wizard', () => {
     expect(outer).toEqual([]);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
+
+  it('VPN step: after 30 s it hints at a wrong key and takes a new one at once (#14)', async () => {
+    server.db.completed = ['welcome', 'system', 'account', 'download'];
+    server.db.answers = { download: { method: 'torrents' } } as WizardAnswers;
+    server.db.vpnConnection = 'connecting';
+    renderAt('/setup/vpn');
+    fireEvent.click(await screen.findByTestId('vpn-provider-protonvpn'));
+    const key = await screen.findByLabelText('WireGuard private key');
+    fireEvent.change(key, { target: { value: 'wOEI9rqqbDwnN8/Bpp22sVz48T71vJ4fYmFWujulwUU=' } });
+    const connect = screen.getByRole<HTMLButtonElement>('button', { name: 'Connect' });
+    fireEvent.click(connect);
+    await screen.findByTestId('vpn-connecting');
+    expect(connect.disabled).toBe(true);
+    expect(screen.queryByTestId('vpn-key-hint')).toBeNull();
+
+    server.db.vpnRunningFor = 31;
+    await screen.findByTestId('vpn-key-hint', {}, { timeout: 5000 });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(connect.disabled).toBe(false);
+
+    server.db.vpnRunningFor = 1;
+    fireEvent.change(key, { target: { value: 'yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=' } });
+    fireEvent.click(connect);
+    await waitFor(() => expect(screen.queryByTestId('vpn-key-hint')).toBeNull());
+    const saved = server.vpnPosts.filter((x) => x.url === '/api/vpn/config');
+    expect(
+      saved.map((x) => (x.body as { fields: { wgPrivateKey: string } }).fields.wgPrivateKey[0]),
+    ).toEqual(['w', 'y']);
+    server.db.vpnConnection = 'connected';
+    const result = await screen.findByTestId('vpn-result', {}, { timeout: 5000 });
+    expect(result.dataset['ok']).toBe('true');
+  }, 15_000);
 
   it('validates the account form before sending anything', async () => {
     server.db.completed = ['welcome', 'system'];

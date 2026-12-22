@@ -577,3 +577,9 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** The dashboard asks the apps for their logs with the stored key. Cleanuparr only offers a SignalR hub; EasyArr reads it with long polling over plain `fetch`, without a client library. Debug lines and stack traces are dropped, and Seerr's `data` is limited to four harmless fields. The redactor masks every URL scheme that is not a plain network or file address, and it masks from "for user" to the end of the line.
 **Why:** Issue #6. The dashboard does not mount the config folders of these apps. An allowlist of fields is safer than patterns. Apprise URLs carry secrets in any scheme, and user names can contain spaces.
 **Trade-off:** The new rules apply to all log sources, so a line with "for user …" or "by user …" loses the rest of its text. Patterns cannot catch every host or name in free text.
+
+### D-110 — A slow WireGuard connection gets a hint after 30 s, the error stays at 90 s (2026-12-22)
+**Decision:** While the tunnel is still connecting 30 s after Gluetun started, the VPN form says that a wrong key looks the same, and "Connect" works again so the user can send a new key. EasyArr goes on trying. The error still comes after 90 s (`connectTimeoutSec`). OpenVPN gets no hint, because Gluetun's log names a wrong login there.
+**Why:** Issue #14: a wrong key took 93 s to show. It can't be told from a slow connection: WireGuard never answers either way, and Gluetun v3.41.3 logs the same healthcheck line for a server that never answers (CI run 41284677594) as #12 did for a valid key. The handshake time would not help: in #12 there was none for 8 min.
+**Alternatives:** Show the error after 30 s — rejected, because it would be false for a slow but valid connection.
+**Trade-off:** A user with a valid key and a slow server sees the hint too.

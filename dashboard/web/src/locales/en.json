@@ -227,6 +227,7 @@
   "vpn.connecting.title": "Connecting…",
   "vpn.connecting.applying": "Applying your settings… ({{seconds}} s)",
   "vpn.connecting.tunnel": "Talking to your VPN provider. This usually takes under 30 seconds. ({{seconds}} s)",
+  "vpn.connecting.keyHint": "This takes longer than usual. EasyArr keeps trying, but a wrong key looks the same. If you're not sure, copy the WireGuard key again and press Connect.",
   "vpn.field.optional": "(optional)",
   "vpn.field.saved": "Saved. Leave empty to keep it, or paste a new one.",
   "vpn.field.savedPlaceholder": "•••••••• saved",

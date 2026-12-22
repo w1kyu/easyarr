@@ -20,6 +20,18 @@ function Row({ ok, children }: { ok: boolean | null; children: React.ReactNode }
   );
 }
 
+/**
+ * A wrong WireGuard key can't be told from a slow connection (#14), so this only turns into a hint.
+ * The right key connected in "well under a minute" in the owner's test.
+ */
+export function maybeWrongKey(status: VpnStatusView | undefined): boolean {
+  return (
+    status?.connection === 'connecting' &&
+    status.protocol === 'wireguard' &&
+    (status.runningFor ?? 0) >= 30
+  );
+}
+
 /** "Connecting…" while Gluetun sets up the tunnel. */
 export function VpnConnecting({
   status,
@@ -43,6 +55,11 @@ export function VpnConnecting({
             seconds,
           })}
         </p>
+        {maybeWrongKey(status) && (
+          <p className="mt-1 text-13 leading-relaxed text-amber-300" data-testid="vpn-key-hint">
+            {t('vpn.connecting.keyHint')}
+          </p>
+        )}
       </div>
     </div>
   );
