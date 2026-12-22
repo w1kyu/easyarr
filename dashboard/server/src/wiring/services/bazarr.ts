@@ -5,7 +5,11 @@ import { HttpClient } from '../http.js';
  * Bazarr 1.6.2 API (base_url /apps/bazarr is seeded by init, so even direct calls carry it).
  * Settings are posted form-encoded, like Bazarr's own web UI does.
  */
-const profileSchema = z.looseObject({ profileId: z.number(), name: z.string() });
+const profileSchema = z.looseObject({
+  profileId: z.number(),
+  name: z.string(),
+  items: z.array(z.record(z.string(), z.unknown())),
+});
 
 export class BazarrClient {
   private readonly http: HttpClient;
@@ -28,14 +32,26 @@ export class BazarrClient {
     return this.http.json('/api/system/languages/profiles', z.array(profileSchema));
   }
 
+  /** Codes of the languages switched on in Bazarr (v1.6.2 bazarr/api/system/languages.py). */
+  async enabledLanguages(): Promise<string[]> {
+    const all = await this.http.json(
+      '/api/system/languages',
+      z.array(z.looseObject({ code2: z.string(), enabled: z.boolean() })),
+    );
+    return all.filter((l) => l.enabled).map((l) => l.code2);
+  }
+
   /**
-   * POST /api/system/settings. `languages-profiles` replaces the WHOLE list (missing ones are
-   * deleted), so callers only send it when no profile exists yet.
+   * POST /api/system/settings (v1.6.2 bazarr/api/system/settings.py). `languages-profiles` replaces
+   * the WHOLE list (missing ones are deleted, and their movies and shows lose their profile) and
+   * `languages-enabled` every language, so callers send back what exists.
    */
   async saveSettings(fields: [string, string][]): Promise<void> {
     await this.http.json('/api/system/settings', undefined, {
       method: 'POST',
       body: new URLSearchParams(fields),
+      // After a profile change Bazarr checks every movie and episode before it answers.
+      timeoutMs: 2 * 60_000,
     });
   }
 }
@@ -63,6 +79,18 @@ export function languageProfile(profileId: number, name: string, languages: read
     tag: null,
   };
 }
+
+/** A profile's settings in a comparable form (Bazarr stores originalFormat as 0/1). */
+export const profileValue = (p: Record<string, unknown>): string =>
+  JSON.stringify([
+    p['name'],
+    p['cutoff'],
+    p['items'],
+    p['mustContain'],
+    p['mustNotContain'],
+    Boolean(p['originalFormat']),
+    p['tag'],
+  ]);
 
 /**
  * Subtitle sources that need no account (Bazarr enables none by default). A free OpenSubtitles.com

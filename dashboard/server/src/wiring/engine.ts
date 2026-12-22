@@ -80,6 +80,8 @@ export interface ResourceSpec {
   target?: string;
   /** Hash of everything the user can change on it, or null when it is gone (see prune()). */
   fingerprint?(id: string): Promise<string | null>;
+  /** The value create() gives it, for StepContext.follow(). */
+  written?: string;
 }
 
 export interface WiringStep {
@@ -120,7 +122,11 @@ export class StepContext {
     return this.snapshot.ledger.find((e) => e.key === key);
   }
 
-  private async record(spec: ResourceSpec, id: string, adopted: boolean): Promise<void> {
+  async record(
+    spec: Pick<ResourceSpec, 'key' | 'kind' | 'name' | 'target' | 'fingerprint' | 'written'>,
+    id: string,
+    adopted: boolean,
+  ): Promise<void> {
     const entry: LedgerEntry = {
       key: spec.key,
       service: this.step.service,
@@ -130,6 +136,7 @@ export class StepContext {
       createdAt: this.now().toISOString(),
       adopted,
       ...(spec.target !== undefined ? { target: spec.target } : {}),
+      ...(spec.written !== undefined && !adopted ? { written: [spec.written] } : {}),
     };
     // Persist right away: a crash after create() but before recording would otherwise
     // make the next run treat our own resource as foreign (find() still catches that).
@@ -146,6 +153,30 @@ export class StepContext {
   private async forget(keys: string[]): Promise<void> {
     await this.store.forget(keys);
     this.snapshot.ledger = this.snapshot.ledger.filter((e) => !keys.includes(e.key));
+  }
+
+  /**
+   * Brings a value in line with the wizard's answers, but only while the app still has the value
+   * EasyArr wrote last; anything else is the user's and stays (SPEC §10.2, #7). `untouched`: an
+   * entry from an older version has no written value, but the caller knows EasyArr wrote `current`.
+   */
+  async follow(
+    key: string,
+    current: string,
+    desired: string,
+    write: () => Promise<void>,
+    untouched = false,
+  ): Promise<void> {
+    const entry = this.entry(key);
+    if (!entry || entry.adopted) return;
+    if (!(entry.written?.includes(current) ?? untouched)) return;
+    if (current !== desired) {
+      // Noted first: a write that times out can still land, and must not look like the user's.
+      await this.save({ ...entry, written: [current, desired] });
+      await write();
+      this.changes += 1;
+    } else if (entry.written?.length === 1) return;
+    await this.save({ ...entry, written: [desired] });
   }
 
   /**
@@ -241,6 +272,13 @@ export class StepContext {
   /** True if once() applied this key before (in this run or an earlier one). */
   applied(key: string): boolean {
     return this.snapshot.applied.includes(key);
+  }
+
+  /** What follows `prefix` in the keys once() applied, oldest first. */
+  appliedAfter(prefix: string): string[] {
+    return this.snapshot.applied
+      .filter((k) => k.startsWith(prefix))
+      .map((k) => k.slice(prefix.length));
   }
 
   /** Counts a change made outside resource()/once() (e.g. a value EasyArr owns was fixed). */

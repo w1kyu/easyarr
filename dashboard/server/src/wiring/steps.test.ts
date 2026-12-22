@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LedgerEntry, WiringRunSummary } from '../state/index.js';
 import { WiringEngine, type LedgerStore, type WiringNote, type WiringPlan } from './engine.js';
+import { languageProfile } from './services/bazarr.js';
 import { buildSteps } from './steps.js';
 import {
   FAKE_INDEXER_KEY,
@@ -400,6 +401,7 @@ describe('wiring steps', () => {
       Name: 'Films',
       Locations: ['/data/media/movies'],
       CollectionType: 'movies',
+      LibraryOptions: { PreferredMetadataLanguage: 'en', MetadataCountryCode: 'US' },
       ItemId: 'mine',
     });
     const { store, run } = setup(w);
@@ -446,7 +448,7 @@ describe('wiring steps', () => {
     // Step 8's languages: subtitles in Bazarr (not "Original"), titles in Jellyfin.
     expect(w.bz.enabled).toEqual(['de']);
     expect(w.bz.profiles[0]).toMatchObject({ name: 'German', items: [{ language: 'de' }] });
-    expect(w.jf.libs[0]?.['options']).toMatchObject({
+    expect(w.jf.libs[0]?.['LibraryOptions']).toMatchObject({
       PreferredMetadataLanguage: 'de',
       MetadataCountryCode: 'DE',
     });
@@ -606,8 +608,8 @@ describe('wiring steps', () => {
     it("keeps the user's own profile and default choice on an install wired before D-100", async () => {
       const w = new World();
       w.bz.profiles = [
-        { profileId: 1, name: 'English' },
-        { profileId: 3, name: 'Mine' },
+        { ...languageProfile(1, 'English', ['en']), originalFormat: 0 },
+        { ...languageProfile(3, 'Mine', ['fr']), originalFormat: null },
       ];
       w.bz.settings['settings-general-use_radarr'] = 'true';
       w.bz.settings['settings-general-serie_default_profile'] = '3';
@@ -630,6 +632,203 @@ describe('wiring steps', () => {
       expect((await run('repair')).failed).toEqual([]);
       expect(w.bz.settings['settings-general-use_sonarr']).toBe('false');
       expect(w.bz.settings['settings-general-serie_default_profile']).toBe('');
+    });
+  });
+
+  describe('Bazarr and Jellyfin follow a language change, never over a change by hand (#7)', () => {
+    const plan = (code: string, country: string, subtitles = [code]): WiringPlan => ({
+      ...everything,
+      subtitles: subtitles.map((c) => ({ code: c, required: false })),
+      language: code,
+      country,
+    });
+    const en = plan('en', 'US');
+    const de = plan('de', 'DE');
+    const fr = plan('fr', 'FR');
+    const options = (w: World, name: string) =>
+      w.jf.libs.find((l) => l['Name'] === name)?.['LibraryOptions'] as Json;
+    const metadata = (w: World) =>
+      Object.fromEntries(
+        w.jf.libs.map((l) => {
+          const o = l['LibraryOptions'] as Json;
+          return [
+            l['Name'],
+            `${String(o['PreferredMetadataLanguage'])}-${String(o['MetadataCountryCode'])}`,
+          ];
+        }),
+      );
+    const all = (v: string) => ({ Movies: v, Shows: v, Music: v });
+    const subtitles = (w: World) =>
+      w.bz.profiles.map((p) => [
+        p['profileId'],
+        p['name'],
+        ...(p['items'] as Json[]).map((i) => i['language']),
+      ]);
+    /** An install as v0.1.0 left it: nothing recorded about the values it wrote. */
+    const asOldVersion = (store: MemoryLedger) => {
+      store.ledger = store.ledger
+        .filter((e) => e.service !== 'bazarr')
+        .map((e) => ({ ...e, written: undefined }));
+    };
+
+    it('updates both on every change, and changes nothing on the next run', async () => {
+      const { world: w, run } = setup();
+      await run('run', en);
+      options(w, 'Movies')['SaveLocalMetadata'] = true; // the user's, posted back unchanged
+      for (const [p, code, country, name] of [
+        [de, 'de', 'DE', 'German'],
+        [fr, 'fr', 'FR', 'French'],
+        [en, 'en', 'US', 'English'],
+      ] as const) {
+        expect((await run('run', p)).failed).toEqual([]);
+        expect(metadata(w)).toEqual(all(`${code}-${country}`));
+        expect(subtitles(w)).toEqual([[1, name, code]]);
+        expect(await run('run', p)).toMatchObject({ failed: [], changes: 0 });
+      }
+      expect(options(w, 'Movies')).toMatchObject({
+        SaveLocalMetadata: true,
+        EnableRealtimeMonitor: true,
+        PathInfos: [{ Path: '/data/media/movies' }],
+      });
+    });
+
+    it('keeps values changed by hand, also when EasyArr later gets the same value', async () => {
+      const { world: w, run } = setup();
+      await run('run', en);
+      options(w, 'Shows')['PreferredMetadataLanguage'] = 'de';
+      options(w, 'Shows')['MetadataCountryCode'] = 'DE';
+      options(w, 'Music')['MetadataCountryCode'] = 'GB';
+      const mine = w.bz.profiles[0] as Json;
+      Object.assign((mine['items'] as Json[])[0] ?? {}, { hi: 'True' });
+      for (const p of [de, fr]) expect((await run('run', p)).failed).toEqual([]);
+      expect(metadata(w)).toEqual({ Movies: 'fr-FR', Shows: 'de-DE', Music: 'en-GB' });
+      expect(w.bz.profiles).toEqual([mine]);
+    });
+
+    it("leaves the user's own Bazarr profiles and enabled languages alone", async () => {
+      const { world: w, run } = setup();
+      await run('run', en);
+      const own = {
+        ...languageProfile(2, 'Kids', ['it']),
+        cutoff: 65535,
+        mustContain: ['x'],
+        originalFormat: null,
+        tag: 'kids',
+      };
+      w.bz.profiles.unshift(own);
+      w.bz.enabled.push('it');
+      expect((await run('run', de)).failed).toEqual([]);
+      expect(w.bz.profiles[0]).toEqual(own);
+      expect(subtitles(w)).toEqual([
+        [2, 'Kids', 'it'],
+        [1, 'German', 'de'],
+      ]);
+      expect([...w.bz.enabled].sort()).toEqual(['de', 'en', 'it']);
+    });
+
+    it('never touches a profile or library the user made before EasyArr', async () => {
+      const w = new World();
+      w.bz.profiles = [{ ...languageProfile(1, 'English', ['en']), originalFormat: 0 }];
+      w.jf.wizardDone = true;
+      w.jf.user = { name: 'owner', pw: 'correct horse' };
+      w.jf.libs.push({
+        Name: 'Films',
+        Locations: ['/data/media/movies'],
+        CollectionType: 'movies',
+        LibraryOptions: { PreferredMetadataLanguage: 'en', MetadataCountryCode: 'US' },
+        ItemId: 'mine',
+      });
+      const { run } = setup(w);
+      for (const p of [en, en, de]) expect((await run('run', p)).failed).toEqual([]);
+      expect(subtitles(w)).toEqual([[1, 'English', 'en']]);
+      expect(metadata(w)).toEqual({ Films: 'en-US', Shows: 'de-DE', Music: 'de-DE' });
+    });
+
+    it('does not bring back a profile the user deleted', async () => {
+      const { world: w, run } = setup();
+      await run('run', en);
+      w.bz.profiles = [languageProfile(2, 'Mine', ['it'])];
+      expect((await run('run', de)).failed).toEqual([]);
+      expect(subtitles(w)).toEqual([[2, 'Mine', 'it']]);
+    });
+
+    it('empties the profile when all subtitle languages are removed, and fills it again', async () => {
+      const { world: w, run } = setup();
+      await run('run', en);
+      expect((await run('run', plan('en', 'US', []))).failed).toEqual([]);
+      expect(subtitles(w)).toEqual([[1, 'No subtitles']]);
+      expect((await run('run', de)).failed).toEqual([]);
+      expect(subtitles(w)).toEqual([[1, 'German', 'de']]);
+    });
+
+    it('catches up after an app was down, or answered too late, during the change', async () => {
+      for (const [app, write] of [
+        ['bazarr', 'POST bazarr/apps/bazarr/api/system/settings'],
+        ['jellyfin', 'POST jellyfin/Library/VirtualFolders/LibraryOptions'],
+      ] as const) {
+        const { world: w, run } = setup();
+        await run('run', en);
+        const real = w[app];
+        w[app] = () => [503, ''];
+        expect((await run('run', de)).ok).toBe(false);
+        w[app] = real;
+        // The write lands, but EasyArr never hears back: still EasyArr's value.
+        w.timeoutAfter = write;
+        expect((await run('run', de)).failed).toMatchObject([{ error: { code: 'timeout' } }]);
+        for (const p of [de, fr]) expect((await run('run', p)).failed).toEqual([]);
+        expect(metadata(w)).toEqual(all('fr-FR'));
+        expect(subtitles(w)).toEqual([[1, 'French', 'fr']]);
+      }
+    });
+
+    describe('installs set up by an older version', () => {
+      it('follow the next change when nothing was changed by hand', async () => {
+        const { world: w, store, run } = setup();
+        await run('run', en);
+        asOldVersion(store);
+        expect(await run('run', en)).toMatchObject({ failed: [], changes: 0 });
+        expect((await run('run', de)).failed).toEqual([]);
+        expect(metadata(w)).toEqual(all('de-DE'));
+        expect(subtitles(w)).toEqual([[1, 'German', 'de']]);
+      });
+
+      it('keep what differs from the languages EasyArr set up', async () => {
+        const { world: w, store, run } = setup();
+        await run('run', en);
+        asOldVersion(store);
+        options(w, 'Shows')['PreferredMetadataLanguage'] = 'it';
+        (w.bz.profiles[0] as Json)['cutoff'] = 65535;
+        for (const p of [en, de]) expect((await run('run', p)).failed).toEqual([]);
+        expect(metadata(w)).toEqual({ Movies: 'de-DE', Shows: 'it-US', Music: 'de-DE' });
+        expect(subtitles(w)).toEqual([[1, 'English', 'en']]);
+      });
+
+      it('keep a value that may be the workaround for this bug', async () => {
+        const { world: w, store, run } = setup();
+        await run('run', en);
+        asOldVersion(store);
+        // en → de in the old version did not reach the apps, so the user set German there too.
+        store.applied.push('bazarr.languageProfile:de', 'jellyfin.languages:original,en|de');
+        w.bz.profiles = [{ ...languageProfile(1, 'German', ['de']), originalFormat: 0 }];
+        for (const l of w.jf.libs)
+          Object.assign(l['LibraryOptions'] as Json, {
+            PreferredMetadataLanguage: 'de',
+            MetadataCountryCode: 'DE',
+          });
+        for (const p of [de, fr]) expect((await run('run', p)).failed).toEqual([]);
+        expect(metadata(w)).toEqual(all('de-DE'));
+        expect(subtitles(w)).toEqual([[1, 'German', 'de']]);
+      });
+
+      it('keep everything when keys from before D-100 hide earlier language changes', async () => {
+        const { world: w, store, run } = setup();
+        await run('run', en);
+        asOldVersion(store);
+        store.applied.push('bazarr.languageProfile');
+        expect((await run('run', de)).failed).toEqual([]);
+        expect(metadata(w)).toEqual(all('en-US'));
+        expect(subtitles(w)).toEqual([[1, 'English', 'en']]);
+      });
     });
   });
 

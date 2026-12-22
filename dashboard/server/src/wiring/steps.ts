@@ -1,6 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { containerName, type ServiceId } from '@easyarr/shared';
+import {
+  containerName,
+  languageCountry,
+  primaryLanguage,
+  type LanguageCode,
+  type MediaLanguage,
+  type ServiceId,
+} from '@easyarr/shared';
 import type { StepContext, WiringPlan, WiringStep } from './engine.js';
 import { forceProwlarrSync } from '../backup/native.js';
 import { ServiceError } from './http.js';
@@ -11,7 +18,7 @@ import {
   RADARR_ANY_LANGUAGE,
   sameSpecifications,
 } from './languages.js';
-import { BazarrClient, languageProfile } from './services/bazarr.js';
+import { BazarrClient, languageProfile, profileValue } from './services/bazarr.js';
 import { CleanuparrApi, type CleanuparrArr } from './services/cleanuparr.js';
 import {
   hardwareAcceleration,
@@ -672,7 +679,22 @@ export function buildSteps(deps: StepDeps): {
     },
   });
 
+  /**
+   * The language lists EasyArr applied, oldest first, read from once()'s keys: the only trace of what
+   * versions before #7 wrote. Empty when a key from before D-100 (it named no languages) shows that
+   * older changes may be missing: then nobody can tell who set a value, and it stays.
+   */
+  const appliedLanguages = (ctx: StepContext, prefix: string) =>
+    ctx.applied('bazarr.languageProfile') ? [] : ctx.appliedAfter(prefix);
+
   // --- Bazarr -----------------------------------------------------------------------------------
+
+  /** Subtitles in these languages, best first. No languages = a profile that asks for none. */
+  const subtitleProfile = (profileId: number, codes: readonly string[]) => {
+    const names = new Intl.DisplayNames(['en'], { type: 'language' });
+    const name = codes.map((c) => names.of(c) ?? c).join(', ') || 'No subtitles';
+    return languageProfile(profileId, name, codes);
+  };
 
   const bazarrSetup: WiringStep = {
     id: 'bazarr.setup',
@@ -689,18 +711,46 @@ export function buildSteps(deps: StepDeps): {
       // the language list, so a library or languages chosen later still get set up (D-100).
       // The default profile must exist before Sonarr/Radarr are switched on (first sync assigns it).
       const codes = ctx.plan.subtitles.map((l) => l.code);
+      const own = {
+        key: 'bazarr.languageprofile',
+        kind: 'languageprofile',
+        name: 'Subtitle languages',
+      };
+      const profiles = await b.languageProfiles();
+      if (!ctx.entry(own.key) && profiles[0]) {
+        // Not recorded yet: EasyArr's if it is exactly what an older version wrote, else the user's.
+        const first = appliedLanguages(ctx, 'bazarr.languageProfile:')[0];
+        const written = first && profileValue(subtitleProfile(1, first.split(',')));
+        const mine = profiles.find((p) => profileValue(p) === written);
+        await ctx.record(
+          { ...own, ...(written ? { written } : {}) },
+          String((mine ?? profiles[0]).profileId),
+          !mine,
+        );
+      }
+      const mine = profiles.find((p) => String(p.profileId) === ctx.entry(own.key)?.id);
+      if (mine) {
+        // Same id, so movies, shows and the default setting keep pointing at it.
+        const next = subtitleProfile(mine.profileId, codes);
+        await ctx.follow(own.key, profileValue(mine), profileValue(next), async () => {
+          const enabled = new Set([...(await b.enabledLanguages()), ...codes]);
+          await b.saveSettings([
+            ...[...enabled].map((c): [string, string] => ['languages-enabled', c]),
+            ['languages-profiles', JSON.stringify(profiles.map((p) => (p === mine ? next : p)))],
+          ]);
+        });
+      }
       let created = false;
       // No subtitle languages → no profile, no subtitles; nothing is marked, so adding some works.
       if (codes.length > 0) {
         created = await ctx.once(`bazarr.languageProfile:${codes.join(',')}`, async () => {
-          if ((await b.languageProfiles()).length > 0) return false; // never replace the user's
-          const names = new Intl.DisplayNames(['en'], { type: 'language' });
-          const name = codes.map((c) => names.of(c) ?? c).join(', ');
-          // Subtitles in the chosen languages, best first.
+          if (profiles.length > 0) return false; // never replace the user's
+          const profile = subtitleProfile(1, codes);
           await b.saveSettings([
             ...codes.map((c): [string, string] => ['languages-enabled', c]),
-            ['languages-profiles', JSON.stringify([languageProfile(1, name, codes)])],
+            ['languages-profiles', JSON.stringify([profile])],
           ]);
+          await ctx.record({ ...own, written: profileValue(profile) }, '1', false);
           return true;
         });
       }
@@ -767,6 +817,23 @@ export function buildSteps(deps: StepDeps): {
     return apiKey;
   };
 
+  const metadataValue = (language?: string | null, country?: string | null) =>
+    `${language ?? ''}-${country ?? ''}`;
+  /** The metadata language EasyArr derived from a "jellyfin.languages:<audio>|<subtitles>" key. */
+  const metadataOfKey = (lists: string) => {
+    const [audio = [], subtitles = []] = lists.split('|').map((l) =>
+      l
+        .split(',')
+        .filter(Boolean)
+        .map((code) => ({ code })),
+    );
+    const language = primaryLanguage(
+      audio as { code: MediaLanguage }[],
+      subtitles as { code: LanguageCode }[],
+    );
+    return metadataValue(language, languageCountry(language));
+  };
+
   const jellyfinSetup: WiringStep = {
     id: 'jellyfin.setup',
     service: 'jellyfin',
@@ -775,12 +842,16 @@ export function buildSteps(deps: StepDeps): {
     async run(ctx) {
       const apiKey = await jellyfinKey(ctx);
       const j = jellyfin();
+      const metadata = metadataValue(ctx.plan.language, ctx.plan.country);
+      const before = appliedLanguages(ctx, 'jellyfin.languages:').map(metadataOfKey);
       for (const l of libsFor(ctx.plan)) {
         const path = `/data/media/${l.category}`;
-        await ctx.resource({
-          key: `jellyfin.library.${l.category}`,
+        const key = `jellyfin.library.${l.category}`;
+        const id = await ctx.resource({
+          key,
           kind: 'library',
           name: l.name,
+          written: metadata,
           exists: async (id) => (await j.libraries(apiKey)).some((f) => f.ItemId === id),
           find: async () => (await j.libraryByPath(apiKey, path))?.ItemId ?? null,
           create: async () => {
@@ -798,6 +869,25 @@ export function buildSteps(deps: StepDeps): {
             return made.ItemId;
           },
         });
+        const options = (await j.libraries(apiKey)).find((f) => f.ItemId === id)?.LibraryOptions;
+        if (!id || !options) continue;
+        const current = metadataValue(
+          options.PreferredMetadataLanguage,
+          options.MetadataCountryCode,
+        );
+        await ctx.follow(
+          key,
+          current,
+          metadata,
+          () =>
+            j.setLibraryOptions(apiKey, id, {
+              ...options,
+              PreferredMetadataLanguage: ctx.plan.language,
+              MetadataCountryCode: ctx.plan.country,
+            }),
+          // An older version's library: EasyArr's value if the language never changed since.
+          before.length > 0 && before.every((v) => v === current),
+        );
       }
       // Preferred audio + subtitle language on the owner's account. Re-applied only when the
       // wizard's list changes, so a choice made in Jellyfin later stays.

@@ -18,6 +18,47 @@ export const FAKE_USENET_HOST = 'news.example.com';
 /** A tiny poster for the fake Jellyfin (served with an image content type). */
 export const FAKE_POSTER_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"><rect width="2" height="3" fill="#357"/></svg>';
+
+/** GET /Library/VirtualFolders → LibraryOptions of a new library, captured from Jellyfin 12.4. */
+const JELLYFIN_LIBRARY_OPTIONS: Json = {
+  Enabled: true,
+  EnablePhotos: true,
+  EnableRealtimeMonitor: false,
+  EnableLUFSScan: false,
+  EnableChapterImageExtraction: false,
+  ExtractChapterImagesDuringLibraryScan: false,
+  EnableTrickplayImageExtraction: false,
+  ExtractTrickplayImagesDuringLibraryScan: false,
+  PathInfos: [],
+  SaveLocalMetadata: false,
+  EnableInternetProviders: false,
+  EnableAutomaticSeriesGrouping: true,
+  EnableEmbeddedTitles: false,
+  EnableEmbeddedExtrasTitles: false,
+  EnableEmbeddedEpisodeInfos: false,
+  AutomaticRefreshIntervalDays: 0,
+  SeasonZeroDisplayName: 'Specials',
+  DisabledLocalMetadataReaders: [],
+  DisabledSubtitleFetchers: [],
+  SubtitleFetcherOrder: [],
+  DisabledMediaSegmentProviders: [],
+  MediaSegmentProviderOrder: [],
+  SkipSubtitlesIfEmbeddedSubtitlesPresent: false,
+  SkipSubtitlesIfAudioTrackMatches: true,
+  RequirePerfectSubtitleMatch: true,
+  SaveSubtitlesWithMedia: true,
+  SaveLyricsWithMedia: false,
+  SaveTrickplayWithMedia: false,
+  DisabledLyricFetchers: [],
+  LyricFetcherOrder: [],
+  PreferNonstandardArtistsTag: false,
+  UseCustomTagDelimiters: false,
+  CustomTagDelimiters: ['/', '|', ';', '\\'],
+  DelimiterWhitelist: [],
+  AutomaticallyAddToCollection: false,
+  AllowEmbeddedSubtitles: 'AllowAll',
+  TypeOptions: [],
+};
 type Handler = (
   m: string,
   path: string,
@@ -563,6 +604,8 @@ export class World {
   /** RecyclarrFiles' `.easyarr/sync-pending` marker (D-101). */
   recyclarrPending = false;
   calls: string[] = [];
+  /** "METHOD host/path" whose next request lands in the app but answers too late (timeout). */
+  timeoutAfter: string | null = null;
 
   fetch: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -601,6 +644,10 @@ export class World {
       404,
       `no fake for ${m} ${url}`,
     ];
+    if (this.timeoutAfter === this.calls.at(-1)) {
+      this.timeoutAfter = null;
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    }
     const [status, data] = r;
     const headers = new Headers();
     if (host === 'jellyseerr' && url.pathname === '/api/v1/auth/jellyfin' && status === 200)
@@ -719,6 +766,14 @@ export class World {
     if (h.get('x-api-key') !== this.keys['bazarr']) return [401, ''];
     if (p === '/system/status') return [200, { data: { bazarr_version: '1.5.3' } }];
     if (p === '/system/languages/profiles') return [200, this.bz.profiles];
+    // Every language Bazarr knows, sorted by name (api/system/languages.py; a few of 180+ here).
+    if (p === '/system/languages')
+      return [
+        200,
+        Object.entries({ en: 'English', fr: 'French', de: 'German', it: 'Italian' }).map(
+          ([code2, name]) => ({ name, code2, enabled: this.bz.enabled.includes(code2) }),
+        ),
+      ];
     // "Wanted" = items still missing a subtitle of their profile (Bazarr 1.6 api/*/wanted.py).
     if (p === '/movies/wanted' || p === '/episodes/wanted') {
       const data = p === '/movies/wanted' ? this.bz.wantedMovies : this.bz.wantedEpisodes;
@@ -730,7 +785,12 @@ export class World {
       if (enabled.length > 0) this.bz.enabled = enabled;
       for (const [k, v] of body as URLSearchParams) {
         this.bz.settings[k] = v;
-        if (k === 'languages-profiles') this.bz.profiles = JSON.parse(v) as Json[];
+        // Replaces the whole list; originalFormat is stored as an integer (api/system/settings.py).
+        if (k === 'languages-profiles')
+          this.bz.profiles = (JSON.parse(v) as Json[]).map((x) => ({
+            ...x,
+            originalFormat: x['originalFormat'] === null ? null : Number(x['originalFormat']),
+          }));
       }
       return [204, undefined];
     }
@@ -849,8 +909,19 @@ export class World {
         Locations: [q.get('paths')],
         CollectionType: q.get('collectionType'),
         ItemId: `lib-${name}`,
-        options: b['LibraryOptions'],
+        LibraryOptions: {
+          ...JELLYFIN_LIBRARY_OPTIONS,
+          ...(b['LibraryOptions'] as Json),
+          PathInfos: [{ Path: q.get('paths') }],
+        },
       });
+      return [204, undefined];
+    }
+    if (path === '/Library/VirtualFolders/LibraryOptions' && m === 'POST') {
+      const lib = this.jf.libs.find((l) => l['ItemId'] === b['Id']);
+      if (!lib) return [404, { title: 'Not Found', status: 404 }];
+      // Replaces the whole object: what the body leaves out falls back to the defaults.
+      lib['LibraryOptions'] = { ...JELLYFIN_LIBRARY_OPTIONS, ...(b['LibraryOptions'] as Json) };
       return [204, undefined];
     }
     if (path === '/System/Configuration/encoding') {
