@@ -78,6 +78,9 @@ Data comes from the API with TanStack Query; the home screen polls `/api/status`
 visible. Every user-facing string is an i18n key in `locales/en.json`. The in-app help renders the
 Markdown in `docs/` (bundled at build time, ordered by `docs/nav.json`, D-077).
 
+Pages load on demand. Put a lazy component inside `LazyBoundary`: it shows the loading state, and it
+offers a reload when a file is gone (an old tab after an update).
+
 ## Setup flow
 
 1. **Install:** umbrelOS starts `init` first. It creates the folders, generates API keys, writes

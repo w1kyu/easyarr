@@ -1,12 +1,11 @@
 import type { VpnTestView } from '@easyarr/shared';
-import { useQuery } from '@tanstack/react-query';
 import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpErrorAlert } from '~/features/support/ai-help';
 import { WhatsThis } from '~/features/docs/whats-this';
-import { VPN_CONFIG_KEY, VpnSetup } from '~/features/vpn/vpn-setup';
-import { api } from '~/lib/api';
+import { useVpnConfig } from '~/features/vpn/vpn-api';
+import { VpnSetup } from '~/features/vpn/vpn-setup';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,7 +26,7 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
   const { t } = useTranslation();
   const save = useSaveStep('vpn');
   const errorText = useSaveErrorText();
-  const config = useQuery({ queryKey: VPN_CONFIG_KEY, queryFn: api.vpnConfig });
+  const config = useVpnConfig();
   // undefined = nothing tested in this visit yet → fall back to the saved test result.
   const [tested, setTested] = useState<VpnTestView | null | undefined>(undefined);
   const [confirmSkip, setConfirmSkip] = useState(false);
@@ -87,11 +86,4 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
       </AlertDialog>
     </>
   );
-}
-
-/** The wizard's primary button: "Next" after a passed test, otherwise "Skip for now". */
-export function VpnNextLabel() {
-  const { t } = useTranslation();
-  const config = useQuery({ queryKey: VPN_CONFIG_KEY, queryFn: api.vpnConfig });
-  return <>{t(config.data?.config?.lastTest?.ok ? 'wizard.next' : 'wizard.vpn.skip')}</>;
 }

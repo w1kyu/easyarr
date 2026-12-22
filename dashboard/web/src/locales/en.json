@@ -31,6 +31,8 @@
   "footer.version": "Version {{version}}",
   "notFound.title": "Page not found",
   "notFound.back": "Back to start",
+  "loadFailed.body": "This part of the page couldn't be loaded. EasyArr may have been updated since you opened this tab, or the connection dropped. Reload the page to continue.",
+  "loadFailed.reload": "Reload page",
   "unavailable.title": "{{name}} isn't answering right now",
   "unavailable.body": "It may still be starting (this can take a minute after your Umbrel or EasyArr restarts). Wait a moment and try again.",
   "unavailable.retry": "Try again",

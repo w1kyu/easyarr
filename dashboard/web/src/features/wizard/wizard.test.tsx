@@ -208,7 +208,7 @@ describe('setup wizard', () => {
     next();
 
     await screen.findByRole('heading', { name: 'Create your account' });
-    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'kevin' } });
+    fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'kevin' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'summer-rain7' } });
     fireEvent.change(screen.getByLabelText('Repeat password'), {
       target: { value: 'summer-rain7' },
@@ -311,7 +311,7 @@ describe('setup wizard', () => {
     server.db.completed = ['welcome', 'system'];
     renderAt('/setup/account');
     await screen.findByRole('heading', { name: 'Create your account' });
-    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'k k' } });
+    fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'k k' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password123!' } });
     expect(screen.getByTestId('password-strength').dataset['score']).toBe('1');
     fireEvent.change(screen.getByLabelText('Repeat password'), { target: { value: 'other' } });
@@ -388,7 +388,7 @@ describe('setup wizard', () => {
     doneUntil('usenet', 'usenet');
     renderAt('/setup/usenet');
     await screen.findByRole('heading', { name: 'Your Usenet accounts' });
-    expect(screen.getByTestId('usenet-explainer').textContent).toContain('Provider');
+    expect((await screen.findByTestId('usenet-explainer')).textContent).toContain('Provider');
     next();
     expect(await screen.findByText('Enter the server address from your provider.')).toBeTruthy();
     expect(screen.getByText("Enter the API key from the indexer's website.")).toBeTruthy();

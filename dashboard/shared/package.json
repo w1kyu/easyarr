@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "license": "MIT",
   "description": "Shared types, zod schemas, brand constants and VPN provider catalog.",
   "main": "./dist/index.js",

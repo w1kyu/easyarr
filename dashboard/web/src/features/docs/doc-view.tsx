@@ -30,6 +30,8 @@ export default function DocView({
     queryKey: ['doc', slug],
     queryFn: () => loadDoc(slug),
     staleTime: Infinity,
+    // The page's text is its own chunk: if it can't load, the LazyBoundary around this says so.
+    throwOnError: true,
   });
 
   // Scroll to the section once the page is on screen (also when only the #anchor changes).

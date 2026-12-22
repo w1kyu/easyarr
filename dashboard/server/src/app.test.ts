@@ -52,6 +52,24 @@ describe('http app', () => {
     expect(res.headers['content-type']).toContain('javascript');
   });
 
+  it('caches hashed assets for good, but never index.html or a missing old chunk', async () => {
+    const app = await make();
+    await fs.mkdir(path.join(webDir, 'assets'), { recursive: true });
+    await fs.writeFile(path.join(webDir, 'assets', 'page-abc123.js'), 'export {}');
+    const get = (url: string) => app.inject({ method: 'GET', url });
+    expect((await get('/assets/page-abc123.js')).headers['cache-control']).toBe(
+      'public, max-age=31536000, immutable',
+    );
+    for (const url of ['/', '/index.html', '/settings/backup']) {
+      expect((await get(url)).headers['cache-control']).toBe('public, max-age=0');
+    }
+    // An old tab after an update: a real 404, not index.html with a 200.
+    const gone = await get('/assets/page-old999.js');
+    expect(gone.statusCode).toBe(404);
+    expect(gone.headers['content-type']).toContain('application/json');
+    expect(String(gone.headers['cache-control'])).not.toContain('immutable');
+  });
+
   it('sends security headers without HSTS or upgrade-insecure-requests (Umbrel serves HTTP too)', async () => {
     const app = await make();
     const res = await app.inject({ method: 'GET', url: '/api/health' });

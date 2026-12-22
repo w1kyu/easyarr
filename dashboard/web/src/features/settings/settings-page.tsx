@@ -30,6 +30,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { GlassPanel } from '~/components/glass-panel';
+import { LazyBoundary } from '~/components/lazy-boundary';
 import { BackupSettings } from '~/features/backup/backup-settings';
 import { WhatsThis } from '~/features/docs/whats-this';
 import { useWiringRun, WiringChecklist } from '~/features/wiring/checklist';
@@ -208,7 +209,9 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
 
       {phase === 'edit' ? (
         <>
-          <Form formId={FORM_ID} view={view} onSaved={(next) => void apply(next)} inSettings />
+          <LazyBoundary>
+            <Form formId={FORM_ID} view={view} onSaved={(next) => void apply(next)} inSettings />
+          </LazyBoundary>
           <footer className="flex border-t border-white/8 pt-5">
             <Button
               type="submit"

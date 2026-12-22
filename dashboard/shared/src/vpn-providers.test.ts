@@ -2,17 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { GLUETUN_SERVERS } from './vpn-servers.generated.js';
 import {
   buildVpnEnv,
-  getVpnProvider,
   ipv4Addresses,
   parseWireguardConf,
   pemBody,
-  providerLocations,
-  providerProtocols,
   serializeVpnEnv,
   validateVpnConfig,
   vpnConfigInputSchema,
-  VPN_PROVIDERS,
   type VpnConfigInput,
+} from './vpn-config.js';
+import {
+  getVpnProvider,
+  providerLocations,
+  providerProtocols,
+  VPN_PROVIDERS,
 } from './vpn-providers.js';
 
 // Copied from Gluetun v3.41.3 so a Gluetun bump that changes them fails here:
