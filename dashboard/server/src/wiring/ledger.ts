@@ -37,6 +37,12 @@ export class StateLedgerStore implements LedgerStore {
     });
   }
 
+  forget(keys: string[]): Promise<void> {
+    return this.update((w) => {
+      w.ledger = w.ledger.filter((e) => !keys.includes(e.key));
+    });
+  }
+
   markApplied(key: string): Promise<void> {
     return this.update((w) => {
       if (!w.applied.includes(key)) w.applied.push(key);

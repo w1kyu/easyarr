@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LedgerEntry, WiringRunSummary } from '../state/index.js';
-import { WiringEngine, type LedgerStore, type WiringPlan } from './engine.js';
+import { WiringEngine, type LedgerStore, type WiringNote, type WiringPlan } from './engine.js';
 import { buildSteps } from './steps.js';
 import {
   FAKE_INDEXER_KEY,
@@ -19,6 +19,9 @@ class MemoryLedger implements LedgerStore {
   }
   async upsert(e: LedgerEntry) {
     this.ledger = [...this.ledger.filter((x) => x.key !== e.key), e];
+  }
+  async forget(keys: string[]) {
+    this.ledger = this.ledger.filter((x) => !keys.includes(x.key));
   }
   async markApplied(key: string) {
     if (!this.applied.includes(key)) this.applied.push(key);
@@ -45,6 +48,9 @@ const everything: WiringPlan = {
   gpu: true,
 };
 
+const fieldOf = (x: Json, name: string) =>
+  (x['fields'] as Json[]).find((f) => f['name'] === name)?.['value'];
+
 function setup(world = new World()) {
   const store = new MemoryLedger();
   const { steps, health } = buildSteps(world.deps());
@@ -57,10 +63,12 @@ function setup(world = new World()) {
   });
   const run = async (mode: 'run' | 'repair' = 'run', plan = everything) => {
     const failed: unknown[] = [];
+    const notes: WiringNote[] = [];
     const r = await engine.run(mode, plan, (e) => {
       if (e.type === 'step' && e.state === 'failed') failed.push(e);
+      if (e.type === 'step') notes.push(...(e.notes ?? []));
     });
-    return { ...r, failed };
+    return { ...r, failed, notes };
   };
   return { world, store, run };
 }
@@ -712,6 +720,204 @@ describe('wiring steps', () => {
     expect(store.ledger.find((e) => e.key === 'sabnzbd.server.news')).toMatchObject({
       id: 'my-server',
       adopted: true,
+    });
+  });
+
+  describe('a Usenet server or indexer taken out of the wizard (#5)', () => {
+    const news = usenetPlan.usenetServers[0] as WiringPlan['usenetServers'][number];
+    const geek = usenetPlan.usenetIndexers[0] as WiringPlan['usenetIndexers'][number];
+    const backup = { ...news, id: 'backup', preset: null, host: 'backup.example.com' };
+    const slug = { ...geek, id: 'slug', preset: null, name: 'Slug', url: 'https://slug.example' };
+    const both: WiringPlan = {
+      ...usenetPlan,
+      usenetServers: [news, backup],
+      usenetIndexers: [geek, slug],
+    };
+    const without: WiringPlan = { ...both, usenetServers: [backup], usenetIndexers: [slug] };
+
+    async function wired() {
+      const w = new World();
+      w.usenetSecrets = {
+        servers: { news: FAKE_USENET_PASSWORD, backup: 'backup-password' },
+        indexers: { geek: FAKE_INDEXER_KEY, slug: FAKE_INDEXER_KEY },
+      };
+      const s = setup(w);
+      expect((await s.run('run', both)).failed).toEqual([]);
+      const indexers = w.arr.prowlarr.coll('indexer');
+      return {
+        ...s,
+        w,
+        servers: () => w.sab.servers.map((x) => x['host']),
+        indexers: () => indexers.items.map((x) => x['name']),
+        server: () => w.sab.servers.find((x) => x['host'] === FAKE_USENET_HOST) as Json,
+        indexer: () => indexers.items.find((x) => x['name'] === 'EasyArr – NZBgeek') as Json,
+        keys: () =>
+          s.store.ledger
+            .map((e) => e.key)
+            .filter((k) => /^(sabnzbd\.server|prowlarr\.indexer)\./.test(k)),
+      };
+    }
+
+    it('is removed from SABnzbd and Prowlarr; everything else stays', async () => {
+      const t = await wired();
+      t.w.sab.servers.push({ name: 'mine', host: 'mine.example' });
+      t.w.arr.prowlarr.coll('indexer').add({ name: 'Mine', implementation: 'Newznab', fields: [] });
+      const r = await t.run('run', without);
+      expect(r).toMatchObject({ failed: [], changes: 2 });
+      expect(r.notes).toEqual([
+        { code: 'removed', name: FAKE_USENET_HOST },
+        { code: 'removed', name: 'EasyArr – NZBgeek' },
+      ]);
+      expect(t.servers()).toEqual(['backup.example.com', 'mine.example']);
+      expect(t.indexers()).toEqual(['EasyArr – Slug', 'Mine']);
+      expect(t.keys()).toEqual(['sabnzbd.server.backup', 'prowlarr.indexer.slug']);
+      expect(await t.run('run', without)).toMatchObject({ changes: 0, notes: [] });
+    });
+
+    it.each<[string, (t: Awaited<ReturnType<typeof wired>>) => void]>([
+      [
+        'renamed by hand',
+        (t) => {
+          t.server()['displayname'] = 'My news';
+          t.indexer()['name'] = 'EasyArr – NZBgeek (mine)';
+        },
+      ],
+      [
+        'with a setting changed by hand',
+        (t) => {
+          t.server()['priority'] = 1;
+          const fields = t.indexer()['fields'] as Json[];
+          Object.assign(fields.find((f) => f['name'] === 'vipExpiration') as Json, {
+            value: '2027-01-01',
+          });
+        },
+      ],
+      [
+        'deleted and added again by hand (same name or id)',
+        (t) => {
+          t.server()['username'] = 'someone';
+          t.indexer()['added'] = '2020-01-01T00:00:00Z';
+        },
+      ],
+      [
+        'only adopted by EasyArr',
+        (t) => {
+          t.store.ledger = t.store.ledger.map((e) => ({ ...e, adopted: true }));
+        },
+      ],
+      [
+        'recorded by an EasyArr version without fingerprints',
+        (t) => {
+          t.store.ledger = t.store.ledger.map((e) => ({
+            ...e,
+            target: undefined,
+            fingerprint: undefined,
+          }));
+        },
+      ],
+    ])('stays when it was %s, and is the user’s from then on', async (_name, change) => {
+      const t = await wired();
+      change(t);
+      const before = structuredClone([t.w.sab.servers, t.w.arr.prowlarr.coll('indexer').items]);
+      const r = await t.run('run', without);
+      expect(r).toMatchObject({ failed: [], changes: 0 });
+      expect(r.notes.map((n) => n.code)).toEqual(['kept', 'kept']);
+      expect(await t.run('repair', without)).toMatchObject({ failed: [], notes: [] });
+      expect([t.w.sab.servers, t.w.arr.prowlarr.coll('indexer').items]).toEqual(before);
+      expect(t.keys()).toEqual(['sabnzbd.server.backup', 'prowlarr.indexer.slug']);
+    });
+
+    it('is only forgotten when the user deleted it in the app already', async () => {
+      const t = await wired();
+      t.w.sab.servers = t.w.sab.servers.filter((x) => x !== t.server());
+      t.w.arr.prowlarr.coll('indexer').remove(t.indexer()['id'] as number);
+      expect(await t.run('run', without)).toMatchObject({ failed: [], changes: 0, notes: [] });
+      expect(t.keys()).toEqual(['sabnzbd.server.backup', 'prowlarr.indexer.slug']);
+    });
+
+    it('is removed by the next run when the app was down or refused', async () => {
+      const t = await wired();
+      const real = [t.w.sabnzbd, t.w.arr.prowlarr.handle] as const;
+      t.w.sabnzbd = (m, p, q, b, h) =>
+        q.get('mode') === 'del_config'
+          ? [200, { status: false, error: 'Config is locked' }]
+          : real[0](m, p, q, b, h);
+      t.w.arr.prowlarr.handle = () => [503, ''];
+      const r = await t.run('run', without);
+      expect(r.ok).toBe(false);
+      expect((r.failed as { step: string }[]).map((f) => f.step)).toEqual(
+        expect.arrayContaining(['sabnzbd.setup', 'prowlarr.indexers']),
+      );
+      expect(t.keys()).toHaveLength(4);
+      [t.w.sabnzbd, t.w.arr.prowlarr.handle] = real;
+      expect(await t.run('run', without)).toMatchObject({ failed: [], changes: 2 });
+      expect(t.servers()).toEqual(['backup.example.com']);
+      expect(t.indexers()).toEqual(['EasyArr – Slug']);
+    });
+
+    it('is replaced when its wizard entry now points somewhere else', async () => {
+      const t = await wired();
+      const r = await t.run('run', {
+        ...both,
+        usenetServers: [{ ...news, preset: null, host: 'new.example.com' }, backup],
+        usenetIndexers: [{ ...geek, preset: null, url: 'https://new.example' }, slug],
+      });
+      expect(r).toMatchObject({ failed: [], changes: 4 });
+      expect(t.servers().sort()).toEqual(['backup.example.com', 'new.example.com']);
+      expect(fieldOf(t.indexer(), 'baseUrl')).toBe('https://new.example');
+      expect(t.w.arr.prowlarr.coll('indexer').items).toHaveLength(2);
+    });
+
+    it('is made new with the new login when a new entry has the same host', async () => {
+      const t = await wired();
+      t.w.usenetSecrets.servers = { again: 'new-password', backup: 'backup-password' };
+      await t.run('run', { ...both, usenetServers: [{ ...news, id: 'again' }, backup] });
+      expect(t.w.sab.servers).toHaveLength(2);
+      expect(t.w.sab.passwords[FAKE_USENET_HOST]).toBe('new-password');
+      expect(t.store.ledger.find((e) => e.key === 'sabnzbd.server.again')?.adopted).toBe(false);
+    });
+
+    it('is made new for a second entry that shared it', async () => {
+      const t = await wired();
+      const twin = { ...news, id: 'twin', username: 'twin' };
+      t.w.usenetSecrets.servers['twin'] = 'twin-password';
+      await t.run('run', { ...both, usenetServers: [news, twin, backup] });
+      expect(t.w.sab.servers).toHaveLength(2);
+      const r = await t.run('run', { ...both, usenetServers: [twin, backup] });
+      expect(r.failed).toEqual([]);
+      expect(t.server()).toMatchObject({ username: 'twin' });
+    });
+
+    it('never overwrites a server whose name is taken but whose host the user changed', async () => {
+      const t = await wired();
+      t.server()['host'] = 'eu.example.com';
+      await t.run('run', without);
+      await t.run('run', both);
+      expect(t.servers().sort()).toEqual(['backup.example.com', 'eu.example.com']);
+    });
+
+    it('an older ledger learns what an entry points at, so a replaced server gets added', async () => {
+      const t = await wired();
+      t.store.ledger = t.store.ledger.map((e) => ({
+        ...e,
+        target: undefined,
+        fingerprint: undefined,
+      }));
+      expect((await t.run('run', both)).changes).toBe(0);
+      const moved = { ...news, preset: null, host: 'new.example.com' };
+      const r = await t.run('run', { ...both, usenetServers: [moved, backup] });
+      expect(r.notes).toEqual([{ code: 'kept', name: FAKE_USENET_HOST }]);
+      expect(t.servers()).toContain('new.example.com');
+    });
+
+    it('stays when the lists are empty (unreadable answers) or Usenet is off', async () => {
+      const t = await wired();
+      const empty = { ...both, usenetServers: [], usenetIndexers: [] };
+      await t.run('run', empty);
+      await t.run('run', { ...empty, usenet: false });
+      expect(t.servers()).toHaveLength(2);
+      expect(t.indexers()).toHaveLength(2);
+      expect(t.keys()).toHaveLength(4);
     });
   });
 

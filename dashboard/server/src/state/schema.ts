@@ -41,6 +41,13 @@ export const ledgerEntrySchema = z.object({
   createdAt: z.string(),
   /** true = it existed already (e.g. made by the user) and EasyArr only took note of it. */
   adopted: z.boolean(),
+  /** What the wizard entry pointed at (news server host, indexer URL). Optional: added for #5. */
+  target: z.string().optional(),
+  /**
+   * Hash of the resource right after EasyArr created it: only an unchanged one may be removed.
+   * Optional: missing for adopted resources and in files from before #5 (those are never removed).
+   */
+  fingerprint: z.string().optional(),
 });
 export type LedgerEntry = z.infer<typeof ledgerEntrySchema>;
 

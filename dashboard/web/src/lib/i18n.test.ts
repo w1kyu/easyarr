@@ -144,7 +144,8 @@ describe('en.json', () => {
     for (const s of ['pending', 'waiting', 'running', 'done', 'failed', 'skipped'])
       dynamic.push(`wiring.state.${s}`);
     for (const id of WIRING_STEP_IDS) dynamic.push(`wiring.step.${id}`);
-    for (const c of ['deleted_by_user', 'recreated', 'adopted']) dynamic.push(`wiring.note.${c}`);
+    for (const c of ['deleted_by_user', 'recreated', 'adopted', 'removed', 'kept'])
+      dynamic.push(`wiring.note.${c}`);
     for (const c of [
       'generic',
       'network',

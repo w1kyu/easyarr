@@ -45,6 +45,33 @@ const RENAME_FIELD: Record<string, string> = {
   lidarr: 'renameTracks',
 };
 
+/** Servarr never returns a saved API key (SchemaBuilder.PRIVATE_VALUE). */
+const maskApiKey = (x: Json): Json => {
+  const fields = x['fields'] as Json[] | undefined;
+  if (!fields) return x;
+  return {
+    ...x,
+    fields: fields.map((f) =>
+      f['name'] === 'apiKey' && f['value'] ? { ...f, value: '********' } : f,
+    ),
+  };
+};
+
+/** The rest of a server in SABnzbd 5.1.3's get_config (ConfigServer defaults). */
+const SAB_SERVER_DEFAULTS: Json = {
+  timeout: 60,
+  ssl_ciphers: '',
+  required: 0,
+  optional: 0,
+  pipelining_requests: 2,
+  retention: 0,
+  expire_date: '',
+  quota: '',
+  usage_at_start: 0,
+  priority: 0,
+  notes: '',
+};
+
 export class FakeServarr {
   c: Record<string, Collection> = {};
   config: Record<string, Json> = {
@@ -334,10 +361,21 @@ export class FakeServarr {
       if (key !== FAKE_INDEXER_KEY)
         return [400, [{ propertyName: 'ApiKey', errorMessage: 'Invalid API Key' }]];
       if (id === 'test') return [200, {}];
+      if (this.coll('indexer').items.some((x) => x['name'] === b['name']))
+        return [400, [{ propertyName: 'Name', errorMessage: 'Should be unique' }]];
+      // Fields of a new indexer the client didn't send (Prowlarr 2.7.0 IndexerResource).
+      const added = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+      return [201, this.coll('indexer').add({ downloadClientId: 0, ...b, added })];
     }
     const col = res ? this.c[res] : undefined;
     if (!col) return [404, `unknown ${path}`];
+    if (m === 'GET' && res === 'indexer') return [200, col.items.map(maskApiKey)];
     if (m === 'GET') return [200, col.items];
+    if (m === 'DELETE' && id) {
+      // ProviderControllerBase.DeleteProvider: 200 {} even when the id is gone.
+      col.remove(Number(id));
+      return [200, {}];
+    }
     if (m === 'POST') {
       this.posts.push(res as string);
       const b = body as Json;
@@ -643,16 +681,26 @@ export class World {
       this.sab.servers = [
         ...this.sab.servers.filter((c) => c['name'] !== q.get('name')),
         {
+          ...SAB_SERVER_DEFAULTS,
           name: q.get('name'),
-          host: q.get('host'),
+          displayname: q.get('displayname'),
+          host: q.get('host')?.toLowerCase(),
           port: Number(q.get('port')),
           username: q.get('username'),
           password: '**********',
           connections: Number(q.get('connections')),
+          ssl: Number(q.get('ssl')),
+          ssl_verify: Number(q.get('ssl_verify')),
+          enable: Number(q.get('enable')),
         },
       ];
       this.sab.passwords[q.get('name') ?? ''] = q.get('password') ?? '';
       return [200, { config: {} }];
+    }
+    if (mode === 'del_config' && q.get('section') === 'servers') {
+      // api.py del_from_section: {status:true} even when the server is gone.
+      this.sab.servers = this.sab.servers.filter((c) => c['name'] !== q.get('keyword'));
+      return [200, { status: true }];
     }
     if (mode === 'set_config') {
       this.sab.categories = [

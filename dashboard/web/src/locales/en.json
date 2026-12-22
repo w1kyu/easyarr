@@ -334,6 +334,8 @@
   "wiring.note.deleted_by_user": "\"{{name}}\" was deleted, so EasyArr left it out. Use \"Repair connections\" to put it back.",
   "wiring.note.recreated": "\"{{name}}\" was missing and has been put back.",
   "wiring.note.adopted": "\"{{name}}\" was already there — EasyArr uses it.",
+  "wiring.note.removed": "\"{{name}}\" was removed because you took it out of the setup.",
+  "wiring.note.kept": "\"{{name}}\" is no longer in the setup, but EasyArr left it in the app: you may have added or changed it there yourself. Delete it in the app if you don't need it.",
   "wiring.problem.jellyfinOtherAccount": "Jellyfin was already set up with a different account. Sign in to Jellyfin and create a user with your EasyArr name and password (as administrator), then try again.",
   "wiring.error.generic": "Something went wrong. Please try again.",
   "wiring.error.network": "EasyArr isn't answering. Check that the app is running and try again.",
