@@ -387,6 +387,9 @@ on app start (silently, "add missing only"), and on "Repair connections".
 - **Never overwrite user changes:** if a ledger resource exists but differs, leave it.
 - **Respect deletions:** if a ledger resource is missing, assume the user deleted it → do not recreate
   automatically; "Repair connections" (explicit) recreates it.
+- **Remove only what is ours:** a Usenet server or indexer taken out of the wizard (or replaced there)
+  is deleted from SABnzbd/Prowlarr only if the ledger proves EasyArr created it and it is unchanged
+  since. In any other case it stays, with a note.
 - **Ordered + dependency-aware:** wait for each service's health endpoint with timeout + backoff.
 - Every step reports progress events (for the live checklist) and a plain-language error.
 - Unit-tested with mocked APIs; integration-tested in CI against real containers.

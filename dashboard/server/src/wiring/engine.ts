@@ -38,7 +38,7 @@ export type StepState = 'pending' | 'waiting' | 'running' | 'done' | 'failed' | 
 
 export interface WiringNote {
   /** web: wiring.note.<code> */
-  code: 'deleted_by_user' | 'recreated' | 'adopted';
+  code: 'deleted_by_user' | 'recreated' | 'adopted' | 'removed' | 'kept';
   /** Name of the resource in the service (e.g. "EasyArr – qBittorrent"). */
   name: string;
 }
@@ -76,6 +76,10 @@ export interface ResourceSpec {
   find(): Promise<string | null>;
   /** Create it → its id. */
   create(): Promise<string>;
+  /** What the wizard entry points at; another target means the entry was replaced (see prune()). */
+  target?: string;
+  /** Hash of everything the user can change on it, or null when it is gone (see prune()). */
+  fingerprint?(id: string): Promise<string | null>;
 }
 
 export interface WiringStep {
@@ -92,6 +96,7 @@ export interface WiringStep {
 export interface LedgerStore {
   read(): Promise<{ ledger: LedgerEntry[]; applied: string[] }>;
   upsert(entry: LedgerEntry): Promise<void>;
+  forget(keys: string[]): Promise<void>;
   markApplied(key: string): Promise<void>;
   finish(summary: WiringRunSummary): Promise<void>;
 }
@@ -124,11 +129,23 @@ export class StepContext {
       name: spec.name,
       createdAt: this.now().toISOString(),
       adopted,
+      ...(spec.target !== undefined ? { target: spec.target } : {}),
     };
     // Persist right away: a crash after create() but before recording would otherwise
     // make the next run treat our own resource as foreign (find() still catches that).
+    await this.save(entry);
+    const fingerprint = adopted ? null : await spec.fingerprint?.(id);
+    if (fingerprint) await this.save({ ...entry, fingerprint });
+  }
+
+  private async save(entry: LedgerEntry): Promise<void> {
     await this.store.upsert(entry);
-    this.snapshot.ledger = [...this.snapshot.ledger.filter((e) => e.key !== spec.key), entry];
+    this.snapshot.ledger = [...this.snapshot.ledger.filter((e) => e.key !== entry.key), entry];
+  }
+
+  private async forget(keys: string[]): Promise<void> {
+    await this.store.forget(keys);
+    this.snapshot.ledger = this.snapshot.ledger.filter((e) => !keys.includes(e.key));
   }
 
   /**
@@ -141,7 +158,13 @@ export class StepContext {
   async resource(spec: ResourceSpec): Promise<string | null> {
     const known = this.entry(spec.key);
     if (known) {
-      if (await spec.exists(known.id)) return known.id;
+      if (await spec.exists(known.id)) {
+        // An entry from before #5: note its target while the wizard and the service still agree.
+        if (spec.target !== undefined && known.target === undefined) {
+          if ((await spec.find()) === known.id) await this.save({ ...known, target: spec.target });
+        }
+        return known.id;
+      }
       if (this.mode !== 'repair') {
         this.notes.push({ code: 'deleted_by_user', name: known.name });
         return null;
@@ -163,6 +186,43 @@ export class StepContext {
     this.changes += 1;
     await this.record(spec, id, false);
     return id;
+  }
+
+  /**
+   * Removes the resources under a key prefix whose wizard entry was removed, or replaced by one
+   * with another target (#5). Only what EasyArr created and nobody changed since is deleted;
+   * anything else stays in the service and is the user's from now on. Call it before resource():
+   * a new entry may need the old one's name.
+   */
+  async prune(
+    prefix: string,
+    wanted: ReadonlyMap<string, string>,
+    service: {
+      fingerprint(id: string): Promise<string | null>;
+      remove(id: string): Promise<void>;
+    },
+  ): Promise<void> {
+    const ours = () => this.snapshot.ledger.filter((e) => e.key.startsWith(prefix));
+    for (const entry of ours()) {
+      if (!this.entry(entry.key)) continue; // went together with an earlier one (same id)
+      const target = wanted.get(entry.key);
+      if (target !== undefined && (entry.target ?? target) === target) continue;
+      const current = await service.fingerprint(entry.id);
+      if (current !== null && !entry.adopted && current === entry.fingerprint) {
+        await service.remove(entry.id);
+        this.changes += 1;
+        this.notes.push({ code: 'removed', name: entry.name });
+        // Another entry may have adopted the same resource: forget it too, so it gets its own.
+        await this.forget(
+          ours()
+            .filter((e) => e.id === entry.id)
+            .map((e) => e.key),
+        );
+        continue;
+      }
+      if (current !== null) this.notes.push({ code: 'kept', name: entry.name });
+      await this.forget([entry.key]);
+    }
   }
 
   /**

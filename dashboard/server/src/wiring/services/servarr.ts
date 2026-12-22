@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { HttpClient, ServiceError } from '../http.js';
 
@@ -136,6 +137,27 @@ export class ServarrClient {
   async createProvider(kind: string, body: Record<string, unknown>): Promise<string> {
     const created = await this.post(`/${kind}`, body, providerSchema);
     return String(created.id);
+  }
+
+  async deleteProvider(kind: string, id: string): Promise<void> {
+    await this.http.json(`${this.api}/${kind}/${id}`, undefined, { method: 'DELETE' });
+  }
+
+  /**
+   * Hash of what a user can change on a Prowlarr indexer (IndexerResourceMapper.ToModel), plus
+   * its creation time (`added`). Null when it is gone. The API key is always masked.
+   */
+  async indexerFingerprint(id: string): Promise<string | null> {
+    const x = (await this.providers('indexer')).find((p) => String(p.id) === id);
+    if (!x) return null;
+    const settings = [
+      ...['name', 'implementation', 'enable', 'redirect', 'priority', 'appProfileId'],
+      ...['downloadClientId', 'tags', 'added'],
+    ].map((k) => [k, x[k]]);
+    const fields = x.fields.map((f) => [f.name, f.value]);
+    return createHash('sha256')
+      .update(JSON.stringify([settings, fields]))
+      .digest('hex');
   }
 
   // --- simple resources ------------------------------------------------------------------------

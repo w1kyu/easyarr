@@ -73,7 +73,7 @@ const post = <T>(url: string, body: unknown) =>
 /** Wiring run events (mirrors dashboard/server/src/wiring/engine.ts → WiringEvent). */
 export type WiringStepState = 'pending' | 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
 export interface WiringNote {
-  code: 'deleted_by_user' | 'recreated' | 'adopted';
+  code: 'deleted_by_user' | 'recreated' | 'adopted' | 'removed' | 'kept';
   name: string;
 }
 export type WiringEvent =

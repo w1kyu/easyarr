@@ -4,7 +4,10 @@ import path from 'node:path';
 import type { SystemInfo } from '@easyarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
+import { stateStore, type LedgerEntry } from '../state/index.js';
+import { Mutex } from '../state/mutex.js';
 import { gpuVendor } from './index.js';
+import { StateLedgerStore } from './ledger.js';
 
 let dir: string;
 beforeEach(async () => {
@@ -52,6 +55,26 @@ describe('/api/wiring', () => {
     });
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({ error: 'wizard_incomplete' });
+  });
+});
+
+describe('StateLedgerStore', () => {
+  it('keeps target and fingerprint in state.json, and forgets only the given keys', async () => {
+    const store = new StateLedgerStore(dir, new Mutex());
+    const entry = (key: string): LedgerEntry => ({
+      key,
+      service: 'sabnzbd',
+      kind: 'server',
+      id: key,
+      name: key,
+      createdAt: '2026-12-22T00:00:00.000Z',
+      adopted: false,
+      target: 'news.example.com',
+      fingerprint: 'abc',
+    });
+    for (const key of ['a', 'b', 'c']) await store.upsert(entry(key));
+    await store.forget(['a', 'c']);
+    expect((await stateStore(dir).load()).value.wiring.ledger).toEqual([entry('b')]);
   });
 });
 

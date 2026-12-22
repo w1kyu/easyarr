@@ -20,6 +20,9 @@ class MemoryLedger implements LedgerStore {
   async upsert(e: LedgerEntry) {
     this.ledger = [...this.ledger.filter((x) => x.key !== e.key), e];
   }
+  async forget(keys: string[]) {
+    this.ledger = this.ledger.filter((x) => !keys.includes(x.key));
+  }
   async markApplied(key: string) {
     if (!this.applied.includes(key)) this.applied.push(key);
   }

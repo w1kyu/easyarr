@@ -100,6 +100,10 @@ what's missing or leaves it alone. Two rules make it safe to run any number of t
   created. A resource the user deleted stays deleted on a normal run; only "Repair connections"
   re-creates it. Settings the user changed in an app are left alone (D-047).
 
+A Usenet server or indexer the user takes out of the wizard is removed from SABnzbd or Prowlarr on
+the next run (`StepContext.prune`). This happens only if EasyArr created it and its settings still
+match the fingerprint in the ledger. Otherwise it stays, and the run says so.
+
 Services that can't be configured through their API get their settings from `init` instead
 (D-049), and Recyclarr only syncs when EasyArr asks (D-048).
 

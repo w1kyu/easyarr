@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { HttpClient, ServiceError } from '../http.js';
 
@@ -120,6 +121,25 @@ export class SabnzbdApi {
       },
       z.unknown(),
       { secret: true },
+    );
+  }
+
+  /**
+   * Hash of all settings of server `name` (GET returns every one, the password as stars), or null
+   * when there is no such server. Renaming it in SABnzbd changes only `displayname`, not `name`.
+   */
+  async serverFingerprint(name: string): Promise<string | null> {
+    const server = (await this.servers()).find((s) => s.name === name);
+    if (!server) return null;
+    const settings = Object.entries(server).sort(([a], [b]) => (a < b ? -1 : 1));
+    return createHash('sha256').update(JSON.stringify(settings)).digest('hex');
+  }
+
+  /** Removes server `name`, applied live (api.py del_from_section; also ok when it is gone). */
+  async deleteServer(name: string): Promise<void> {
+    await this.call(
+      { mode: 'del_config', section: 'servers', keyword: name },
+      z.object({ status: z.literal(true) }),
     );
   }
 

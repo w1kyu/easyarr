@@ -196,16 +196,31 @@ export function buildSteps(deps: StepDeps): {
       }
       // News servers from wizard step 6. SABnzbd names a server after its host by default; a
       // server the user added by hand for the same host is adopted, not duplicated.
-      for (const server of ctx.plan.usenetServers) {
+      const servers = ctx.plan.usenetServers;
+      const serverKey = (id: string) => `sabnzbd.server.${id}`;
+      const fingerprint = (name: string) => s.serverFingerprint(name);
+      // The wizard needs at least one server, so an empty list means "unknown", not "remove all".
+      if (servers.length > 0) {
+        await ctx.prune(
+          serverKey(''),
+          new Map(servers.map((x) => [serverKey(x.id), x.host.toLowerCase()])),
+          { fingerprint, remove: (name) => s.deleteServer(name) },
+        );
+      }
+      for (const server of servers) {
+        const host = server.host.toLowerCase();
         const label = usenetProviderPreset(server.preset)?.name ?? server.host;
         await ctx.resource({
-          key: `sabnzbd.server.${server.id}`,
+          key: serverKey(server.id),
           kind: 'server',
           name: label,
+          target: host,
+          fingerprint,
           exists: async (id) => (await s.servers()).some((x) => x.name === id),
+          // By name too: creating a server under a name that is taken would overwrite that one.
           find: async () =>
             (await s.servers()).find(
-              (x) => (x.host ?? '').toLowerCase() === server.host.toLowerCase(),
+              (x) => (x.host ?? '').toLowerCase() === host || x.name.toLowerCase() === host,
             )?.name ?? null,
           create: async () => {
             const password = await deps.usenetSecret('servers', server.id);
@@ -425,20 +440,31 @@ export function buildSteps(deps: StepDeps): {
     enabled: (p) => p.usenet && p.usenetIndexers.length > 0,
     async run(ctx) {
       const p = await servarr('prowlarr');
-      const sameUrl = (a: unknown, b: string) =>
-        String(a ?? '')
+      const norm = (url: unknown) =>
+        String(url ?? '')
           .replace(/\/+$/, '')
-          .toLowerCase() === b.replace(/\/+$/, '').toLowerCase();
+          .toLowerCase();
+      const indexerKey = (id: string) => `prowlarr.indexer.${id}`;
+      const fingerprint = (id: string) => p.indexerFingerprint(id);
+      // Prowlarr removes a deleted indexer from Sonarr/Radarr/Lidarr itself.
+      await ctx.prune(
+        indexerKey(''),
+        new Map(ctx.plan.usenetIndexers.map((x) => [indexerKey(x.id), norm(x.url)])),
+        { fingerprint, remove: (id) => p.deleteProvider('indexer', id) },
+      );
       for (const x of ctx.plan.usenetIndexers) {
         const name = `EasyArr – ${x.name}`;
         await ctx.resource({
-          key: `prowlarr.indexer.${x.id}`,
+          key: indexerKey(x.id),
           kind: 'indexer',
           name,
+          target: norm(x.url),
+          fingerprint,
           exists: (id) => p.providerExists('indexer', id),
           find: async () => {
             const found = (await p.providers('indexer')).find(
-              (i) => i.implementation === 'Newznab' && sameUrl(fieldValue(i, 'baseUrl'), x.url),
+              (i) =>
+                i.implementation === 'Newznab' && norm(fieldValue(i, 'baseUrl')) === norm(x.url),
             );
             return found ? String(found.id) : null;
           },
