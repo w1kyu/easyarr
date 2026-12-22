@@ -62,6 +62,8 @@ test('Help: search finds a section, opens it there; guides show images and link 
 
 // After an EasyArr update an open tab asks for files of the old build, which the server answers with 404.
 test('an old tab after an update offers a reload, and the reload fixes it', async ({ page }) => {
+  // Remove at the next release: until then the stack's pinned image (v0.1.0) loads everything at once.
+  test.skip(external, 'the pinned image has no pages that load on demand yet');
   await page.goto('/setup/welcome');
   await expect(page.getByRole('button', { name: /Start setup/ })).toBeVisible();
   const oldFile = /\/assets\/(docs-page|doc-view)-[^/]+\.js$/;
