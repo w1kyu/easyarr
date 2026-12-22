@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BookOpen, CircleCheck, ExternalLink, RefreshCw, TriangleAlert } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LazyBoundary } from '~/components/lazy-boundary';
 import { api, ApiError } from '~/lib/api';
 import {
   AlertDialog,
@@ -14,7 +15,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Loading } from '@/components/ui/loading';
 import { cn } from '@/lib/utils';
 import { useIssueText, useSaveErrorText, useSaveStep, type StepFormProps } from '../wizard-api';
 import { HelpErrorAlert } from '~/features/support/ai-help';
@@ -69,9 +69,9 @@ export function IndexersStep({ formId, onSaved }: StepFormProps) {
             )}
             data-testid="indexers-guide"
           >
-            <Suspense fallback={<Loading />}>
+            <LazyBoundary>
               <DocView slug="indexers" onNavigate={() => undefined} />
-            </Suspense>
+            </LazyBoundary>
           </div>
         </aside>
 

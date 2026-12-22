@@ -12,9 +12,11 @@ import {
 } from '@easyarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BookOpen, ExternalLink, FileUp, Plug } from 'lucide-react';
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { lazy, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Field } from '~/components/field';
+import { useVpnConfig, VPN_CONFIG_KEY } from './vpn-api';
+import { LazyBoundary } from '~/components/lazy-boundary';
 import { WhatsThis } from '~/features/docs/whats-this';
 import { api, ApiError } from '~/lib/api';
 import { ErrorAlert } from '@/components/ui/alert';
@@ -30,7 +32,6 @@ import { VpnConnecting, VpnTestResult } from './vpn-result';
 
 const DocView = lazy(() => import('~/features/docs/doc-view'));
 
-export const VPN_CONFIG_KEY = ['vpn-config'] as const;
 export const VPN_STATUS_KEY = ['vpn-status'] as const;
 
 interface FormState {
@@ -77,7 +78,7 @@ export function VpnSetup({
   retestOnOpen?: boolean;
 }) {
   const { t } = useTranslation();
-  const config = useQuery({ queryKey: VPN_CONFIG_KEY, queryFn: api.vpnConfig });
+  const config = useVpnConfig();
   const [provider, setProvider] = useState<VpnProvider | null>(null);
   const [picking, setPicking] = useState(false);
 
@@ -227,7 +228,7 @@ function ProviderSetup({
 
   const busy = save.isPending || phase === 'connecting' || test.isPending;
   const guide = (
-    <Suspense fallback={<Loading />}>
+    <LazyBoundary>
       <DocView
         slug={provider.tutorial}
         onNavigate={(slug, anchor) => {
@@ -238,7 +239,7 @@ function ProviderSetup({
           );
         }}
       />
-    </Suspense>
+    </LazyBoundary>
   );
 
   const outcome = result && phase !== 'connecting' && !test.isPending && (

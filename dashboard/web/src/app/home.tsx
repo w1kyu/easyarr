@@ -1,15 +1,20 @@
 import { SERVICES, type ServiceInfo } from '@easyarr/shared';
 import { CircleCheckBig, TriangleAlert } from 'lucide-react';
+import { lazy } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router';
 import { GlassPanel } from '~/components/glass-panel';
+import { LazyBoundary } from '~/components/lazy-boundary';
 import { ServiceIcon } from '~/components/service-icon';
 import { StatusPill } from '~/components/status-pill';
 import { buttonVariants } from '@/components/ui/button';
 import { Loading } from '@/components/ui/loading';
 import { cn } from '@/lib/utils';
-import { Dashboard } from '~/features/dashboard/dashboard';
 import { useWizard } from '~/features/wizard/wizard-api';
+
+const Dashboard = lazy(() =>
+  import('~/features/dashboard/dashboard').then((m) => ({ default: m.Dashboard })),
+);
 
 function portUrl(port: number): string {
   return `${window.location.protocol}//${window.location.hostname}:${port}`;
@@ -22,7 +27,13 @@ export function Start() {
   // If the API is unreachable, still show the home screen (it links to Jellyfin etc.).
   if (wizard.data?.next) return <Navigate to={`/setup/${wizard.data.next}`} replace />;
   // The API answered: the real dashboard. Unreachable API: the static home (links to Jellyfin etc.).
-  if (wizard.data) return <Dashboard />;
+  if (wizard.data) {
+    return (
+      <LazyBoundary>
+        <Dashboard />
+      </LazyBoundary>
+    );
+  }
   return <Home />;
 }
 

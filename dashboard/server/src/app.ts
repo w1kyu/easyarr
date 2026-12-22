@@ -366,7 +366,16 @@ export async function buildApp({
 
   const hasWeb = existsSync(path.join(config.webDir, 'index.html'));
   if (hasWeb) {
-    await app.register(fastifyStatic, { root: config.webDir, prefix: '/' });
+    await app.register(fastifyStatic, {
+      root: config.webDir,
+      prefix: '/',
+      // Vite puts a content hash in every name under assets/, so those never change. Everything
+      // else (index.html) keeps the default max-age=0: a reload after an update gets the new build.
+      setHeaders: (reply, file) => {
+        if (file.startsWith(path.join(config.webDir, 'assets') + path.sep))
+          void reply.header('cache-control', 'public, max-age=31536000, immutable');
+      },
+    });
   }
 
   app.setNotFoundHandler(async (request, reply) => {

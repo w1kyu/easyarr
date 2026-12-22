@@ -60,6 +60,31 @@ test('Help: search finds a section, opens it there; guides show images and link 
   await expect(page.getByRole('heading', { name: 'How EasyArr works', level: 1 })).toBeVisible();
 });
 
+// After an EasyArr update an open tab asks for files of the old build, which the server answers with 404.
+test('an old tab after an update offers a reload, and the reload fixes it', async ({ page }) => {
+  await page.goto('/setup/welcome');
+  await expect(page.getByRole('button', { name: /Start setup/ })).toBeVisible();
+  const oldFile = /\/assets\/(docs-page|doc-view)-[^/]+\.js$/;
+  await page.route(oldFile, async (route) => {
+    const response = await route.fetch({ url: new URL('/assets/old-build.js', page.url()).href });
+    expect(response.status()).toBe(404);
+    await route.fulfill({ response });
+  });
+
+  // Inside a dialog the step behind it stays.
+  await page.getByRole('button', { name: 'How does it work?' }).click();
+  await expect(page.getByRole('dialog').getByTestId('load-failed')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Welcome to EasyArr' })).toBeVisible();
+
+  await page.getByTestId('help-link').click();
+  await expect(page.getByTestId('load-failed')).toContainText('EasyArr may have been updated');
+  await expect(page).toHaveURL(/\/help$/);
+  await page.unroute(oldFile);
+  await page.getByRole('button', { name: 'Reload page' }).click();
+  await expect(page.getByTestId('docs-search')).toBeVisible();
+});
+
 test('step 1 → 2: system check shows a verdict for every item', async ({ page }) => {
   await page.goto('/setup/welcome');
   await page.getByRole('button', { name: /Start setup/ }).click();

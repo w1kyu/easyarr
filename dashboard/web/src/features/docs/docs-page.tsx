@@ -1,10 +1,10 @@
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { GlassPanel } from '~/components/glass-panel';
+import { LazyBoundary } from '~/components/lazy-boundary';
 import { NotFound } from '~/app/not-found';
-import { Loading } from '@/components/ui/loading';
 import { cn } from '@/lib/utils';
 import { HelpHome } from '~/features/support/help-home';
 import { DOC_SECTIONS, docNeighbours, hasDoc } from './docs';
@@ -54,13 +54,13 @@ export function DocsPage() {
           </Link>
         </div>
         <GlassPanel>
-          <Suspense fallback={<Loading />}>
+          <LazyBoundary>
             <DocView
               slug={slug}
               anchor={anchor}
               onNavigate={(s, a) => void navigate(docHref(s, a))}
             />
-          </Suspense>
+          </LazyBoundary>
         </GlassPanel>
         <PrevNext prev={prev} next={next} />
       </div>

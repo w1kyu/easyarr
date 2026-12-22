@@ -67,7 +67,7 @@ const sources = {
   ),
 };
 const PREFIXES =
-  'wizard|system|account|download|password|docs|home|field|footer|status|stepper|vpn|usenet|indexers|library|finish|wiring';
+  'wizard|system|account|download|password|docs|home|loadFailed|field|footer|status|stepper|vpn|usenet|indexers|library|finish|wiring';
 const literal = new RegExp(`['"\`]((?:${PREFIXES})\\.[A-Za-z0-9_.]+)['"\`]`, 'g');
 
 describe('en.json', () => {

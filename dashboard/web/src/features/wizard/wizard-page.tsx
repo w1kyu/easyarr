@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { GlassPanel } from '~/components/glass-panel';
+import { LazyBoundary } from '~/components/lazy-boundary';
 import { Stepper } from '~/components/stepper';
 import { WhatsThis } from '~/features/docs/whats-this';
 import { ErrorAlert } from '@/components/ui/alert';
@@ -89,12 +90,13 @@ export function WizardPage() {
         </header>
 
         {/* key: a fresh form per step, so state never leaks between steps. */}
-        <Form
-          key={stepId}
-          formId={FORM_ID}
-          view={view}
-          onSaved={(next) => void navigate(pathAfter(next, stepId))}
-        />
+        <LazyBoundary key={stepId}>
+          <Form
+            formId={FORM_ID}
+            view={view}
+            onSaved={(next) => void navigate(pathAfter(next, stepId))}
+          />
+        </LazyBoundary>
 
         <footer className="flex flex-col-reverse gap-2.5 border-t border-white/8 pt-5 sm:flex-row sm:items-center">
           {prev && (

@@ -1,15 +1,19 @@
 import type { WizardStepId } from '@easyarr/shared';
-import type { ComponentType } from 'react';
+import { lazy, type ComponentType } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useVpnConfig } from '~/features/vpn/vpn-api';
 import type { StepFormProps } from './wizard-api';
-import { AccountStep } from './steps/account';
 import { DownloadStep } from './steps/download';
 import { SystemStep } from './steps/system';
-import { VpnNextLabel, VpnStep } from './steps/vpn';
 import { WelcomeStep } from './steps/welcome';
 import { FinishNextLabel, FinishStep } from './steps/finish';
 import { IndexersNextLabel, IndexersStep } from './steps/indexers';
 import { LibraryStep } from './steps/library';
-import { UsenetStep } from './steps/usenet';
+
+// These bring in the animated text field and the VPN server list, so they load when they open.
+const AccountStep = lazy(() => import('./steps/account').then((m) => ({ default: m.AccountStep })));
+const VpnStep = lazy(() => import('./steps/vpn').then((m) => ({ default: m.VpnStep })));
+const UsenetStep = lazy(() => import('./steps/usenet').then((m) => ({ default: m.UsenetStep })));
 
 export interface StepUi {
   /** i18n keys. */
@@ -26,6 +30,13 @@ export interface StepUi {
   wide?: boolean;
   /** The Welcome step offers "Restore from backup" next to "Start setup" (phase 08). */
   offerRestore?: boolean;
+}
+
+/** The wizard's primary button: "Next" after a passed test, otherwise "Skip for now". */
+function VpnNextLabel() {
+  const { t } = useTranslation();
+  const config = useVpnConfig();
+  return <>{t(config.data?.config?.lastTest?.ok ? 'wizard.next' : 'wizard.vpn.skip')}</>;
 }
 
 /**

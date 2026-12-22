@@ -1,9 +1,9 @@
 import { CircleHelp } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LazyBoundary } from '~/components/lazy-boundary';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { DialogCloseButton } from '@/components/ui/dialog-close-button';
-import { Loading } from '@/components/ui/loading';
 import { cn } from '@/lib/utils';
 import { splitDocRef } from './docs';
 
@@ -46,13 +46,13 @@ export function WhatsThis({
         <DialogContent className="max-h-[calc(100dvh-40px)] overflow-y-auto sm:max-w-[640px]">
           <DialogTitle className="sr-only">{t('docs.title')}</DialogTitle>
           <DialogCloseButton className="absolute top-3 right-3 z-10" />
-          <Suspense fallback={<Loading />}>
+          <LazyBoundary>
             <DocView
               slug={current.slug}
               anchor={current.anchor}
               onNavigate={(s, a) => setCurrent({ slug: s, anchor: a ?? null })}
             />
-          </Suspense>
+          </LazyBoundary>
         </DialogContent>
       </Dialog>
     </>
