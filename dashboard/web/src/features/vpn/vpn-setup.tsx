@@ -28,7 +28,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { ProviderPicker } from './provider-picker';
-import { VpnConnecting, VpnTestResult } from './vpn-result';
+import { maybeWrongKey, VpnConnecting, VpnTestResult } from './vpn-result';
 
 const DocView = lazy(() => import('~/features/docs/doc-view'));
 
@@ -227,6 +227,9 @@ function ProviderSetup({
   };
 
   const busy = save.isPending || phase === 'connecting' || test.isPending;
+  /** The hint says "check the key", so the user must be able to send a new one without waiting. */
+  const canRetry =
+    phase === 'connecting' && !save.isPending && !test.isPending && maybeWrongKey(status.data);
   const guide = (
     <LazyBoundary>
       <DocView
@@ -411,7 +414,13 @@ function ProviderSetup({
 
           {errors['form'] && <ErrorAlert description={errors['form']} />}
 
-          <Button type="submit" variant="primary" size="md" disabled={busy} className="self-start">
+          <Button
+            type="submit"
+            variant="primary"
+            size="md"
+            disabled={busy && !canRetry}
+            className="self-start"
+          >
             <Plug className="size-3.5" aria-hidden />
             {save.isPending ? t('wizard.saving') : t('vpn.connect')}
           </Button>
