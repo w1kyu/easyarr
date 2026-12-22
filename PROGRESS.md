@@ -168,6 +168,8 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
 - **#4 (D-108):** JS per first screen, raw: wizard 1067 → 808 kB, dashboard 858, settings 828,
   help 652. In throttled Chromium, settings and help show about 0.5 s sooner; wizard and dashboard
   are unchanged within noise.
+- A separate review of #5 and #7 found 8 points. The code fixes have tests; the remaining limits are
+  written down in D-106, D-107 and SPEC §10.2.
 - Verified facts: Bazarr's `languages-profiles` replaces the whole list, and a deleted profile is
   cleared from its titles. Jellyfin's `POST /Library/VirtualFolders/LibraryOptions` replaces all
   options of the library.

@@ -80,12 +80,20 @@ export function languageProfile(profileId: number, name: string, languages: read
   };
 }
 
-/** A profile's settings in a comparable form (Bazarr stores originalFormat as 0/1). */
-export const profileValue = (p: Record<string, unknown>): string =>
+/**
+ * A profile's settings in a comparable form (Bazarr stores originalFormat as 0/1). Fixed keys, so
+ * one that a Bazarr update adds doesn't look like the user's change.
+ */
+export const profileValue = (p: {
+  items: Record<string, unknown>[];
+  [key: string]: unknown;
+}): string =>
   JSON.stringify([
     p['name'],
     p['cutoff'],
-    p['items'],
+    p.items.map((i) =>
+      ['id', 'language', 'audio_exclude', 'audio_only_include', 'hi', 'forced'].map((k) => i[k]),
+    ),
     p['mustContain'],
     p['mustNotContain'],
     Boolean(p['originalFormat']),

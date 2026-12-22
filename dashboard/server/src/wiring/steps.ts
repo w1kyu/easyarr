@@ -211,7 +211,11 @@ export function buildSteps(deps: StepDeps): {
         await ctx.prune(
           serverKey(''),
           new Map(servers.map((x) => [serverKey(x.id), x.host.toLowerCase()])),
-          { fingerprint, remove: (name) => s.deleteServer(name) },
+          {
+            fingerprint,
+            remove: (name) => s.deleteServer(name),
+            targetOf: (name) => name.toLowerCase(), // create() names a server after its host
+          },
         );
       }
       for (const server of servers) {
@@ -487,6 +491,10 @@ export function buildSteps(deps: StepDeps): {
               );
             const templates = await p.get('/indexer/schema', z.array(indexerTemplateSchema));
             const profiles = await p.get('/appprofile', z.array(z.looseObject({ id: z.number() })));
+            // Names are unique in Prowlarr, and an entry EasyArr had to keep may still have this one.
+            const taken = (await p.providers('indexer')).map((i) => i.name?.toLowerCase());
+            let free = name;
+            for (let n = 2; taken.includes(free.toLowerCase()); n++) free = `${name} (${n})`;
             // Saving makes Prowlarr test the indexer through the VPN; a wrong key or no VPN fails
             // here with Prowlarr's own message (shown in the checklist).
             return p.createProvider(
@@ -494,7 +502,7 @@ export function buildSteps(deps: StepDeps): {
               newznabIndexerBody(
                 templates,
                 usenetIndexerPreset(x.preset)?.name ?? null,
-                { name, url: x.url, apiPath: x.apiPath, apiKey },
+                { name: free, url: x.url, apiPath: x.apiPath, apiKey },
                 profiles[0]?.id ?? 1,
               ),
             );
@@ -746,11 +754,12 @@ export function buildSteps(deps: StepDeps): {
         created = await ctx.once(`bazarr.languageProfile:${codes.join(',')}`, async () => {
           if (profiles.length > 0) return false; // never replace the user's
           const profile = subtitleProfile(1, codes);
+          // Noted first: a save that times out can still land (#7).
+          await ctx.record({ ...own, written: profileValue(profile) }, '1', false);
           await b.saveSettings([
             ...codes.map((c): [string, string] => ['languages-enabled', c]),
             ['languages-profiles', JSON.stringify([profile])],
           ]);
-          await ctx.record({ ...own, written: profileValue(profile) }, '1', false);
           return true;
         });
       }

@@ -35,6 +35,16 @@ const serverParams = (s: SabServer): Record<string, string> => ({
   connections: String(s.connections),
 });
 
+/**
+ * What a user can change on a server (config.py ConfigServer), without the password: it is always
+ * masked. A fixed list, so a setting that a SABnzbd update adds doesn't look like the user's change.
+ */
+const SERVER_SETTINGS = [
+  ...['name', 'displayname', 'host', 'port', 'timeout', 'username', 'connections', 'ssl'],
+  ...['ssl_verify', 'ssl_ciphers', 'enable', 'required', 'optional', 'pipelining_requests'],
+  ...['retention', 'expire_date', 'quota', 'priority', 'notes'],
+];
+
 export class SabnzbdApi {
   private readonly http: HttpClient;
 
@@ -125,13 +135,12 @@ export class SabnzbdApi {
   }
 
   /**
-   * Hash of all settings of server `name` (GET returns every one, the password as stars), or null
-   * when there is no such server. Renaming it in SABnzbd changes only `displayname`, not `name`.
+   * Hash of the settings of server `name`, or null when there is no such server. Renaming it in SABnzbd changes only `displayname`, not `name`.
    */
   async serverFingerprint(name: string): Promise<string | null> {
     const server = (await this.servers()).find((s) => s.name === name);
     if (!server) return null;
-    const settings = Object.entries(server).sort(([a], [b]) => (a < b ? -1 : 1));
+    const settings = SERVER_SETTINGS.map((k) => server[k]);
     return createHash('sha256').update(JSON.stringify(settings)).digest('hex');
   }
 

@@ -526,7 +526,7 @@ describe('restoring', () => {
     expect((await stateStore(b).load()).value).toMatchObject({ backups, requestRetries });
   });
 
-  it("keeps what EasyArr noted about this device's Bazarr, which a restore never replaces (#7)", async () => {
+  it("keeps what EasyArr noted about this device's Bazarr and SABnzbd, which a restore never replaces", async () => {
     const file = await backupFromA();
     const b = path.join(root, 'b');
     await finishedInstall(b);
@@ -541,7 +541,16 @@ describe('restoring', () => {
       adopted: false,
       written: ['german'],
     };
-    await stateStore(b).save({ ...here, wiring: { ...here.wiring, ledger: [profile] } });
+    const server = {
+      ...profile,
+      key: 'sabnzbd.server.news',
+      service: 'sabnzbd',
+      kind: 'server',
+      written: undefined,
+      target: 'news.example.com',
+      fingerprint: 'abc',
+    };
+    await stateStore(b).save({ ...here, wiring: { ...here.wiring, ledger: [profile, server] } });
     const { svc, native } = service(b);
     native.failRestore.add('jellyfin'); // the fallback prunes the ledger a second time
     await svc.saveUpload(file);
@@ -549,8 +558,12 @@ describe('restoring', () => {
       await svc.prepareRestore({ kind: 'upload' }, undefined)
     )(() => undefined);
     const { ledger } = (await stateStore(b).load()).value.wiring;
-    expect(ledger.map((e) => e.key)).toEqual(['sonarr.rootfolder', 'bazarr.languageprofile']);
-    expect(ledger[1]).toEqual(profile);
+    expect(ledger.map((e) => e.key)).toEqual([
+      'sonarr.rootfolder',
+      'bazarr.languageprofile',
+      'sabnzbd.server.news',
+    ]);
+    expect(ledger.slice(1)).toEqual([profile, server]);
   });
 
   it('falls back to setting a service up again when its own backup cannot be restored', async () => {
