@@ -377,7 +377,8 @@ export class BackupService {
     const s = this.settingsFrom(state);
     if (!s.enabled) return false;
     const now = localParts(this.now(), s.timeZone);
-    if (s.lastAuto?.day === now.day) return false;
+    // From the time, not the stored `day`: that one is in the zone saved back then.
+    if (s.lastAuto && localParts(new Date(s.lastAuto.at), s.timeZone).day === now.day) return false;
     if (!s.lastAuto && localParts(new Date(state.createdAt), s.timeZone).day === now.day) {
       return false;
     }

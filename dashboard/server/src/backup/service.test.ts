@@ -481,6 +481,27 @@ describe('restoring', () => {
     if (c.scheduled) expect(await svc.view()).toMatchObject(schedule);
   });
 
+  it('no automatic backup on the day of a restore when the time zone is saved after it', async () => {
+    const file = await backupFromA(); // no backup schedule: the restore day is noted in UTC
+    const b = await freshB();
+    let now = new Date('2026-12-08T21:00:00Z'); // 06:00 on 9 December in Tokyo
+    const { svc } = service(b, { now: () => now });
+    await svc.saveUpload(file);
+    const run = await svc.prepareRestore({ kind: 'upload' }, undefined);
+    expect(await run(() => undefined)).toEqual({ ok: true });
+    const restored = (await stateStore(b).load()).value;
+    const lastRun = { at: now.toISOString(), mode: 'run' as const, ok: true, changes: 9 };
+    await stateStore(b).save({ ...restored, wiring: { ...restored.wiring, lastRun } });
+    // The home screen saves the browser's zone when it first opens (D-094).
+    const zone = { enabled: true, hour: 4, minute: 0, keep: 7, timeZone: 'Asia/Tokyo' };
+    await svc.saveSettings(zone);
+
+    now = new Date('2026-12-08T21:06:00Z');
+    expect(await svc.due()).toBe(false);
+    now = new Date('2026-12-09T19:00:00Z'); // 04:00 on 10 December in Tokyo
+    expect(await svc.due()).toBe(true);
+  });
+
   it('a restore keeps the backup schedule, last backup and request retries of this device', async () => {
     const file = await backupFromA();
     const b = await freshB();

@@ -467,6 +467,16 @@ describe('StuckFinder (D-068)', () => {
       expect(finder.list()).toMatchObject([{ id: 'seerr:request:5', kind: 'requestFailed' }]);
     });
 
+    it('not after "Not now"', async () => {
+      const { finder, data, posts } = make();
+      data.seerrFailed = [failed(5)];
+      await finder.runOnce();
+      await finder.act('seerr:request:5', 'dismiss');
+      data.seerrLogs = seerrFailure(5, LATER, DNS_ERROR);
+      await finder.runOnce();
+      expect(posts).toEqual([]);
+    });
+
     it('waits while the VPN is down, without using up the retry', async () => {
       let up = false;
       const { finder, data, posts } = make({ canReach: async () => up });

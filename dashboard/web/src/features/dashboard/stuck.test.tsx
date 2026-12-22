@@ -89,6 +89,21 @@ describe('Needs your attention (D-068)', () => {
     );
   });
 
+  it('announces that an offer is gone', async () => {
+    renderList([item({})]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ result: 'changed' }), {
+            headers: { 'content-type': 'application/json' },
+          }),
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Download in English' }));
+    expect(liveRegions(await screen.findByText(/Something changed since/))).toHaveLength(1);
+  });
+
   it('shows nothing when nothing is stuck', () => {
     renderList([]);
     expect(screen.queryByRole('heading', { name: /Needs your attention/ })).toBeNull();

@@ -547,12 +547,13 @@ export class StuckFinder {
       '/settings/logs?filter=warn&take=200',
     );
     for (const r of failed) {
+      const id = `seerr:request:${String(r['id'])}`;
+      if ((this.dismissed.get(id) ?? 0) >= this.now()) continue;
       const at = networkFailureAt(log.results ?? [], Number(r['id']));
       if (at === null || this.now() - at < REQUEST_RETRY_AFTER_MS) continue;
       // Noted before it is sent, so a crash in between can't cause a second one. With the creation
       // time, because a new Seerr counts its ids from 1 again.
       if (!(await this.deps.claimRetry(`${String(r['id'])}@${String(r['createdAt'])}`))) continue;
-      const id = `seerr:request:${String(r['id'])}`;
       this.deps.log?.info({ id }, 'sending a request again after a network error');
       await this.act(id, 'retry');
     }
