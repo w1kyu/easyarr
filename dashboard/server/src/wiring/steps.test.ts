@@ -292,6 +292,15 @@ describe('wiring steps', () => {
     expect(world.keys['jellyseerr']).toBe('seerr-key');
   });
 
+  it('uses a Seerr session only after the sign-in answer has ended (D-128)', async () => {
+    const { world, run } = setup();
+    await run();
+    // secrets.json was lost: Seerr is set up already, so there is one sign-in and no second try.
+    delete world.keys['jellyseerr'];
+    expect((await run()).failed).toEqual([]);
+    expect(world.keys['jellyseerr']).toBe('seerr-key');
+  });
+
   it('gives up on Seerr after four more sign-ins', async () => {
     const world = new World();
     world.seerr.refuseSessions = 5;
