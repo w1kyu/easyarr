@@ -146,7 +146,7 @@ export function WiringChecklist({ rows }: { rows: StepRow[] }) {
           {row.error && (
             <div className="flex flex-col gap-1 ps-9">
               <p className="text-13 leading-relaxed text-red-200">{problem(row)}</p>
-              <details className="text-12 text-white/45">
+              <details className="text-12 text-white/60">
                 <summary className="cursor-pointer select-none">{t('wiring.details')}</summary>
                 <code className="mt-1 block rounded-8 bg-black/30 p-2 break-all whitespace-pre-wrap select-text">
                   {[row.error.message, ...row.error.details].join('\n')}

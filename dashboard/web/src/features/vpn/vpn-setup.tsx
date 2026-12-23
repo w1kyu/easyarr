@@ -415,7 +415,7 @@ function ProviderSetup({
                 />
               )}
               {errors['portForwarding'] && (
-                <p role="alert" className="text-13 text-destructive2-lightest">
+                <p role="alert" className="text-13 text-red-300">
                   {errors['portForwarding']}
                 </p>
               )}
@@ -500,7 +500,7 @@ function LocationSelect({
         ))}
       </select>
       {error && (
-        <p id={`${id}-error`} role="alert" className="px-[5px] text-13 text-destructive2-lightest">
+        <p id={`${id}-error`} role="alert" className="px-[5px] text-13 text-red-300">
           {error}
         </p>
       )}
@@ -569,11 +569,7 @@ function VpnField({
           {hint}
         </p>
         {error && (
-          <p
-            id={`${fieldId}-error`}
-            role="alert"
-            className="px-[5px] text-13 text-destructive2-lightest"
-          >
+          <p id={`${fieldId}-error`} role="alert" className="px-[5px] text-13 text-red-300">
             {error}
           </p>
         )}

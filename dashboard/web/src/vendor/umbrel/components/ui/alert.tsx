@@ -24,7 +24,7 @@ export function ErrorAlert({
 		<div
 			role='alert'
 			className={cn(
-				'flex items-center gap-2 rounded-8 bg-[#3C1C1C] p-2.5 text-13 leading-tight -tracking-2 text-[#FF3434]',
+				'flex items-center gap-2 rounded-8 bg-[#3C1C1C] p-2.5 text-13 leading-tight -tracking-2 text-red-300',
 				selectable && 'select-text',
 				className,
 			)}

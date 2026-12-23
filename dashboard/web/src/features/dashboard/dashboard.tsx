@@ -478,7 +478,7 @@ function Recent({ items }: { items: RecentItem[] | null }) {
                   <p className="truncate text-13 font-medium" title={item.name}>
                     {item.name}
                   </p>
-                  <p className="-mt-1 text-12 text-white/45">
+                  <p className="-mt-1 text-12 text-white/60">
                     {[t(`dash.recent.type.${item.type}`), item.year].filter(Boolean).join(' · ')}
                   </p>
                 </a>
@@ -602,7 +602,7 @@ function ServiceTile({ s }: { s: ServiceStatus }) {
             label={t(`dash.service.state.${s.state}`)}
           />
           {s.version && (
-            <span className="text-11 text-white/45">
+            <span className="text-11 text-white/60">
               {t('dash.service.version', { version: s.version })}
             </span>
           )}
@@ -684,7 +684,7 @@ function VpnDetails({ view }: { view: StatusView }) {
 
 export function SectionTitle({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <h2 id={id} className="mb-2.5 px-1 text-13 font-semibold tracking-wide text-white/50 uppercase">
+    <h2 id={id} className="mb-2.5 px-1 text-13 font-semibold tracking-wide text-white/60 uppercase">
       {children}
     </h2>
   );

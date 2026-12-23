@@ -53,7 +53,7 @@ export function Layout() {
           <Outlet />
         )}
       </main>
-      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-6 text-12 text-white/40 md:px-8">
+      <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-6 text-12 text-white/60 md:px-8">
         {health.data && <span>{t('footer.version', { version: health.data.version })}</span>}
         <a
           className="underline-offset-4 hover:text-white/70 hover:underline"

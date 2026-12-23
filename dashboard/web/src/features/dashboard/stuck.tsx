@@ -118,7 +118,7 @@ function StuckRow({ item }: { item: StuckItem }) {
             {t(`stuck.${item.kind}.body`, vars)}
           </p>
           {offer && offer.seeders !== null && (
-            <p className="text-12 text-white/45">{t('stuck.seeders', { count: offer.seeders })}</p>
+            <p className="text-12 text-white/60">{t('stuck.seeders', { count: offer.seeders })}</p>
           )}
           {changed && (
             <p role="status" className="text-12 text-amber-200">

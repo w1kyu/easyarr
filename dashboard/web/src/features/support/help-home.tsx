@@ -95,7 +95,7 @@ export function HelpHome() {
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
           {DOC_SECTIONS.map((section) => (
             <div key={section.id} className="flex flex-col gap-1.5">
-              <h4 className="text-12 font-semibold tracking-wide text-white/45 uppercase">
+              <h4 className="text-12 font-semibold tracking-wide text-white/60 uppercase">
                 {t(`docs.section.${section.id}`)}
               </h4>
               <ul className="flex flex-col gap-1">

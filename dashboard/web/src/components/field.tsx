@@ -59,7 +59,7 @@ export function Field({
         </div>
       )}
       {error && (
-        <p id={`${id}-error`} role="alert" className="px-[5px] text-13 text-destructive2-lightest">
+        <p id={`${id}-error`} role="alert" className="px-[5px] text-13 text-red-300">
           {error}
         </p>
       )}

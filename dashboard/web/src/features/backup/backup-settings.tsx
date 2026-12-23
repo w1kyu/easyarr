@@ -315,7 +315,7 @@ function FileList({
           <li key={f.name} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-14">{formatDate(f.createdAt, i18n.language)}</span>
-              <span className="truncate text-12 text-white/45">
+              <span className="truncate text-12 text-white/60">
                 {formatSize(f.size, i18n.language)} · {f.name}
               </span>
             </div>

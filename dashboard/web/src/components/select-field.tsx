@@ -33,7 +33,7 @@ export function SelectField({
       </select>
       {hint && <div className="px-[5px] text-12 text-white/50">{hint}</div>}
       {error && (
-        <p role="alert" className="px-[5px] text-13 text-destructive2-lightest">
+        <p role="alert" className="px-[5px] text-13 text-red-300">
           {error}
         </p>
       )}
