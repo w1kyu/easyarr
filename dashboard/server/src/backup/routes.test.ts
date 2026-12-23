@@ -26,6 +26,25 @@ const make = () =>
   });
 
 describe('/api/backup', () => {
+  it('deletes a stored backup with the request the web app sends (no body, no content type)', async () => {
+    const app = await make();
+    const name = 'easyarr-auto-2026-12-01-0300.easyarr';
+    await fs.mkdir(path.join(dir, 'backups'), { recursive: true });
+    await fs.writeFile(path.join(dir, 'backups', name), 'x');
+    const url = `/api/backup/files/${name}`;
+    // A DELETE that brings a body still has to be JSON.
+    const text = await app.inject({
+      method: 'DELETE',
+      url,
+      headers: { 'content-type': 'text/plain' },
+      payload: 'x',
+    });
+    expect(text.statusCode).toBe(415);
+    const res = await app.inject({ method: 'DELETE', url });
+    expect(res.statusCode).toBe(200);
+    expect(await fs.readdir(path.join(dir, 'backups'))).not.toContain(name);
+  });
+
   it('downloads a backup as a file and takes it back as an upload', async () => {
     const app = await make();
     const res = await app.inject({
