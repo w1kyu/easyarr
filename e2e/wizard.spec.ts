@@ -216,6 +216,7 @@ test('step 5 (stack): skipping keeps the kill switch closed and goes on', async 
 });
 
 test('step 7: no search sites yet → "Do this later" explains what that means', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/setup/indexers');
   await expect(page.getByText('Step 6 of 8')).toBeVisible();
   await expect(page.getByTestId('indexers-guide')).toContainText('Add Indexer');
@@ -225,6 +226,10 @@ test('step 7: no search sites yet → "Do this later" explains what that means',
   await expect(dialog.getByText(/can't find anything to download/)).toBeVisible();
   await dialog.getByRole('button', { name: /Continue/ }).click();
   await expect(page).toHaveURL(/\/setup\/library$/);
+  // The next step opens at its title, not at the button that opened the question.
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'What do you want?' })).toBeFocused();
+  expect(await page.evaluate('window.scrollY')).toBe(0);
 });
 
 test('step 8: defaults are all libraries, English, Balanced', async ({ page }) => {
