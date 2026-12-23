@@ -29,6 +29,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import {
   useIssueText,
+  useFocusFirstError,
   useSaveErrorText,
   useSaveStep,
   type FieldErrors,
@@ -125,6 +126,7 @@ export function UsenetStep({ formId, view, onSaved }: StepFormProps) {
     saved?.indexers.map((x) => ({ ...x, apiKey: '' })) ?? [emptyIndexer()],
   );
   const [errors, setErrors] = useState<FieldErrors>({});
+  const formRef = useFocusFirstError(errors);
 
   const toErrors = (issues: { path: string; message: string }[]) => {
     const out: FieldErrors = {};
@@ -158,6 +160,7 @@ export function UsenetStep({ formId, view, onSaved }: StepFormProps) {
 
   return (
     <form
+      ref={formRef}
       id={formId}
       className="flex flex-col gap-6"
       noValidate

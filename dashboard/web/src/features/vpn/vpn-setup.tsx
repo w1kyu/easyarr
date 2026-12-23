@@ -19,7 +19,7 @@ import { useVpnConfig, VPN_CONFIG_KEY } from './vpn-api';
 import { LazyBoundary } from '~/components/lazy-boundary';
 import { WhatsThis } from '~/features/docs/whats-this';
 import { api, ApiError } from '~/lib/api';
-import { useSaveErrorText } from '~/features/wizard/wizard-api';
+import { useFocusFirstError, useSaveErrorText } from '~/features/wizard/wizard-api';
 import { ErrorAlert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -128,6 +128,7 @@ function ProviderSetup({
   const client = useQueryClient();
   const [form, setForm] = useState<FormState>(() => initialForm(provider, saved));
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
+  const formRef = useFocusFirstError(errors);
   const [phase, setPhase] = useState<'edit' | 'connecting' | 'done'>(
     retestOnOpen ? 'connecting' : 'edit',
   );
@@ -317,6 +318,7 @@ function ProviderSetup({
         </aside>
 
         <form
+          ref={formRef}
           className="flex flex-col gap-4"
           noValidate
           onSubmit={(e) => {
@@ -400,7 +402,9 @@ function ProviderSetup({
                 />
               )}
               {errors['portForwarding'] && (
-                <p className="text-13 text-destructive2-lightest">{errors['portForwarding']}</p>
+                <p role="alert" className="text-13 text-destructive2-lightest">
+                  {errors['portForwarding']}
+                </p>
               )}
             </div>
           )}
@@ -471,6 +475,8 @@ function LocationSelect({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         className="h-12 rounded-full border border-white/10 bg-white/4 px-5 text-15 text-white/90 hover:bg-white/6 focus-visible:border-white/50 focus-visible:outline-hidden [&>option]:bg-neutral-900"
       >
         <option value="">{t('vpn.location.any')}</option>
@@ -480,7 +486,11 @@ function LocationSelect({
           </option>
         ))}
       </select>
-      {error && <p className="px-[5px] text-13 text-destructive2-lightest">{error}</p>}
+      {error && (
+        <p id={`${id}-error`} role="alert" className="px-[5px] text-13 text-destructive2-lightest">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -521,6 +531,7 @@ function VpnField({
           autoComplete="off"
           placeholder={saved ? t('vpn.field.savedPlaceholder') : ''}
           aria-invalid={error ? true : undefined}
+          aria-describedby={`${error ? `${fieldId}-error ` : ''}${fieldId}-hint`}
           className={cn(
             'rounded-16 border border-white/10 bg-white/4 px-4 py-3 font-mono text-12 text-white/90 placeholder:text-white/30 focus-visible:border-white/50 focus-visible:outline-hidden',
             error && 'border-destructive2-lightest',
@@ -541,9 +552,15 @@ function VpnField({
             />
           </label>
         )}
-        <p className="px-[5px] text-12 text-white/50">{hint}</p>
+        <p id={`${fieldId}-hint`} className="px-[5px] text-12 text-white/50">
+          {hint}
+        </p>
         {error && (
-          <p role="alert" className="px-[5px] text-13 text-destructive2-lightest">
+          <p
+            id={`${fieldId}-error`}
+            role="alert"
+            className="px-[5px] text-13 text-destructive2-lightest"
+          >
             {error}
           </p>
         )}
