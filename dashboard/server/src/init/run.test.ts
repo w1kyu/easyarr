@@ -5,6 +5,8 @@ import pino from 'pino';
 import { parse, stringify } from 'yaml';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { InitConfig } from '../config.js';
+import { backupFileName, writeBackup } from '../backup/format.js';
+import { secretsStore, stateStore, type Secrets, type State } from '../state/index.js';
 import { DATA_TREE, runInit } from './run.js';
 
 const log = pino({ level: 'silent' });
@@ -265,6 +267,149 @@ describe('init', () => {
     );
     expect(await fs.readFile(`${qbt}.broken`, 'utf8')).toContain('/data/dow');
     expect((await runInit(cfg, log)).changes).toEqual([]);
+  });
+
+  describe("EasyArr's own files (D-120)", () => {
+    const easyarr = (name: string) => path.join(cfg.appDataDir, 'easyarr', name);
+    const mullvad = {
+      provider: 'mullvad',
+      protocol: 'wireguard' as const,
+      locations: [],
+      portForwarding: false,
+      forwardedPort: null,
+      freePlan: false,
+      fields: {},
+      configuredAt: '2026-11-01T10:00:00.000Z',
+      lastTest: null,
+    };
+
+    /** An install with a finished setup. Returns the texts of both files. */
+    async function finished() {
+      await runInit(cfg, log);
+      const dir = path.join(cfg.appDataDir, 'easyarr');
+      const state = (await stateStore(dir).load()).value;
+      await stateStore(dir).save({
+        ...state,
+        wizard: {
+          completedSteps: ['welcome', 'system', 'account', 'download', 'vpn', 'finish'],
+          answers: { download: { method: 'torrents' } },
+        },
+        account: { username: 'owner', passwordHash: 'x', updatedAt: state.createdAt },
+        vpn: mullvad,
+      });
+      const secret = (await secretsStore(dir).load()).value;
+      await secretsStore(dir).save({
+        ...secret,
+        apiKeys: { ...secret.apiKeys, jellyfin: 'c'.repeat(32) },
+        account: { password: 'test-password' },
+        vpn: { fields: { wgPrivateKey: 'test-value' } },
+      });
+      return {
+        state: await read('easyarr/state.json'),
+        secrets: await read('easyarr/secrets.json'),
+      };
+    }
+
+    /** What the automatic backup writes (backup/service.ts). */
+    async function backup(day: number, files: { state: string; secrets: string }) {
+      const createdAt = new Date(Date.UTC(2026, 10, day, 4));
+      const data = await writeBackup({
+        createdAt,
+        app: { name: 'EasyArr', version: '0.1.0' },
+        kind: 'automatic',
+        parts: ['easyarr'],
+        skipped: [],
+        files: [
+          { name: 'easyarr/state.json', data: Buffer.from(files.state) },
+          { name: 'easyarr/secrets.json', data: Buffer.from(files.secrets) },
+        ],
+      });
+      const file = path.join(cfg.dataRoot, 'backups', backupFileName(createdAt));
+      await fs.writeFile(file, data);
+      return { file, createdAt: createdAt.toISOString() };
+    }
+
+    const damages: [string, (good: string) => string][] = [
+      ['empty', () => ''],
+      ['cut off', (good) => good.slice(0, good.length / 2)],
+      ['full of zeros', (good) => '\0'.repeat(good.length)],
+      ['of the wrong shape', () => '{}'],
+    ];
+    it.each(damages)('a file that is %s comes back from the newest backup', async (_, damage) => {
+      const good = await finished();
+      const { createdAt } = await backup(2, good);
+      // Newer, but one is damaged and one belongs to an earlier install.
+      await fs.writeFile((await backup(3, good)).file, 'x');
+      const other = JSON.parse(good.secrets) as { apiKeys: Record<string, string> };
+      other.apiKeys['gluetun'] = 'f'.repeat(32);
+      await backup(4, { ...good, secrets: JSON.stringify(other) });
+
+      for (const [name, before] of [
+        ['state.json', good.state],
+        ['secrets.json', good.secrets],
+      ] as const) {
+        await fs.writeFile(easyarr(name), damage(before));
+        await runInit(cfg, log);
+        const { recovered, ...state } = JSON.parse(await read('easyarr/state.json')) as State;
+        expect(state).toEqual(JSON.parse(good.state));
+        expect(recovered?.backup).toBe(createdAt);
+        expect(await read('easyarr/secrets.json')).toBe(good.secrets);
+        expect(await read(`easyarr/${name}.broken`)).toBe(damage(before));
+        expect((await runInit(cfg, log)).changes).toEqual([]);
+      }
+    });
+
+    it('without a backup it keeps the keys the apps use and asks for the password again', async () => {
+      const good = await finished();
+      const auth = await read('vpn/auth/config.toml');
+      await fs.writeFile(easyarr('secrets.json'), '');
+      await runInit(cfg, log);
+      const appKeys = { ...(JSON.parse(good.secrets) as Secrets).apiKeys };
+      delete appKeys['jellyfin'];
+      expect((await secrets()).apiKeys).toEqual(appKeys);
+      expect(await read('vpn/auth/config.toml')).toBe(auth);
+      const state = JSON.parse(await read('easyarr/state.json')) as State;
+      expect(state.recovered?.backup).toBeNull();
+      expect(state.account).toMatchObject({ username: 'owner', passwordHash: '' });
+      expect(state.wizard.completedSteps).toEqual(['welcome', 'system', 'download', 'vpn']);
+      expect(state.vpn).toEqual(mullvad);
+
+      // Damaged a second time: the first damaged file stays.
+      await fs.writeFile(easyarr('secrets.json'), '[]');
+      await runInit(cfg, log);
+      expect(await read('easyarr/secrets.json.broken')).toBe('');
+      const kept = (await fs.readdir(path.join(cfg.appDataDir, 'easyarr'))).filter((f) =>
+        f.startsWith('secrets.json.broken-'),
+      );
+      expect(kept).toHaveLength(1);
+      expect(await read(`easyarr/${kept[0]}`)).toBe('[]');
+    });
+
+    it('a missing file comes back too, but a new install gets no old settings', async () => {
+      const good = await finished();
+      await backup(2, good);
+      await fs.rm(easyarr('state.json'));
+      await fs.rm(easyarr('secrets.json'));
+      await runInit(cfg, log);
+      expect(await read('easyarr/secrets.json')).toBe(good.secrets);
+
+      await fs.rm(cfg.appDataDir, { recursive: true });
+      await runInit(cfg, log);
+      const state = JSON.parse(await read('easyarr/state.json')) as State;
+      expect(state.account).toBeNull();
+      expect(state.recovered).toBeUndefined();
+    });
+
+    it('leaves files from a newer EasyArr alone', async () => {
+      const good = await finished();
+      await backup(2, good);
+      const newer = JSON.stringify({ ...JSON.parse(good.state), schemaVersion: 99 });
+      await fs.writeFile(easyarr('state.json'), newer);
+      await fs.writeFile(easyarr('secrets.json'), '');
+      await expect(runInit(cfg, log)).rejects.toThrow('newer EasyArr');
+      expect(await read('easyarr/state.json')).toBe(newer);
+      expect(await read('easyarr/secrets.json')).toBe('');
+    });
   });
 
   it('never touches files inside the media folders', async () => {

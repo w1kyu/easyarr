@@ -38,11 +38,14 @@ import type { WiringEngine } from '../wiring/engine.js';
 import { ServiceError } from '../wiring/http.js';
 import { planFromState } from '../wiring/routes.js';
 import {
+  AUTO_NAME,
   BACKUP_EXTENSION,
   backupFileName,
   BackupFormatError,
   readBackup,
   readManifest,
+  SECRETS_FILE,
+  STATE_FILE,
   writeBackup,
   type BackupManifest,
 } from './format.js';
@@ -87,11 +90,6 @@ export interface BackupServiceOptions {
   setTimer?: (fn: () => void, ms: number) => { cancel: () => void };
 }
 
-/** Files we write for automatic backups (and prune). Downloads are never stored. */
-const AUTO_NAME = /^easyarr-backup-\d{4}-\d{2}-\d{2}-\d{4}\.easyarr$/;
-
-const STATE_FILE = 'easyarr/state.json';
-const SECRETS_FILE = 'easyarr/secrets.json';
 const nativeFile = (id: string) => `native/${id}.zip`;
 
 /** "jellyfin.languages:de" → "jellyfin", "sonarr.hardlinks" → "sonarr". */

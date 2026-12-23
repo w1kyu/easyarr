@@ -111,6 +111,11 @@ export const stateSchema = z.object({
     })
     .optional(),
   /**
+   * Init replaced a damaged or missing state.json/secrets.json (D-120): when, and the date of the
+   * backup it used (null = none, the user has to answer again). Optional like `searches`.
+   */
+  recovered: z.object({ at: z.string(), backup: z.string().nullable() }).optional(),
+  /**
    * The owner's account from wizard step 3 (v2). Only a password *hash* lives here; the plaintext
    * is in secrets.json because it must be applied to Jellyfin later (phase 05).
    */

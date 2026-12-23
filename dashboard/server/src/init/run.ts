@@ -7,8 +7,9 @@ import { parse as parseYaml } from 'yaml';
 import type { InitConfig } from '../config.js';
 import { chownIfRoot, readFileIfExists, writeFileAtomic } from '../fs-util.js';
 import { registerSecrets } from '../logger.js';
-import { secretsStore, stateStore } from '../state/index.js';
+import { secretsStore } from '../state/index.js';
 import { IniFile } from './ini.js';
+import { loadOwnFiles } from './own-files.js';
 import { seedBazarrConfig } from './bazarr-config.js';
 import { parseServarrConfig, serializeServarrConfig } from './servarr-config.js';
 import { unpackerrConfig } from './unpackerr-config.js';
@@ -111,14 +112,14 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   // 2. EasyArr state + secrets.
   const stateDir = path.join(cfg.appDataDir, 'easyarr');
   await ensureDir(stateDir, 0o700, own, changes, cfg.appDataDir);
-  const state = await stateStore(stateDir).load();
-  if (state.created) changes.push('created easyarr/state.json');
-  if (state.migrated) changes.push('migrated easyarr/state.json');
-  const secrets = secretsStore(stateDir);
-  const loaded = await secrets.load();
-  if (loaded.created) changes.push('created easyarr/secrets.json');
-  if (loaded.migrated) changes.push('migrated easyarr/secrets.json');
-  const apiKeys = { ...loaded.value.apiKeys };
+  const authFile = path.join(cfg.appDataDir, 'vpn', 'auth', 'config.toml');
+  const secrets = await loadOwnFiles({
+    stateDir,
+    backupsDir: path.join(cfg.dataRoot, 'backups'),
+    gluetunKey: /^apikey = "([a-f0-9]{32})"$/m.exec((await readFileIfExists(authFile)) ?? '')?.[1],
+    changes,
+  });
+  const apiKeys = { ...secrets.apiKeys };
 
   // 3. Servarr apps: config.xml with our owned keys + an API key we know.
   for (const id of SERVARR) {
@@ -301,7 +302,6 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
         ? apiKeys['gluetun']
         : generateApiKey();
     apiKeys['gluetun'] = key;
-    const authFile = path.join(vpnDir, 'auth', 'config.toml');
     const desired = gluetunAuthConfig(key);
     if ((await readFileIfExists(authFile)) !== desired) {
       await writeFileAtomic(authFile, desired, 0o600);
@@ -326,9 +326,9 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   }
 
   // 7. Persist keys (only if something changed).
-  const keysChanged = JSON.stringify(apiKeys) !== JSON.stringify(loaded.value.apiKeys);
+  const keysChanged = JSON.stringify(apiKeys) !== JSON.stringify(secrets.apiKeys);
   if (keysChanged) {
-    await secrets.save({ ...loaded.value, apiKeys });
+    await secretsStore(stateDir).save({ ...secrets, apiKeys });
     changes.push('updated easyarr/secrets.json');
   }
   await own(path.join(stateDir, 'state.json'));

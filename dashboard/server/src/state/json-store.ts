@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import { readFileIfExists, writeFileAtomic } from '../fs-util.js';
-import { migrate, type Migration } from './migrations.js';
+import { DamagedFileError, migrate, type Migration } from './migrations.js';
 
 export interface JsonStoreOptions<T> {
   file: string;
@@ -31,16 +31,24 @@ export class JsonStore<T> {
       await this.save(value);
       return { value, created: true, migrated: false };
     }
+    const { value, migrated } = this.parse(raw);
+    if (migrated) await this.save(value);
+    else this.opts.onChange?.(value);
+    return { value, created: false, migrated };
+  }
+
+  /** Checks and migrates a document's text. Reads and writes nothing. */
+  parse(raw: string): { value: T; migrated: boolean } {
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
     } catch (err) {
-      throw new Error(`${this.opts.file} is not valid JSON: ${(err as Error).message}`, {
+      throw new DamagedFileError(`${this.opts.file} is not valid JSON: ${(err as Error).message}`, {
         cause: err,
       });
     }
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error(`${this.opts.file} must contain a JSON object`);
+      throw new DamagedFileError(`${this.opts.file} must contain a JSON object`);
     }
     const { doc, migrated } = migrate(
       parsed as Record<string, unknown>,
@@ -49,11 +57,9 @@ export class JsonStore<T> {
     );
     const result = this.opts.schema.safeParse(doc);
     if (!result.success) {
-      throw new Error(`${this.opts.file} failed validation: ${result.error.message}`);
+      throw new DamagedFileError(`${this.opts.file} failed validation: ${result.error.message}`);
     }
-    if (migrated) await this.save(result.data);
-    else this.opts.onChange?.(result.data);
-    return { value: result.data, created: false, migrated };
+    return { value: result.data, migrated };
   }
 
   async save(value: T): Promise<void> {
