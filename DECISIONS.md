@@ -621,4 +621,14 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 ### D-117 — A damaged config file is set aside and written again (2026-12-23)
 **Decision:** At every start, init checks the config files of Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, qBittorrent and SABnzbd. A file that is empty, has NUL bytes or (Servarr, Bazarr) cannot be parsed is renamed to `<name>.broken`. Init then writes a new one, as on a first install, with the API key from `secrets.json`.
 **Why:** The apps do not flush these files, so a power loss can leave them empty, full of zeros or cut off. Init failed on such a file, and then no part of EasyArr started. The only way out was a terminal. Sonarr refuses such a file too and asks the user to delete it.
-**Trade-off:** Settings that live only in that file go back to the defaults. Libraries, indexers and history are in the databases and stay. A cut-off `qBittorrent.conf` or `sabnzbd.ini` still looks valid, so it is not found. EasyArr's own `state.json` and `secrets.json` are written with a flush; if one is damaged, EasyArr still stops instead of starting over.
+**Trade-off:** Settings that live only in that file go back to the defaults. Libraries, indexers and history are in the databases and stay. For a cut-off `qBittorrent.conf` or `sabnzbd.ini`, see D-118. EasyArr's own `state.json` and `secrets.json` are written with a flush; if one is damaged, EasyArr still stops instead of starting over.
+
+### D-118 — A cut-off `qBittorrent.conf` or `sabnzbd.ini` is repaired from what is left (2026-12-23)
+**Decision:** Init also treats these two files as damaged when the last line has no line end. The damaged file is kept as `<name>.broken`. SABnzbd's own copy `sabnzbd.ini.bak` is used if it is whole. If not, init keeps the complete lines and adds the missing default folders.
+**Why:** Both apps always end the file with a line end (checked on the pinned images), so a missing one means a cut. SABnzbd restores its copy only when the last line cannot be parsed. Starting over would lose the user's news servers or qBittorrent settings without need.
+**Trade-off:** A cut exactly at a line end is not found. Settings after the cut go back to the defaults if there is no copy. A file that the user edited by hand without a line end at the end is handled as damaged too: it goes back to SABnzbd's copy, or loses its last line. The edited file is still there as `.broken`.
+
+### D-119 — In Servarr's settings lists the field name decides before the `privacy` tag (2026-12-23)
+**Decision:** In `{"name": …, "value": …}` the redactor first looks at the name, as for a normal key. Only if the name says nothing, Servarr's own `privacy` tag (`apiKey`, `password`, `userName`) decides. Help texts (`info_…`) and names with spaces stay readable.
+**Why:** Prowlarr's tracker definitions tag many real passwords and keys as `privacy: "normal"`, so the tag alone is not enough.
+**Trade-off:** A secret with a harmless name and the tag `normal` stays readable, unless EasyArr stores it itself.

@@ -109,6 +109,8 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-11-27 — Seerr music: `music` branch 1 ahead / 193 behind `develop`; v3.5.2 (2026-11-12) has no music/Lidarr notes → still waiting. — https://github.com/seerr-team/seerr/releases/tag/v3.5.2
 - 2026-12-07 — Servarr restart after a restore is unsafe. Prowlarr 2.7.0 (and Radarr/Lidarr) restart inside the same process (`Bootstrap.RunHostUntilShutdown`) and call `SQLiteConnection.ClearAllPools()` only when the process ends; `DatabaseRestorationService` deletes the DB and moves the restored one in, so pooled connections keep writing to the deleted file. Sonarr 4.0.20 instead spawns a new process (`AppLifetime`) while s6 starts one too ("address already in use"). linuxserver's `svc-<app>` is a longrun without a `finish` script, so s6 starts the app again after `/system/shutdown` → EasyArr shuts down instead (D-093). — https://github.com/Prowlarr/Prowlarr/blob/0dc20d8495bad9951c3fafe53f32b6e1c70fcf3b/src/NzbDrone.Host/Bootstrap.cs#L123-L143, https://github.com/Sonarr/Sonarr/blob/cab419ade8ac7fcab5bf80394ee492abd35d5f5a/src/NzbDrone.Host/AppLifetime.cs#L72-L77, https://github.com/linuxserver/docker-prowlarr/tree/94f137feda36c01e4df6eec49e1ba350b2474d6a/root/etc/s6-overlay/s6-rc.d/svc-prowlarr
 - 2026-12-23 — umbrelOS 2.1.1 `environment:` in `umbrel-app.yml`: `{name, services[], default?, options?[], note?}`. `default` is only a placeholder. A bad entry or one unknown service hides the whole entry without a message. Saved values go into an extra compose file for the listed services; an empty field removes the value (D-114). — https://github.com/getumbrel/umbrel/blob/c5b9bffdeccebb0bdce6d3bf13310aa55738e585/packages/umbreld/source/modules/apps/app.ts#L1871
+- 2026-12-23 — qBittorrent 5.3.0 and SABnzbd 5.1.3 end their config file with a line end. SABnzbd copies `sabnzbd.ini` to `sabnzbd.ini.bak` before each save, and restores it by itself only when the last line cannot be parsed. — tested on the pinned images
+- 2026-12-23 — Prowlarr 2.7.0 tests a new indexer proxy that has a tag even with `forceSave=true` (HTTP 400 without FlareSolverr). POST without a tag, then PUT with the tag and `forceSave=true`, works (201, 202). — tested on the pinned image
 
 ## Open [VERIFY] items
 Copy from SPEC as they get resolved. Highest priority first:
@@ -152,6 +154,21 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — Leftovers 3: cut-off config files, backups, redaction, service errors (Claude Code on oni)
+- A cut-off `qBittorrent.conf` or `sabnzbd.ini` is found and repaired; the damaged file is kept (D-118).
+- Automatic and uploaded backup files are flushed to the disk, like `state.json`.
+- The redactor masks secrets in the settings lists of Sonarr, Radarr, Lidarr and Prowlarr (D-119).
+- A late Recyclarr result of an earlier sync no longer counts for a newer request.
+- A connection that drops or times out in the middle of an answer gives "not answering" or "busy", not
+  "unexpected".
+- Usenet "Test" buttons: a slow or failing SABnzbd/Prowlarr shows a result, not an HTTP 500.
+- A FlareSolverr proxy that an interrupted run left without its tag (so Prowlarr never used it) is
+  finished by the next run.
+- A Jellyfin restore that never starts counts as failed; EasyArr then sets Jellyfin up from its own state.
+- Known, not fixed: an install where an earlier version already took over the proxy without its tag keeps
+  it so. EasyArr cannot tell this from a tag that the user removed.
+- No owner test needed.
+
 ### 2026-12-23 — Leftovers: redaction, keyboard focus, damaged config files (Claude Code on oni)
 - Redaction: tracker keys in links (`auth=`, `api=`, `pid=`, `tp=`, 8 or more characters, not Synology's
   `api=SYNO.…`), quoted secrets in cut-off lines, and secrets in JSON inside a JSON string are masked now.
