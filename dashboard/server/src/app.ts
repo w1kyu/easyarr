@@ -288,6 +288,8 @@ export async function buildApp({
     ) {
       return;
     }
+    // No form can send a DELETE, and a script needs a CORS preflight for it even without a body.
+    if (request.method === 'DELETE' && !type) return;
     if (type !== 'application/json') {
       return reply.code(415).send({ error: 'unsupported_media_type' });
     }
