@@ -7,6 +7,9 @@ export interface Migration {
   migrate: (doc: Record<string, unknown>) => Record<string, unknown>;
 }
 
+/** The content can't be used (empty, cut off, wrong shape). Not for a file from a newer EasyArr. */
+export class DamagedFileError extends Error {}
+
 export function migrate(
   doc: Record<string, unknown>,
   targetVersion: number,
@@ -22,7 +25,7 @@ export function migrate(
   let migrated = false;
   while (version < targetVersion) {
     const step = migrations.find((m) => m.from === version);
-    if (!step) throw new Error(`No migration from schema version ${version}`);
+    if (!step) throw new DamagedFileError(`No migration from schema version ${version}`);
     current = { ...step.migrate(current), schemaVersion: version + 1 };
     version += 1;
     migrated = true;

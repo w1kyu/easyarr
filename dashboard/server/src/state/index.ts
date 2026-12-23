@@ -15,6 +15,7 @@ import {
 
 export * from './schema.js';
 export { JsonStore } from './json-store.js';
+export { DamagedFileError } from './migrations.js';
 
 export function stateStore(stateDir: string, opts: { notify?: boolean } = {}): JsonStore<State> {
   return new JsonStore({
