@@ -107,7 +107,7 @@ export class ServarrNative {
     if (!res.ok) {
       throw new ServiceError(c.app, 'http', `GET ${fresh.path} → HTTP ${res.status}`, res.status);
     }
-    const zip = Buffer.from(await res.arrayBuffer());
+    const zip = Buffer.from(await c.http.network(`GET ${fresh.path}`, () => res.arrayBuffer()));
     // Keep the app's own Backups folder tidy: the copy now lives in the EasyArr backup.
     await c.http
       .json(`/api/${API_VERSION[c.app]}/system/backup/${fresh.id}`, undefined, {
