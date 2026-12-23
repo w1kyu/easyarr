@@ -165,14 +165,16 @@ const AUTH_HEADER =
  * `name=value`, `name: value`, `"name":"value"` for sensitive names, whatever is before them
  * (`WIREGUARD_PRIVATE_KEY=`, `x-api-key:`, `email_pwd =`, `plexToken:`) or URL-encoded
  * (`%26apikey%3D`). A quoted value is masked up to its closing quote, or to the end of a line
- * that was cut off: passwords have spaces and commas.
+ * that was cut off: passwords have spaces and commas. In JSON inside a JSON string, the quotes are
+ * `\"` and a quote in the value is `\\\"`.
  */
 const KEY_VALUE = new RegExp(
   String.raw`((password|passwd|passphrase|pwd|pass|passkey|api[_-]?key|apikey|(?:nzb|rss|auth)[_-]?key|` +
     String.raw`access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|private[_-]?key|` +
-    String.raw`preshared[_-]?key|session[_-]?id|client[ _-]identifier|cookie|username|user|email)\b["']?)` +
-    String.raw`(\s*[=:]\s*|%3[AD])(["']?)(?!\[REDACTED)` +
-    String.raw`((?<=")(?:\\.|[^"\\\n])+|(?<=')(?:\\.|[^'\\\n])+|[^\s"'&,;<>{}\[\]]+)`,
+    String.raw`preshared[_-]?key|session[_-]?id|client[ _-]identifier|cookie|username|user|email)\b\\*["']?)` +
+    String.raw`(\s*[=:]\s*|%3[AD])(\\+["']|["']?)(?!\[REDACTED|\\+["'])` +
+    String.raw`((?<=\\")(?:\\\\\\?.|\\?[^"\\\n])+|(?<=\\')(?:\\\\\\?.|\\?[^'\\\n])+|` +
+    String.raw`(?<=")(?:\\.|[^"\\\n])+|(?<=')(?:\\.|[^'\\\n])+|[^\s"'&,;<>{}\[\]]+)`,
   'gi',
 );
 
@@ -265,6 +267,9 @@ const IPV6 = /(?<![\w:.])([0-9a-f]{1,4}(?::[0-9a-f]{0,4}){2,7})(?![\w:])/gi;
 /** "version 1.0.1.0", "v10.11.0.0" — not addresses. */
 const VERSION_BEFORE = /\b(?:version|ver|v)["':=\s]*$/i;
 
+/** How a stored secret can appear in a log: as it is, in a URL, or in JSON (with `\"`). */
+const writtenForms = (v: string) => [v, encodeURIComponent(v), JSON.stringify(v).slice(1, -1)];
+
 function maskKnown(text: string, known: readonly KnownValue[]): string {
   // Longest first, so a password that contains a username is masked as a whole.
   const sorted = [...known]
@@ -287,9 +292,7 @@ function maskKnown(text: string, known: readonly KnownValue[]): string {
       );
     } else {
       if (v.length < MIN_SECRET_LENGTH) continue;
-      out = out.split(v).join(redacted(type));
-      const encoded = encodeURIComponent(v);
-      if (encoded !== v) out = out.split(encoded).join(redacted(type));
+      for (const form of writtenForms(v)) out = out.split(form).join(redacted(type));
     }
   }
   return out;
@@ -415,8 +418,6 @@ export function leaksSecret(text: string, known: readonly KnownValue[]): boolean
     if (['username', 'host', 'email'].includes(k.type)) return false;
     const v = k.value.trim();
     if (v.length < MIN_SECRET_LENGTH) return false;
-    if (text.includes(v)) return true;
-    const encoded = encodeURIComponent(v);
-    return encoded !== v && text.includes(encoded);
+    return writtenForms(v).some((form) => text.includes(form));
   });
 }
