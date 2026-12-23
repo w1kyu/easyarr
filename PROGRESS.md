@@ -152,6 +152,17 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — Leftovers: redaction, keyboard focus, damaged config files (Claude Code on oni)
+- Redaction: tracker keys in links (`auth=`, `api=`, `pid=`, `tp=`, 8 or more characters, not Synology's
+  `api=SYNO.…`), quoted secrets in cut-off lines, and secrets in JSON inside a JSON string are masked now.
+  A long run of `a.a.a.` or `a-a-a-` no longer blocks the redactor (100,000 characters: 14 s → 0.1 s).
+- After a dialog closes, the keyboard focus goes back to the button that opened it (7 dialogs).
+- Wizard step 7 no longer says "on the left": on a phone the guide is below.
+- A config file that a power loss left empty or cut off no longer stops EasyArr from starting (D-117).
+- Known, not fixed: a cut-off `qBittorrent.conf` or `sabnzbd.ini` is not found; backup files are written
+  without a flush.
+- No owner test needed.
+
 ### 2026-12-23 — Redaction: the formats that were still readable (Claude Code on the Mac)
 - Logs, diagnostics and the AI prompt now also mask RSS keys (`r=`, `rsskey=`), `authkey=`, tracker keys
   next to `/announce`, session ids (`sid=`), "API Key: …" and ntfy topics (D-116). Line shapes come from the
