@@ -55,7 +55,7 @@ const MIN_USERNAME_LENGTH = 3;
 // --- keys of structured data ----------------------------------------------------------------------
 
 const SECRET_KEY =
-  /(pass(word|phrase)?|secret|token|api[-_]?key|apikey|nzb[-_]?key|private[-_]?key|preshared|credential|cookie|authorization|session|passkey)/i;
+  /(pass(word|phrase)?|secret|token|api[-_]?key|apikey|nzb[-_]?key|private[-_]?key|preshared|credential|cookie|authorization|session|passkey|(rss|auth)[-_]?key)/i;
 const USER_KEY = /^(user(name)?|login|email|e-mail|account)$/i;
 
 export function isSecretKey(key: string): boolean {
@@ -68,7 +68,7 @@ export function typeForKey(key: string): RedactionType | null {
   if (!SECRET_KEY.test(key)) return null;
   if (/pass(word|phrase)?$|^pass|pwd/i.test(key) && !/passkey/i.test(key)) return 'password';
   if (/api[-_]?key|apikey|nzb[-_]?key/i.test(key)) return 'apikey';
-  if (/private|preshared|passkey/i.test(key)) return 'key';
+  if (/private|preshared|passkey|(rss|auth)[-_]?key/i.test(key)) return 'key';
   if (/token|cookie|session|authorization/i.test(key)) return 'token';
   return 'secret';
 }
@@ -165,7 +165,7 @@ const AUTH_HEADER =
  */
 const KEY_VALUE = new RegExp(
   String.raw`(["']?(?:\b|%[0-9a-f]{2})(?:[A-Za-z0-9]+[_-])*[A-Za-z0-9]*?` +
-    String.raw`(password|passwd|passphrase|pwd|pass|passkey|api[_-]?key|apikey|nzb[_-]?key|` +
+    String.raw`(password|passwd|passphrase|pwd|pass|passkey|api[_-]?key|apikey|(?:nzb|rss|auth)[_-]?key|` +
     String.raw`access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|private[_-]?key|` +
     String.raw`preshared[_-]?key|session[_-]?id|client[ _-]identifier|cookie|username|user|email)\b["']?)` +
     String.raw`(\s*[=:]\s*|%3[AD])(["']?)(?!\[REDACTED)` +
@@ -177,6 +177,24 @@ const KEY_VALUE = new RegExp(
 const COOKIE_HEADER = /\b((?:set-)?cookie["']?\s*[:=]\s*["']?)(?=[^\s"';]+=)[^"'\n]+/gi;
 
 /**
+ * "API Key: abc123" with a space, as people type it. Bazarr writes "Failed to decrypt API key:
+ * InvalidToken", so only values with a digit, or very long ones, count as a key.
+ */
+const API_KEY_PHRASE =
+  /\b(api key["']?\s*[:=]\s*["']?)(?!\[REDACTED)(?:(?=[^\s"',;]*\d)[^\s"',;]{8,}|[^\s"',;]{24,})/gi;
+
+/**
+ * Newznab's RSS key (`&r=…`: SABnzbd logs whole links) and session ids (`QBT_SID_8080=`, `_sid=`).
+ * Names this short need a long value: OpenVPN logs a harmless `sid=` with 8 hex digits.
+ */
+const SHORT_NAME =
+  /((?:[?&;]|\\u0026|%26)r(?:=|%3D)|(?<![A-Za-z0-9])sid(?:_\d+)?=)(?!\[REDACTED)[^\s"'&;,<>{}[\]\\]{10,}/gi;
+
+/** Tracker passkeys in the path: `/<key>/announce`, `/announce/<key>` (same rule as Prowlarr's log filter). */
+const ANNOUNCE_KEY =
+  /(?<=[^/]\/|%2f)[a-z0-9]{16,}(?=(?:\/|%2f)announce)|(?<=announce(?:\.php)?(?:\/|%2f))[a-z0-9]{16,}/gi;
+
+/**
  * Notification services put their secrets in the address: Apprise URLs (Bazarr, Cleanuparr:
  * `tgram://bot-token/chat`, `mailto://user:pass@host`), webhook paths and Telegram bot tokens.
  * Any scheme that isn't a plain network or file address is masked whole, typos included.
@@ -184,7 +202,7 @@ const COOKIE_HEADER = /\b((?:set-)?cookie["']?\s*[:=]\s*["']?)(?=[^\s"';]+=)[^"'
 const OTHER_URL =
   /\b(?!(?:https?|wss?|ftps?|nntps?|udp|tcp|tls|socks\w*|file):\/\/)([a-z][a-z0-9+.-]*:\/\/)[^\s"'<>]+/gi;
 const WEBHOOK_PATH =
-  /(\/api\/webhooks\/|hooks\.slack\.com\/services\/|\/passthrough\/|\/notify\/)[^\s"'<>?#)]+/gi;
+  /(\/api\/webhooks\/|hooks\.slack\.com\/services\/|\/passthrough\/|\/notify\/|(?<![\w.-])ntfy\.sh\/)[^\s"'<>?#)]+/gi;
 const TELEGRAM_TOKEN = /\b(bot)?\d{6,12}:[A-Za-z0-9_-]{30,}/g;
 /** A whole URL inside another URL's query: host, credentials and keys are all encoded. */
 const ENCODED_URL = /(%3A%2F%2F)[^\s"'&<>]+/gi;
@@ -197,6 +215,7 @@ const ENCODED_URL = /(%3A%2F%2F)[^\s"'&<>]+/gi;
 const NOTIFY_TARGETS = [
   /\b(error occurred (?:sending|posting) [^:\n[]*:).+?(?= notification|$)/gim,
   /\b((?:error occurred|failed to) send(?:ing)? .*?\b(?:notification|attachment)s? to (?:topic )?["']?)[^\s"']+/gi,
+  /\b(Sent ntfy notification to '|Unable to send test message to )[^\s']+/g,
   /\b((?:Dropp|Ignor)(?:ed|ing) invalid [^(:'\n[]*)[(:'].+/gi,
 ];
 
@@ -296,6 +315,9 @@ export function redactText(text: string, opts: RedactOptions = {}): string {
     (_m, name: string, core: string, sep: string, quote: string) =>
       `${name}${sep}${quote}${redacted(typeForKey(core) ?? 'secret')}`,
   );
+  out = out.replace(API_KEY_PHRASE, `$1${redacted('apikey')}`);
+  out = out.replace(SHORT_NAME, `$1${redacted('token')}`);
+  out = out.replace(ANNOUNCE_KEY, redacted('token'));
   out = out.replace(QBT_KEY, redacted('apikey'));
   out = out.replace(JWT, redacted('token'));
   out = out.replace(WG_KEY, redacted('key'));

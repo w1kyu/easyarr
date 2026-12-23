@@ -16,6 +16,8 @@ const SONARR_KEY = '3f1c0b8a9d2e4f6071829a3b4c5d6e7f';
 const WG_PRIVATE = 'eF3wq8m0Hk1ZgX5bQ2yP9tL7cV4nR6sD0aJ8uK2iMWg=';
 const ACCOUNT_PASSWORD = 'correct-horse-battery';
 const USENET_PASSWORD = 'n3wsP4ss!';
+/** Letters and digits, not hex: the rule for long hex keys must not be what masks it. */
+const FAKE_KEY = 'Qu0kkaFake'.repeat(3);
 const known: KnownValue[] = [
   { value: SONARR_KEY, type: 'apikey' },
   { value: WG_PRIVATE, type: 'key' },
@@ -305,6 +307,59 @@ describe('redactText: patterns from real service logs', () => {
     expect(red(safe)).toBe(safe);
   });
 
+  // Line shapes: SABnzbd 5.1.3 urlgrabber.py, qBittorrent 5.3.0 sessionimpl.cpp, Servarr's
+  // HttpException, DiskStationProxyBase, NtfyProxy and CleanseLogMessage tests, Apprise ntfy.py.
+  it.each([
+    [
+      `Grabbing URL https://nzb.example/getnzb/abc.nzb&i=37292&r=${FAKE_KEY}`,
+      `Grabbing URL https://${R('host')}/getnzb/abc.nzb&i=37292&r=${R('token')}`,
+    ],
+    [
+      `{"value":"http://nzb.example/rss?t=-2\\u0026dl=1\\u0026r=${FAKE_KEY}\\u0026num=50"}`,
+      `{"value":"http://${R('host')}/rss?t=-2\\u0026dl=1\\u0026r=${R('token')}\\u0026num=50"}`,
+    ],
+    [
+      `https://t.example/rss/torrents?rsskey=${FAKE_KEY}&search=`,
+      `https://${R('host')}/rss/torrents?rsskey=${R('key')}&search=`,
+    ],
+    [`{"rsskey":"${FAKE_KEY}"}`, `{"rsskey":"${R('key')}"}`],
+    [
+      `https://t.example/torrents.php?action=download&id=123&authkey=${FAKE_KEY}&torrent_pass=${FAKE_KEY}`,
+      `https://${R('host')}/torrents.php?action=download&id=123&authkey=${R('key')}&torrent_pass=${R('password')}`,
+    ],
+    [
+      `Added tracker to torrent. Torrent: "a". Tracker: "https://t.example/${FAKE_KEY}/announce"`,
+      `Added tracker to torrent. Torrent: "a". Tracker: "https://${R('host')}/${R('token')}/announce"`,
+    ],
+    [
+      `Removed tracker from torrent. Torrent: "a". Tracker: "https://t.example/announce/${FAKE_KEY}"`,
+      `Removed tracker from torrent. Torrent: "a". Tracker: "https://${R('host')}/announce/${R('token')}"`,
+    ],
+    [
+      `[GET] at [http://nas:5000/webapi/entry.cgi?version=1&_sid=${FAKE_KEY}]`,
+      `[GET] at [http://nas:5000/webapi/entry.cgi?version=1&_sid=${R('token')}]`,
+    ],
+    [`QBT_SID_8080=${FAKE_KEY}; path=/`, `QBT_SID_8080=${R('token')}; path=/`],
+    [`connect.sid=s%3A${FAKE_KEY}.abc`, `connect.sid=${R('token')}`],
+    [`Sonarr API Key: ${FAKE_KEY}, port 8989`, `Sonarr API Key: ${R('apikey')}, port 8989`],
+    [
+      "Sent ntfy notification to 'https://ntfy.sh/quokka-topic'.",
+      `Sent ntfy notification to '${R('secret')}'.`,
+    ],
+    [
+      'HTTP request failed: [403:Forbidden] [POST] at [https://ntfy.sh/quokka-topic?icon=x]',
+      `HTTP request failed: [403:Forbidden] [POST] at [https://${R('host')}/${R('secret')}?icon=x]`,
+    ],
+    [
+      'Unable to send test message to quokka-topic',
+      `Unable to send test message to ${R('secret')}`,
+    ],
+    ['see https://docs.ntfy.sh/publish/', `see https://${R('host')}/publish/`],
+  ])('keys in links, sessions and topics: %s', (line, safe) => {
+    expect(red(line)).toBe(safe);
+    expect(red(safe)).toBe(safe);
+  });
+
   it('e-mail addresses and IPv6', () => {
     expect(red('mail from Jane.Doe+arr@proton.me')).toBe(`mail from ${R('email')}`);
     expect(red('connect to 2a02:810d:4b3f:1200::1 failed')).toBe(`connect to ${R('ip')} failed`);
@@ -338,6 +393,15 @@ describe('redactText: patterns from real service logs', () => {
       "HTTPConnectionPool(host='jellyfin', port=8096)",
       'Handled 400 during request to /api/configuration/sonarr/instances/test',
       'User settings saved',
+      // Short names and words that look like the keys above.
+      'TLS: Initial packet from [AF_INET]10.2.0.1:1194, sid=0f1c2d3e 4a5b6c7d',
+      'inside=0123456789abc r=0123456789abc',
+      'GET /avatar/quokka?d=mm&r=g&s=200 200',
+      'Failed to decrypt API key: InvalidToken',
+      'Invalid API key: You must be granted a valid key.',
+      'API Key missing, please enter the api key from Config->General into your 3rd party program: 127.0.0.1',
+      'https://image.tmdb.org/t/p/w500/1E5baAaEse26fej7uHcjOgEE2t2.jpg',
+      'http://linuxtrackerdistribution/announce',
       'Recyclarr fetched https://raw.githubusercontent.com/TRaSH-Guides/Guides/master/x.json',
     ]) {
       expect(red(ok)).toBe(ok);
@@ -434,6 +498,8 @@ describe('key classification', () => {
     expect(typeForKey('wgPrivateKey')).toBe('key');
     expect(typeForKey('wgPresharedKey')).toBe('key');
     expect(typeForKey('apiKey')).toBe('apikey');
+    expect(typeForKey('rssKey')).toBe('key');
+    expect(typeForKey('authkey')).toBe('key');
     expect(typeForKey('accessToken')).toBe('token');
     expect(typeForKey('username')).toBe('username');
     expect(typeForKey('email')).toBe('email');
