@@ -158,8 +158,8 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   // 4. qBittorrent (linuxserver layout: /config/qBittorrent/qBittorrent.conf).
   {
     const file = path.join(cfg.appDataDir, 'qbittorrent', 'qBittorrent', 'qBittorrent.conf');
-    const raw = await readConfig(file, null, changes, cfg.appDataDir);
-    const ini = new IniFile(raw ?? '');
+    const { text, incomplete } = await readIni(file, changes, cfg.appDataDir);
+    const ini = new IniFile(text);
     let changed = false;
     const changedKeys: string[] = [];
     // qBittorrent ≥ 5 keeps web-UI settings in [WebUI] (it migrated them out of
@@ -185,16 +185,16 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
     own_('ReverseProxySupportEnabled', 'false');
     // Defaults, only on first creation: qBittorrent rewrites and migrates its file on start, so
     // re-adding defaults it dropped would flip-flop on every start (idempotency).
-    if (raw === undefined) {
-      ini.set('BitTorrent', 'Session\\DefaultSavePath', '/data/downloads/torrents');
-      ini.set('BitTorrent', 'Session\\TempPathEnabled', 'false');
+    if (incomplete) {
+      ini.setDefault('BitTorrent', 'Session\\DefaultSavePath', '/data/downloads/torrents');
+      ini.setDefault('BitTorrent', 'Session\\TempPathEnabled', 'false');
       changed = true;
     }
     if (changed) {
       await ensureDir(path.dirname(file), 0o755, own, [], cfg.appDataDir);
       await writeService(file, ini.toString(), own);
       changes.push(
-        raw === undefined
+        incomplete
           ? 'created qbittorrent/qBittorrent/qBittorrent.conf'
           : `updated qbittorrent/qBittorrent/qBittorrent.conf (${changedKeys.join(', ')})`,
       );
@@ -204,8 +204,8 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   // 5. SABnzbd (/config/sabnzbd.ini, configobj format `key = value`).
   {
     const file = path.join(cfg.appDataDir, 'sabnzbd', 'sabnzbd.ini');
-    const raw = await readConfig(file, null, changes, cfg.appDataDir);
-    const ini = new IniFile(raw ?? '');
+    const { text, incomplete } = await readIni(file, changes, cfg.appDataDir);
+    const ini = new IniFile(text);
     let changed = false;
     const sep = ' = ';
     const apiKey = ini.get('misc', 'api_key') || apiKeys['sabnzbd'] || generateApiKey();
@@ -231,14 +231,14 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
         ini.set('misc', 'host_whitelist', [...whitelist, ...missing].join(', '), sep) || changed;
     }
     // Defaults, only on first creation.
-    if (raw === undefined) {
-      ini.set('misc', 'download_dir', '/data/downloads/usenet/incomplete', sep);
-      ini.set('misc', 'complete_dir', '/data/downloads/usenet/complete', sep);
+    if (incomplete) {
+      ini.setDefault('misc', 'download_dir', '/data/downloads/usenet/incomplete', sep);
+      ini.setDefault('misc', 'complete_dir', '/data/downloads/usenet/complete', sep);
       changed = true;
     }
     if (changed) {
       await writeService(file, ini.toString(), own);
-      changes.push(`${raw === undefined ? 'created' : 'updated'} sabnzbd/sabnzbd.ini`);
+      changes.push(`${incomplete ? 'created' : 'updated'} sabnzbd/sabnzbd.ini`);
     }
   }
 
@@ -347,7 +347,7 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
  */
 async function readConfig(
   file: string,
-  parse: ((raw: string) => unknown) | null,
+  parse: (raw: string) => unknown,
   changes: string[],
   relativeTo: string,
 ): Promise<string | undefined> {
@@ -355,7 +355,7 @@ async function readConfig(
   if (raw === undefined) return undefined;
   try {
     if (!raw.trim() || raw.includes('\0')) throw new Error('empty');
-    parse?.(raw);
+    parse(raw);
     return raw;
   } catch {
     await fs.rename(file, `${file}.broken`);
@@ -363,6 +363,38 @@ async function readConfig(
     changes.push(`${rel} was damaged: kept as ${path.basename(file)}.broken`);
     return undefined;
   }
+}
+
+/** Both apps end the file with a newline: without one, it was cut off. */
+function checkIni(raw: string): void {
+  if (!raw.trim() || raw.includes('\0') || !raw.endsWith('\n')) throw new Error('cut off');
+}
+
+/**
+ * qBittorrent.conf or sabnzbd.ini. A damaged one is repaired: from the copy SABnzbd makes before each
+ * save, else from its complete lines. `incomplete`: the file has to be written, with the defaults.
+ */
+async function readIni(
+  file: string,
+  changes: string[],
+  relativeTo: string,
+): Promise<{ text: string; incomplete: boolean }> {
+  const found = await readFileIfExists(file);
+  const raw = await readConfig(file, checkIni, changes, relativeTo);
+  if (raw !== undefined) return { text: raw, incomplete: false };
+  if (found === undefined) return { text: '', incomplete: true };
+  const copy = await readFileIfExists(`${file}.bak`);
+  try {
+    if (copy !== undefined) {
+      checkIni(copy);
+      changes.push(`repaired ${path.relative(relativeTo, file)} from ${path.basename(file)}.bak`);
+      return { text: copy, incomplete: true };
+    }
+  } catch {
+    // The copy is damaged too.
+  }
+  const intact = found.split('\0')[0] ?? '';
+  return { text: intact.slice(0, intact.lastIndexOf('\n') + 1), incomplete: true };
 }
 
 async function ensureDir(
