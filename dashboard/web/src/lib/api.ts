@@ -8,6 +8,7 @@ import type {
   LogSource,
   PasswordChangeInput,
   PasswordChangeResult,
+  SearchSitesView,
   StuckAction,
   LogView,
   StatusView,
@@ -275,8 +276,9 @@ export const api = {
     post<UsenetTestResult>('/api/usenet/test-server', body),
   testUsenetIndexer: (body: Partial<UsenetIndexerTestInput>) =>
     post<UsenetTestResult>('/api/usenet/test-indexer', body),
-  prowlarrIndexers: () =>
-    request<{ reachable: boolean; count: number; torrent: number }>('/api/prowlarr/indexers'),
+  prowlarrIndexers: () => request<SearchSitesView>('/api/prowlarr/indexers'),
+  removeProwlarrIndexer: (id: number) =>
+    request<{ ok: true }>(`/api/prowlarr/indexers/${id}`, { method: 'DELETE' }),
   status: () => request<StatusView>('/api/status'),
   recheck: () => request<{ hours: number }>('/api/settings/recheck'),
   stuckAction: (id: string, action: StuckAction) =>

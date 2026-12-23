@@ -279,7 +279,8 @@ GET  /api/vpn/status                  # state, public IP/country, port forwardin
 POST /api/vpn/test                    # run connection test
 POST /api/usenet/test-server          # wizard step 6 "Test" (through SABnzbd, D-050)
 POST /api/usenet/test-indexer         # wizard step 6 "Test" (through Prowlarr)
-GET  /api/prowlarr/indexers           # wizard step 7 check (D-051)
+GET  /api/prowlarr/indexers           # wizard step 7 check (D-051), list for Settings (D-113)
+DELETE /api/prowlarr/indexers/:id     # Settings → Search sites: remove one (D-113)
 POST /api/wiring/run                  # run wiring (SSE stream of progress)
 POST /api/wiring/repair               # re-create resources the ledger says are missing
 GET/POST /api/settings/...            # same forms as wizard steps
@@ -445,7 +446,8 @@ Two layers so restore always works, even when a service's native backup can't be
   per-service health, versions, VPN details (IP, server, port forwarding), logs viewer (redacted).
 - **Warnings banner** for: VPN down, disk < 10 % free, a service unhealthy, the official Umbrel
   Jellyfin app also installed (two Jellyfins), update available.
-- **Settings:** account, download method, VPN, Usenet, libraries/quality, backups, advanced
+- **Settings:** account, download method, VPN, Usenet, search sites (list with health, add, remove),
+  libraries/quality, backups, advanced
   (re-run wiring, repair connections), about. Settings reuse the wizard step components.
 - **Help:** in-app docs viewer, "Get help with AI", "Download diagnostics", link to GitHub issues.
 

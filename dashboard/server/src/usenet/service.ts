@@ -1,16 +1,20 @@
 import {
+  parseWizardAnswers,
   serviceUrl,
   usenetIndexerPreset,
   usenetIndexerTestSchema,
   usenetServerTestSchema,
   savedUsenetSecret,
+  usesUsenet,
+  type SearchSite,
+  type SearchSitesView,
   type ServiceId,
   type UsenetTestResult,
 } from '@easyarr/shared';
 import { z } from 'zod';
 import { ApiError, type Issue } from '../http-errors.js';
 import { registerSecrets } from '../logger.js';
-import { secretsStore } from '../state/index.js';
+import { secretsStore, stateStore } from '../state/index.js';
 import { ServiceError } from '../wiring/http.js';
 import { SabnzbdApi } from '../wiring/services/sabnzbd.js';
 import {
@@ -38,6 +42,26 @@ function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   }
   return r.data;
 }
+
+const indexerListSchema = z.array(
+  z.looseObject({
+    id: z.number(),
+    name: z.string().nullish(),
+    protocol: z.string().optional(),
+    enable: z.boolean().optional(),
+  }),
+);
+/** GET /indexerstatus lists only the indexers that are paused right now. */
+const indexerStatusSchema = z.array(
+  z.looseObject({
+    indexerId: z.number(),
+    disabledTill: z.string().nullish(),
+    initialFailure: z.string().nullish(),
+  }),
+);
+const siteIdSchema = z.string().regex(/^[1-9]\d{0,9}$/, 'invalid search site id');
+/** From then on Prowlarr's own health check calls it a long-term failure (IndexerLongTermStatusCheck). */
+const FAILING_AFTER_MS = 6 * 3600_000;
 
 /** SABnzbd's and Prowlarr's messages → a reason the wizard can explain in plain words. */
 export function classifyTestMessage(message: string): UsenetTestResult['reason'] {
@@ -155,24 +179,64 @@ export class UsenetService {
     }
   }
 
-  /** Step 7: how many indexers Prowlarr has (any protocol). null = Prowlarr isn't answering. */
-  async prowlarrIndexers(): Promise<{ reachable: boolean; count: number; torrent: number }> {
+  /** Prowlarr ids of the indexers that the Usenet form owns: "Repair connections" re-creates those. */
+  private async usenetFormSites(): Promise<Set<string>> {
+    const state = (await stateStore(this.opts.stateDir).load()).value;
+    const answers = parseWizardAnswers(state.wizard.answers);
+    if (!usesUsenet(answers)) return new Set();
+    const keys = (answers.usenet?.indexers ?? []).map((x) => `prowlarr.indexer.${x.id}`);
+    return new Set(state.wiring.ledger.filter((e) => keys.includes(e.key)).map((e) => e.id));
+  }
+
+  /** The search sites in Prowlarr (any protocol): wizard step 7 counts them, Settings lists them. */
+  async prowlarrIndexers(): Promise<SearchSitesView> {
     try {
       const p = await this.prowlarr();
-      const list = await p.get(
-        '/indexer',
-        z.array(z.looseObject({ id: z.number(), protocol: z.string().optional() })),
-      );
+      const [list, statuses, usenetForm] = await Promise.all([
+        p.get('/indexer', indexerListSchema),
+        p.get('/indexerstatus', indexerStatusSchema),
+        this.usenetFormSites(),
+      ]);
+      const sites = list.map((i): SearchSite => {
+        const pause = i.enable === false ? undefined : statuses.find((s) => s.indexerId === i.id);
+        const since = pause?.initialFailure ?? null;
+        const failing = since !== null && Date.now() - Date.parse(since) > FAILING_AFTER_MS;
+        return {
+          id: i.id,
+          name: i.name ?? String(i.id),
+          state: i.enable === false ? 'off' : !pause ? 'ok' : failing ? 'failing' : 'paused',
+          until: pause?.disabledTill ?? null,
+          since,
+          fromUsenetForm: usenetForm.has(String(i.id)),
+        };
+      });
       return {
         reachable: true,
         count: list.length,
         torrent: list.filter((i) => i.protocol === 'torrent').length,
+        sites,
       };
     } catch (err) {
       if (err instanceof ServiceError && err.code !== 'invalid_response') {
-        return { reachable: false, count: 0, torrent: 0 };
+        return { reachable: false, count: 0, torrent: 0, sites: [] };
       }
       throw err;
     }
+  }
+
+  /**
+   * Removes a search site from Prowlarr, which then takes it out of Sonarr/Radarr/Lidarr itself.
+   * One that is already gone counts as removed (Prowlarr answers 200 for it too).
+   */
+  async removeProwlarrIndexer(rawId: unknown): Promise<{ ok: true }> {
+    const id = parse(siteIdSchema, rawId);
+    if ((await this.usenetFormSites()).has(id)) throw new ApiError(409, 'from_usenet_form');
+    try {
+      await (await this.prowlarr()).deleteProvider('indexer', id);
+    } catch (err) {
+      if (err instanceof ServiceError) throw new ApiError(502, 'prowlarr_down');
+      throw err;
+    }
+    return { ok: true };
   }
 }

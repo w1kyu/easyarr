@@ -169,6 +169,9 @@ describe('en.json', () => {
       'jellyseerr.failed',
     ])
       dynamic.push(`settings.account.result.${r}`);
+    for (const s of ['ok', 'paused', 'failing', 'off']) dynamic.push(`settings.sites.state.${s}`);
+    for (const s of ['paused', 'failing', 'failingUsenet', 'off'])
+      dynamic.push(`settings.sites.detail.${s}`);
     dynamic.push('settings.account.currentRequired', 'settings.account.wrongCurrent');
     expect(missing(dynamic)).toEqual([]);
   });

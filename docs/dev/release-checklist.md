@@ -54,6 +54,8 @@ guide section.
 - [ ] **Settings → Backups → Download backup** (with a password) saves a `.easyarr` file.
 - [ ] **Settings → Account → Change password**: a wrong current password is refused. With the right
       one, Jellyfin and the request page take the new password and refuse the old one.
+- [ ] **Settings → Search sites** lists the sites from Prowlarr. Remove one: it's gone from Prowlarr
+      and Sonarr too.
 
 ## 4. Kill switch (leak test)
 

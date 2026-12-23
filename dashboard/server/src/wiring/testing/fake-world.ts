@@ -130,6 +130,8 @@ export class FakeServarr {
    * Sonarr/Radarr/Lidarr have no such route (404) and only name them in GET /health.
    */
   paused = new Map<number, string>();
+  /** When the errors of a paused indexer started (ISO); not set = a minute ago. */
+  failingSince = new Map<number, string>();
   /** Indexers whose site doesn't answer: a test fails and keeps them paused. */
   unreachable = new Set<number>();
   tests: number[] = [];
@@ -365,15 +367,18 @@ export class FakeServarr {
       ];
     }
     if (res === 'indexerstatus' && this.app === 'prowlarr') {
+      // Captured from Prowlarr 2.7.0: only pauses that aren't over yet (GetBlockedProviders), no `id`.
+      const aMinuteAgo = new Date(Date.now() - 60_000).toISOString();
       return [
         200,
-        [...this.paused].map(([indexerId, disabledTill], i) => ({
-          id: i + 1,
-          indexerId,
-          disabledTill,
-          initialFailure: disabledTill,
-          mostRecentFailure: disabledTill,
-        })),
+        [...this.paused]
+          .filter(([, till]) => Date.parse(till) > Date.now())
+          .map(([indexerId, disabledTill]) => ({
+            indexerId,
+            disabledTill,
+            mostRecentFailure: aMinuteAgo,
+            initialFailure: this.failingSince.get(indexerId) ?? aMinuteAgo,
+          })),
       ];
     }
     const testedId = (body as Json | undefined)?.['id'];
@@ -417,6 +422,7 @@ export class FakeServarr {
     if (m === 'DELETE' && id) {
       // ProviderControllerBase.DeleteProvider: 200 {} even when the id is gone.
       col.remove(Number(id));
+      if (res === 'indexer') this.paused.delete(Number(id));
       return [200, {}];
     }
     if (m === 'POST') {

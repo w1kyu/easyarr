@@ -95,6 +95,7 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-11-15 — Jellyfin web 12.4 user admin: profile menu → **Dashboard** → **Users** → **Add User** (Name, Password, Library Access "Enable access to all libraries"); user page tabs Profile / Access / Parental Control ("Maximum allowed parental rating") / Password ("New password", "Save Password"); own password on the **Profile** page. — https://github.com/jellyfin/jellyfin-web/blob/0a580ce8df89282dfd120b6d5efb8e106da23bd5/src/apps/dashboard/routes/users/edit.tsx
 - 2026-11-15 — Seerr v3.5.1 defaults: `defaultPermissions: REQUEST` (others' requests wait for approval; admins auto-approve), `newPlexLogin: true` (new Jellyfin users can sign in without an import); UI "Import Jellyfin Users", "Edit", Permissions "Request"/"Auto-Approve", "Save Changes". — https://github.com/seerr-team/seerr/blob/564bfb08b54caa374bddaf820abfd226e5e69151/server/lib/settings/index.ts#L415-L425
 - 2026-11-15 — umbrelOS uninstall removes only `app-data/<id>` (and a moved data root); EasyArr's media/backups in Home stay. — https://github.com/getumbrel/umbrel/blob/c43beed964074d08865d648ca9ac3359826a14ff/packages/umbreld/source/modules/apps/app.ts#L2642
+- 2026-12-23 — Prowlarr 2.7.0: `GET /indexerstatus` lists only indexers that are blocked right now (no `id`, `[]` on a fresh install), `DELETE /indexer/{id}` answers 200 `{}` also for an unknown id, `GET /indexer` masks keys and cookies but not addresses. Checked against a real container; details in `docs/dev/research/servarr.md` §6.4. — https://github.com/Prowlarr/Prowlarr/blob/0dc20d8495bad9951c3fafe53f32b6e1c70fcf3b/src/Prowlarr.Api.V1/Indexers/IndexerStatusController.cs
 - 2026-11-16 — Only Prowlarr has `GET /api/v1/indexerstatus`; Sonarr 4.0.20 / Radarr 6.4.4 / Lidarr 3.1.6 answer 404 and report back-offs only in `GET /health` (source `IndexerStatusCheck` / `IndexerLongTermStatusCheck`, message "Indexers unavailable due to failures: A, B" or "All indexers are unavailable due to failures"). — https://github.com/Sonarr/Sonarr/blob/v4.0.20.3012/src/NzbDrone.Core/HealthCheck/Checks/IndexerStatusCheck.cs , https://github.com/Prowlarr/Prowlarr/tree/v2.7.0.5723/src/Prowlarr.Api.V1/Indexers
 - 2026-11-15 — Umbrel's Tailscale app runs with `network_mode: host` (tailscale0 on the host), so published ports (39096, 39055, Umbrel UI) answer on the Tailscale IP. — https://github.com/getumbrel/umbrel-apps/blob/f4c4f96a2498035f5778d29cba0a2a83be8c531b/tailscale/docker-compose.yml
 - 2026-11-15 — Servarr `AnalyticsEnabled` defaults to true and isn't written to config.xml until changed (D-081). — https://github.com/Sonarr/Sonarr/blob/cab419ade8ac7fcab5bf80394ee492abd35d5f5a/src/NzbDrone.Core/Configuration/ConfigFileProvider.cs#L227
@@ -142,16 +143,33 @@ Open bugs and gaps that need code live in GitHub issues (milestones `v1.1` and `
 
 ## Ideas / later
 Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
-- v1.1: [#2](https://github.com/w1kyu/easyarr/issues/2) Settings → Search sites,
-  [#3](https://github.com/w1kyu/easyarr/issues/3) "Both": prefer Usenet? (delay profiles).
+- v1.1: [#3](https://github.com/w1kyu/easyarr/issues/3) "Both": prefer Usenet? (delay profiles).
 - v2: [#10](https://github.com/w1kyu/easyarr/issues/10) media on an external drive/NAS (`folderAccess`, D-115),
   [#11](https://github.com/w1kyu/easyarr/issues/11) music requests (waits for Seerr; **check at the
   start of each phase:** `gh api repos/seerr-team/seerr/compare/develop...music` + release notes).
 - Done since: indexer health on the dashboard (D-062), change the password (#1, D-112; the username is
-  still fixed). Owner check, not code: how the store name
+  still fixed), Settings → Search sites (#2, D-113). Owner check, not code: how the store name
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — v1.1: Settings → Search sites (#2) (Claude Code on the MacBook)
+- New section (D-113): every site in Prowlarr with its state (working, paused, failing, off), add with
+  wizard step 7's own guide, remove after a question. `GET /api/prowlarr/indexers` also returns the
+  list; new `DELETE /api/prowlarr/indexers/:id`.
+- **Fixed on the way:** Settings → Backups → Delete never worked in the browser. The JSON-only guard
+  (D-038) answered 415 to a DELETE without a body.
+- Driven in Chromium against a real Prowlarr 2.7.0 in a throwaway container: all states, keyboard only,
+  320/390/1366 px, Prowlarr down, no sites, Usenet only, a site added in Prowlarr while the page is
+  open. Error times were set by hand in that container's database. Sonarr/Radarr/Lidarr were not part
+  of it: that Prowlarr removes the site there too comes from its source.
+- Not tested on the owner's Umbrel or with a screen reader.
+- Owner test:
+  1. Settings → Search sites shows the same sites as Prowlarr.
+  2. Press Open Prowlarr and add a site. It appears in EasyArr within about 10 seconds.
+  3. Remove it in EasyArr. It is gone from Prowlarr and, within a minute, from Sonarr.
+  4. Switch a site off in Prowlarr. EasyArr shows it as Off and leaves it alone.
+  5. Settings → Backups: delete an old backup. It disappears from the list.
+
 ### 2026-12-23 — v1.1: time zone in Umbrel's app settings (#8) (Claude Code on the Mac)
 - `TZ` in `umbrel-app.yml` for every service except `vpn` (D-114). A unit test compares the list with
   the compose file. Log times of Bazarr and Cleanuparr are right in any zone. FAQ entry added.
