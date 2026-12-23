@@ -33,6 +33,7 @@ import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { BusyButton } from '~/components/busy-button';
 import { GlassPanel } from '~/components/glass-panel';
 import { LazyBoundary } from '~/components/lazy-boundary';
+import { PageTitle } from '~/components/page-title';
 import { BackupSettings } from '~/features/backup/backup-settings';
 import { WhatsThis } from '~/features/docs/whats-this';
 import { useWiringRun, WiringChecklist } from '~/features/wiring/checklist';
@@ -103,6 +104,7 @@ export function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PageTitle title={t(current ? `settings.section.${current.id}` : 'settings.title')} />
       <div className="flex items-center gap-3">
         <Link
           to={current ? '/settings' : '/'}

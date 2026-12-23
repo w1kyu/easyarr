@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { GlassPanel } from '~/components/glass-panel';
 import { LazyBoundary } from '~/components/lazy-boundary';
 import { NotFound } from '~/app/not-found';
+import { PageTitle } from '~/components/page-title';
 import { cn } from '@/lib/utils';
 import { HelpHome } from '~/features/support/help-home';
 import { DOC_SECTIONS, docNeighbours, hasDoc } from './docs';
@@ -22,6 +23,7 @@ export function DocsPage() {
   const { '*': slug = '' } = useParams();
   const { hash } = useLocation();
   const navigate = useNavigate();
+  const titleOf = useDocTitles();
   const anchor = hash ? decodeURIComponent(hash.slice(1)) : null;
 
   // A new page starts at the top, unless the link points at a section.
@@ -32,8 +34,11 @@ export function DocsPage() {
   if (slug === '') return <HelpHome />;
   if (!hasDoc(slug)) return <NotFound />;
   const { prev, next } = docNeighbours(slug);
+  const title = titleOf(slug);
   return (
     <div className="flex gap-6">
+      {/* The title is the slug until the guides are there. */}
+      <PageTitle title={title === slug ? t('docs.title') : title} />
       <DocsNav current={slug} className="hidden w-56 shrink-0 lg:flex" />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

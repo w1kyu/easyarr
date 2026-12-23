@@ -26,6 +26,7 @@ import { Link, useSearchParams } from 'react-router';
 import { BusyButton } from '~/components/busy-button';
 import { Field } from '~/components/field';
 import { GlassPanel } from '~/components/glass-panel';
+import { PageTitle } from '~/components/page-title';
 import { ServiceIcon } from '~/components/service-icon';
 import { StatusPill, type Status } from '~/components/status-pill';
 import { WhatsThis } from '~/features/docs/whats-this';
@@ -188,6 +189,7 @@ export function RestorePage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PageTitle title={t('backup.restore.title')} />
       <div>
         <Link to="/" className={cn(buttonVariants({ size: 'md' }))}>
           <ArrowLeft className="size-3.5" aria-hidden />

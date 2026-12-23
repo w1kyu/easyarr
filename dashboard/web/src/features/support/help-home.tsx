@@ -4,6 +4,7 @@ import { useDeferredValue, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { GlassPanel } from '~/components/glass-panel';
+import { PageTitle } from '~/components/page-title';
 import { DOC_SECTIONS, searchDocs } from '~/features/docs/docs';
 import { docHref } from '~/features/docs/docs-page';
 import { useAllDocs, useDocTitles } from '~/features/docs/use-docs';
@@ -23,6 +24,7 @@ export function HelpHome() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
+      <PageTitle title={t('support.help.title')} />
       <h2 className="text-24 font-bold -tracking-3">{t('support.help.title')}</h2>
 
       <GlassPanel className="flex flex-col gap-3">

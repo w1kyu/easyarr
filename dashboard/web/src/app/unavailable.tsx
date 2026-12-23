@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { SERVICES } from '@easyarr/shared';
 import { EmptyState } from '~/components/empty-state';
 import { GlassPanel } from '~/components/glass-panel';
+import { PageTitle } from '~/components/page-title';
 import { buttonVariants } from '@/components/ui/button';
 
 /** Shown when the proxy at /apps/<service>/ can't reach the service (it is starting or stopped). */
@@ -14,12 +15,14 @@ export function Unavailable() {
   if (!svc?.urlBase) {
     return (
       <GlassPanel>
+        <PageTitle title={t('unavailable.unknown')} />
         <EmptyState icon={PlugZap} title={t('unavailable.unknown')} />
       </GlassPanel>
     );
   }
   return (
     <GlassPanel>
+      <PageTitle title={t('unavailable.title', { name: svc.name })} />
       <EmptyState
         icon={PlugZap}
         title={t('unavailable.title', { name: svc.name })}

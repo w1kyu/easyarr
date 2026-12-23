@@ -7,6 +7,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { BusyButton } from '~/components/busy-button';
 import { GlassPanel } from '~/components/glass-panel';
 import { LazyBoundary } from '~/components/lazy-boundary';
+import { PageTitle } from '~/components/page-title';
 import { Stepper } from '~/components/stepper';
 import { WhatsThis } from '~/features/docs/whats-this';
 import { ErrorAlert } from '@/components/ui/alert';
@@ -77,6 +78,7 @@ export function WizardPage() {
 
   return (
     <div className={cn('mx-auto flex w-full flex-col gap-4', ui.wide ? 'max-w-6xl' : 'max-w-3xl')}>
+      <PageTitle title={t(ui.title)} />
       <Stepper current={index + 1} total={view.steps.length} />
       {view.settingsLost && (
         <GlassPanel
