@@ -380,6 +380,13 @@ describe('redactText: patterns from real service logs', () => {
     expect(performance.now() - start).toBeLessThan(2000);
   });
 
+  it.each(['.', '-', 'a.', 'a-', 'a_'])('stays fast on a long run of "%s"', (unit) => {
+    const line = unit.repeat(100_000 / unit.length);
+    const start = performance.now();
+    expect(red(line)).toBe(line);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it('e-mail addresses and IPv6', () => {
     expect(red('mail from Jane.Doe+arr@proton.me')).toBe(`mail from ${R('email')}`);
     expect(red('connect to 2a02:810d:4b3f:1200::1 failed')).toBe(`connect to ${R('ip')} failed`);
@@ -499,6 +506,11 @@ describe('values with separators and camelCase names', () => {
     ['password="cut off, x;y', `password="${R('password')}`],
     [`{'token': 'cut off\nnext line`, `{'token': '${R('token')}\nnext line`],
     [String.raw`{"password":"ab\"cd ef`, `{"password":"${R('password')}`],
+    // Servarr's own environment variables have two underscores.
+    [
+      'SONARR__AUTH__APIKEY=abc123 _token=abc',
+      `SONARR__AUTH__APIKEY=${R('apikey')} _token=${R('token')}`,
+    ],
     ['password="" next "word"', 'password="" next "word"'],
   ])('%s', (line, expected) => {
     expect(redactText(line)).toBe(expected);
