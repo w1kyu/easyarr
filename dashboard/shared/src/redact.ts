@@ -160,14 +160,16 @@ const AUTH_HEADER =
 
 /**
  * `name=value`, `name: value`, `"name":"value"` for sensitive names, optionally prefixed
- * (`WIREGUARD_PRIVATE_KEY=`, `x-api-key:`, `email_pwd =`) or URL-encoded (`%26apikey%3D`).
+ * (`WIREGUARD_PRIVATE_KEY=`, `x-api-key:`, `email_pwd =`, `plexToken:`) or URL-encoded
+ * (`%26apikey%3D`). A quoted value is masked up to its closing quote: passwords have spaces and commas.
  */
 const KEY_VALUE = new RegExp(
-  String.raw`(["']?(?:\b|%[0-9a-f]{2})(?:[A-Za-z0-9]+[_-])*` +
+  String.raw`(["']?(?:\b|%[0-9a-f]{2})(?:[A-Za-z0-9]+[_-])*[A-Za-z0-9]*?` +
     String.raw`(password|passwd|passphrase|pwd|pass|passkey|api[_-]?key|apikey|nzb[_-]?key|` +
     String.raw`access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|private[_-]?key|` +
     String.raw`preshared[_-]?key|session[_-]?id|client[ _-]identifier|cookie|username|user|email)\b["']?)` +
-    String.raw`(\s*[=:]\s*|%3[AD])(["']?)(?!\[REDACTED)([^\s"'&,;<>{}\[\]]+)`,
+    String.raw`(\s*[=:]\s*|%3[AD])(["']?)(?!\[REDACTED)` +
+    String.raw`((?<=")(?:\\.|[^"\\\n])+(?=")|(?<=')(?:\\.|[^'\\\n])+(?=')|[^\s"'&,;<>{}\[\]]+)`,
   'gi',
 );
 

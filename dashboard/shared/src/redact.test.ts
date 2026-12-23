@@ -149,7 +149,7 @@ describe('redactText: patterns from real service logs', () => {
     // Ordinary text with dots stays.
     expect(red('Connecting... done. Loading...')).toBe('Connecting... done. Loading...');
     expect(red('OPENVPN_PASSWORD="s3cr3t pass" OPENVPN_USER=p1234567')).toBe(
-      `OPENVPN_PASSWORD="${R('password')} pass" OPENVPN_USER=${R('username')}`,
+      `OPENVPN_PASSWORD="${R('password')}" OPENVPN_USER=${R('username')}`,
     );
     expect(red('Peer Connection Initiated with [AF_INET]89.38.97.130:1194')).toBe(
       `Peer Connection Initiated with [AF_INET]${R('ip')}:1194`,
@@ -394,6 +394,22 @@ describe('redactValue', () => {
       password: '',
       hasPassword: true,
     });
+  });
+});
+
+describe('values with separators and camelCase names', () => {
+  it.each([
+    ['{"password":"ab,cd;ef gh","port":1}', `{"password":"${R('password')}","port":1}`],
+    [`{'password': 'one two', 'x': 1}`, `{'password': '${R('password')}', 'x': 1}`],
+    [String.raw`{"password":"ab\"cd ef"}`, `{"password":"${R('password')}"}`],
+    [
+      '{"plexToken":"abc123","authPass":"p&q"}',
+      `{"plexToken":"${R('token')}","authPass":"${R('password')}"}`,
+    ],
+    ['password="cut off', `password="${R('password')} off`],
+    ['password="" next "word"', 'password="" next "word"'],
+  ])('%s', (line, expected) => {
+    expect(redactText(line)).toBe(expected);
   });
 });
 
