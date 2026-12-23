@@ -146,6 +146,18 @@ export class CleanuparrApi {
     ).id;
   }
 
+  async updateInstance(
+    type: CleanuparrArr,
+    id: string,
+    body: Record<string, unknown>,
+  ): Promise<void> {
+    await this.http.json(`/api/configuration/${type}/instances/${id}`, instanceSchema, {
+      method: 'PUT',
+      headers: this.key(),
+      body,
+    });
+  }
+
   async downloadClients() {
     return (
       await this.http.json(

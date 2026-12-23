@@ -660,3 +660,8 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 ### D-125 — An intact `secrets.json` says whose backup it is (2026-12-23)
 **Decision:** To find this install's automatic backups (D-120), init takes the Gluetun key from `secrets.json` if that file is fine, and only else from `vpn/auth/config.toml`.
 **Why:** A power cut can damage more than one file. When `state.json` and Gluetun's file were both bad, or the VPN container had already locked its file with a random key, init took the install for a new one and used no backup, with no message.
+
+### D-126 — "Repair connections" writes the current API keys into the other apps (2026-12-23)
+**Decision:** Repair now writes the keys of Sonarr, Radarr, Lidarr and SABnzbd again wherever another app stores them: Prowlarr's applications, the SABnzbd download clients, Seerr's servers and Cleanuparr's instances. Only the key changes, and only in entries that point to EasyArr's own apps. A normal run does not do this.
+**Why:** Real stack test: after "Reset API key" in Sonarr and a restart, init took over the new key, but Prowlarr, Seerr and Cleanuparr kept the old one. Every connection was shown as fine, also after a repair. Most apps hide the key they have, so EasyArr cannot compare it.
+**Trade-off:** The owner must restart EasyArr first (init reads the new key at the start) and then press Repair.

@@ -1142,6 +1142,16 @@ export class World {
       this.cu.general = b;
       return [200, {}];
     }
+    const inst = /^\/api\/configuration\/(sonarr|radarr|lidarr)\/instances\/guid-\w+-(\d+)$/.exec(
+      p,
+    );
+    if (inst && m === 'PUT') {
+      const items = this.cu[inst[1] as 'sonarr'].items;
+      const i = items.findIndex((x) => x['id'] === Number(inst[2]));
+      if (i < 0) return [404, ''];
+      items[i] = { ...items[i], ...b, id: Number(inst[2]) };
+      return [200, { ...b, id: `guid-${String(inst[1])}-${String(inst[2])}`, apiKey: '••••••••' }];
+    }
     const arr = /^\/api\/configuration\/(sonarr|radarr|lidarr)(\/instances)?$/.exec(p);
     if (arr) {
       const type = arr[1] as 'sonarr';
@@ -1149,7 +1159,13 @@ export class World {
       if (m === 'GET')
         return [
           200,
-          { instances: col.items.map((i) => ({ ...i, id: `guid-${type}-${String(i['id'])}` })) },
+          {
+            instances: col.items.map((i) => ({
+              ...i,
+              id: `guid-${type}-${String(i['id'])}`,
+              apiKey: '••••••••', // SensitiveDataHelper.cs
+            })),
+          },
         ];
       const made = col.add(b);
       return [201, { ...made, id: `guid-${type}-${String(made['id'])}` }];
