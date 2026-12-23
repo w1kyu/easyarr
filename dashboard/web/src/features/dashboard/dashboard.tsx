@@ -409,7 +409,11 @@ function Downloads({ view }: { view: StatusView }) {
                     label={t(`dash.downloads.state.${item.state}`)}
                   />
                 </div>
-                <Progress value={Math.round(item.progress * 100)} />
+                <Progress
+                  value={Math.round(item.progress * 100)}
+                  aria-label={item.name}
+                  aria-valuenow={Math.round(item.progress * 100)}
+                />
                 <p className="flex flex-wrap gap-x-3 text-12 text-white/50">
                   <span>{Math.floor(item.progress * 100)} %</span>
                   {item.sizeBytes > 0 && <span>{formatBytes(item.sizeBytes)}</span>}

@@ -178,12 +178,14 @@ function DownloadBackup() {
           <Download className="size-3.5" aria-hidden />
           {t(download.isPending ? 'backup.download.working' : 'backup.download.button')}
         </Button>
-        {download.isPending && (
-          <span className="text-12 text-white/50">{t('backup.download.slow')}</span>
-        )}
-        {download.isSuccess && (
-          <span className="text-12 text-emerald-300">{t('backup.download.done')}</span>
-        )}
+        <div role="status">
+          {download.isPending && (
+            <span className="text-12 text-white/50">{t('backup.download.slow')}</span>
+          )}
+          {download.isSuccess && (
+            <span className="text-12 text-emerald-300">{t('backup.download.done')}</span>
+          )}
+        </div>
       </div>
       {download.isError && (
         <ErrorAlert

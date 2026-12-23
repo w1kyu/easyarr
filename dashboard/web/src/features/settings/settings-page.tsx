@@ -304,7 +304,7 @@ function Advanced() {
     <div className="flex flex-col gap-4">
       <p className="text-14 leading-relaxed text-white/65">{t('settings.advanced.body')}</p>
       {last && (
-        <p className="text-13 text-white/55" data-testid="last-run">
+        <p role="status" className="text-13 text-white/55" data-testid="last-run">
           {t(last.ok ? 'settings.advanced.lastOk' : 'settings.advanced.lastProblems', {
             when: new Date(last.at).toLocaleString(),
           })}
@@ -392,7 +392,9 @@ function RecheckSetting() {
           </option>
         ))}
       </SelectField>
-      {save.isSuccess && <p className="text-12 text-emerald-300">{t('settings.recheck.saved')}</p>}
+      <div role="status" className="text-12 text-emerald-300">
+        {save.isSuccess && t('settings.recheck.saved')}
+      </div>
       {save.isError && <ErrorAlert description={errorText(save.error)} />}
     </div>
   );

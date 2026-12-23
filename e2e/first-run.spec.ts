@@ -215,6 +215,7 @@ test('dashboard: downloads, recently added, Simple/Advanced remembered', async (
   // …but both clients always answer, so both are listed (the dashboard shows what's there).
   await expect(downloads).toContainText('Big.Buck.Bunny.2008.1080p.BluRay');
   await expect(downloads).toContainText('Sintel.S01E01.720p');
+  await expect(downloads.getByRole('progressbar', { name: /^Big\.Buck\.Bunny/ })).toBeVisible();
   await expect(page.getByTestId('recent')).toContainText('Tears of Steel');
   await expect(page.getByTestId('warnings')).toHaveCount(0);
   await expect(page.getByTestId('services')).toHaveCount(0);
@@ -317,6 +318,7 @@ test('settings: a change is saved and applied with the live checklist', async ({
   await expect(page.getByTestId('last-run')).toContainText('everything worked', {
     timeout: 90_000,
   });
+  await expect(page.getByTestId('last-run')).toHaveRole('status');
 
   if (shots) {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -447,6 +449,7 @@ test('backup: download an encrypted backup, change a setting, restore it', async
   expect(file.suggestedFilename()).toMatch(/^easyarr-backup-\d{4}-\d{2}-\d{2}-\d{4}\.easyarr$/);
   const saved = info.outputPath('backup.easyarr');
   await file.saveAs(saved);
+  await expect(download.getByRole('status')).toContainText('Check your browser');
   if (shots) await page.screenshot({ path: `${shots}/backup-settings.png`, fullPage: true });
 
   // Change something after the backup, so the restore has something to bring back.
