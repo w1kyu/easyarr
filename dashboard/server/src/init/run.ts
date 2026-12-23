@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { getService, containerName, type ServiceId } from '@easyarr/shared';
 import type { Logger } from 'pino';
+import { parse as parseYaml } from 'yaml';
 import type { InitConfig } from '../config.js';
 import { chownIfRoot, readFileIfExists, writeFileAtomic } from '../fs-util.js';
 import { registerSecrets } from '../logger.js';
@@ -123,7 +124,7 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   for (const id of SERVARR) {
     const svc = getService(id);
     const file = path.join(cfg.appDataDir, id, 'config.xml');
-    const raw = await readFileIfExists(file);
+    const raw = await readConfig(file, parseServarrConfig, changes, cfg.appDataDir);
     const xml = raw === undefined ? new Map<string, string>() : parseServarrConfig(raw);
     const before = raw === undefined ? undefined : serializeServarrConfig(xml);
 
@@ -157,7 +158,7 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   // 4. qBittorrent (linuxserver layout: /config/qBittorrent/qBittorrent.conf).
   {
     const file = path.join(cfg.appDataDir, 'qbittorrent', 'qBittorrent', 'qBittorrent.conf');
-    const raw = await readFileIfExists(file);
+    const raw = await readConfig(file, null, changes, cfg.appDataDir);
     const ini = new IniFile(raw ?? '');
     let changed = false;
     const changedKeys: string[] = [];
@@ -203,7 +204,7 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   // 5. SABnzbd (/config/sabnzbd.ini, configobj format `key = value`).
   {
     const file = path.join(cfg.appDataDir, 'sabnzbd', 'sabnzbd.ini');
-    const raw = await readFileIfExists(file);
+    const raw = await readConfig(file, null, changes, cfg.appDataDir);
     const ini = new IniFile(raw ?? '');
     let changed = false;
     const sep = ' = ';
@@ -245,7 +246,7 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   //     start, so only parsed values of owned keys are compared (never the text).
   {
     const file = path.join(cfg.appDataDir, 'bazarr', 'config', 'config.yaml');
-    const raw = await readFileIfExists(file);
+    const raw = await readConfig(file, parseYaml, changes, cfg.appDataDir);
     const result = seedBazarrConfig(raw, {
       apiKey: apiKeys['bazarr'],
       sonarrKey: apiKeys['sonarr'] as string,
@@ -337,6 +338,31 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   if (changes.length) log.info({ changes }, 'init made changes');
   else log.info('init: everything already in place');
   return { changes };
+}
+
+/**
+ * A service's config file; undefined when it has to be written new. The apps don't flush these files,
+ * so a power loss can leave one empty, full of zeros or cut off. The app can't start with it (Sonarr:
+ * "delete the config file"), and an error here would stop all of EasyArr. The damaged file is kept.
+ */
+async function readConfig(
+  file: string,
+  parse: ((raw: string) => unknown) | null,
+  changes: string[],
+  relativeTo: string,
+): Promise<string | undefined> {
+  const raw = await readFileIfExists(file);
+  if (raw === undefined) return undefined;
+  try {
+    if (!raw.trim() || raw.includes('\0')) throw new Error('empty');
+    parse?.(raw);
+    return raw;
+  } catch {
+    await fs.rename(file, `${file}.broken`);
+    const rel = path.relative(relativeTo, file);
+    changes.push(`${rel} was damaged: kept as ${path.basename(file)}.broken`);
+    return undefined;
+  }
 }
 
 async function ensureDir(

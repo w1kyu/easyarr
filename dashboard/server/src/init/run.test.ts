@@ -208,6 +208,26 @@ describe('init', () => {
     expect((await runInit(cfg, log)).changes).toEqual([]);
   });
 
+  it.each([
+    ['sonarr/config.xml', 'empty', () => ''],
+    ['sonarr/config.xml', 'cut off', (t: string) => t.slice(0, 80)],
+    ['qbittorrent/qBittorrent/qBittorrent.conf', 'empty', () => ''],
+    ['sabnzbd/sabnzbd.ini', 'full of zeros', (t: string) => '\0'.repeat(t.length)],
+    ['bazarr/config/config.yaml', 'empty', () => ''],
+    ['bazarr/config/config.yaml', 'cut off', (t: string) => t.slice(0, t.indexOf('base_url') + 4)],
+  ])('writes %s again when a power loss left it %s', async (rel, _, damage) => {
+    await runInit(cfg, log);
+    const fresh = await read(rel);
+    const keys = await secrets();
+    const damaged = damage(fresh);
+    await fs.writeFile(path.join(cfg.appDataDir, rel), damaged);
+    await runInit(cfg, log);
+    expect(await read(rel)).toBe(fresh);
+    expect(await secrets()).toEqual(keys);
+    expect(await read(`${rel}.broken`)).toBe(damaged);
+    expect((await runInit(cfg, log)).changes).toEqual([]);
+  });
+
   it('never touches files inside the media folders', async () => {
     await runInit(cfg, log);
     const movie = path.join(cfg.dataRoot, 'media/movies/film.mkv');
