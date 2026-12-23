@@ -11,6 +11,7 @@ import { Loading } from '@/components/ui/loading';
 import { cn } from '@/lib/utils';
 import {
   issuesToFieldErrors,
+  useFocusFirstError,
   useIssueText,
   useSaveErrorText,
   useSaveStep,
@@ -58,11 +59,13 @@ export function SystemStep({ formId, view, onSaved }: StepFormProps) {
     view.answers.system?.acknowledgedProblems ?? false,
   );
   const [errors, setErrors] = useState<FieldErrors>({});
+  const formRef = useFocusFirstError(errors);
   const hasProblem = check.data?.overall === 'error';
 
   return (
     <form
       id={formId}
+      ref={formRef}
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -117,6 +120,7 @@ export function SystemStep({ formId, view, onSaved }: StepFormProps) {
             <Checkbox
               checked={acknowledged}
               onCheckedChange={(v) => setAcknowledged(v === true)}
+              aria-invalid={errors['acknowledgedProblems'] ? true : undefined}
               className="mt-0.5"
             />
             {t('system.acknowledge')}

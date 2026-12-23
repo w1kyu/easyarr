@@ -128,10 +128,16 @@ export function WiringChecklist({ rows }: { rows: StepRow[] }) {
   const { t } = useTranslation();
   const problem = useStepProblem();
   return (
-    <ul className="flex flex-col divide-y divide-white/10" data-testid="wiring-checklist">
+    <ul
+      className="flex flex-col divide-y divide-white/10"
+      data-testid="wiring-checklist"
+      aria-live="polite"
+    >
       {rows.map((row) => (
         <li
           key={row.id}
+          // Read the whole row on a change: "Connect Sonarr … Done", not only "Done".
+          aria-atomic
           className="flex flex-col gap-1 py-2.5"
           data-testid={`wiring-step-${row.id}`}
           data-state={row.state}

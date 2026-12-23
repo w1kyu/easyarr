@@ -396,6 +396,7 @@ function ProviderSetup({
                   checked={form.portForwarding}
                   onCheckedChange={(v) => set({ portForwarding: v })}
                   aria-label={t('vpn.pf.label')}
+                  aria-invalid={errors['portForwarding'] ? true : undefined}
                 />
               </label>
               <p className="text-12 leading-relaxed text-white/55">
