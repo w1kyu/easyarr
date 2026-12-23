@@ -2108,6 +2108,22 @@ In **Files → Home → EasyArr → media** on your Umbrel. Jellyfin shows every
 
 Not yet. EasyArr stores everything on your Umbrel's main disk for now.
 
+### How do I set my time zone?
+
+The apps use UTC until you choose a time zone. This changes the times of their nightly tasks and
+the times in their logs. You need umbrelOS 2.0 or newer.
+
+1. Right-click the EasyArr icon on your Umbrel's home screen and choose **Settings**.
+2. Open **Advanced → Environment variables**.
+3. Under **TZ**, type your time zone as region and city, for example `Europe/Berlin` or
+   `America/New_York`. Wikipedia has the
+   [full list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones).
+4. Press **Apply and restart**. This takes a few minutes. Running downloads continue after
+   that.
+
+If the name has a typo, the apps use UTC. To go back to UTC, leave the field empty. The time of the
+automatic backups is separate: you set it in **Settings → Backups**.
+
 ### How do I request music?
 
 The request page only knows movies and shows. Music is added in **Lidarr**: on the EasyArr home

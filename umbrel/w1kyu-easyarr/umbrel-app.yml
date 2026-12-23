@@ -50,6 +50,29 @@ defaultUsername: ''
 defaultPassword: ''
 permissions:
   - GPU
+# Umbrel's app settings (umbrelOS 2.0+). One wrong service name hides the whole entry. Never `vpn`:
+# the kill switch stays untouched (D-114). The default here is only a hint; the compose file sets it.
+environment:
+  - name: TZ
+    services:
+      - dashboard
+      - qbittorrent
+      - sabnzbd
+      - prowlarr
+      - flaresolverr
+      - sonarr
+      - radarr
+      - lidarr
+      - bazarr
+      - recyclarr
+      - unpackerr
+      - cleanuparr
+      - jellyfin
+      - jellyseerr
+    default: Etc/UTC
+    note: >-
+      Your time zone, for example Europe/Berlin. Leave it empty for UTC. EasyArr restarts when you
+      change it.
 backupIgnore:
   - data/jellyfin/cache/*
   - data/jellyfin/log/*
