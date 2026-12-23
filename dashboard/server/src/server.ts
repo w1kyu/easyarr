@@ -32,6 +32,9 @@ export async function startServer(config: ServeConfig): Promise<void> {
   const services = createServices(config, log);
   const app = await buildApp({ config, logger: log, services, logBuffer, newerFiles });
   if (!newerFiles) {
+    services.vpn
+      .repairEnv()
+      .catch((err: unknown) => log.error({ err }, 'could not write vpn.env again'));
     // Keep qBittorrent's port equal to the VPN's forwarded port (SPEC §5.4).
     services.portSync.start();
     services.pfRetry?.start();

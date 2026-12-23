@@ -330,6 +330,37 @@ describe('VPN status', () => {
     });
   });
 
+  it('a missing or damaged vpn.env is an error, and is written again from the saved settings', async () => {
+    const svc = services();
+    const app = await make(svc);
+    await postJson(app, '/api/vpn/config', proton({ locations: ['Switzerland'] }));
+    const good = await vpnFile('vpn.env');
+    const file = path.join(vpnDir, 'easyarr', 'vpn.env');
+
+    // What the wrapper reports after a restart without the file. Traffic stays blocked.
+    await fs.rm(file);
+    nowMs += 60_000;
+    await writeWrapperStatus('unconfigured', nowMs);
+    expect(await get(app, '/api/vpn/status')).toMatchObject({
+      connection: 'error',
+      problem: { code: 'invalidSettings', line: 'vpn.env is missing' },
+    });
+
+    for (const damaged of [undefined, '', good.slice(0, 40), '\0'.repeat(good.length)]) {
+      if (damaged === undefined) await fs.rm(file, { force: true });
+      else await fs.writeFile(file, damaged);
+      await svc.vpn.repairEnv();
+      expect(await vpnFile('vpn.env')).toBe(good);
+      expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
+    }
+    expect((await get(app, '/api/vpn/status')).connection).toBe('connecting');
+
+    // A good file stays as it is: writing it again would restart the VPN.
+    const { mtimeMs } = await fs.stat(file);
+    await svc.vpn.repairEnv();
+    expect((await fs.stat(file)).mtimeMs).toBe(mtimeMs);
+  });
+
   it('gives up waiting after the timeout (handshake never completes)', async () => {
     const app = await make(services({ connectTimeoutSec: 90 }));
     await postJson(app, '/api/vpn/config', proton());
