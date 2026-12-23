@@ -194,6 +194,26 @@ describe('StatusService', () => {
     expect((await svc.view()).warnings.map((w) => w.code)).not.toContain('settingsRestored');
   });
 
+  it('names Usenet entries whose password or API key is gone', async () => {
+    const usenet = {
+      servers: [
+        { id: 'old', host: 'news.old.example' },
+        { id: 'new', host: 'news.new.example' },
+      ].map((s) => ({ ...s, preset: null, port: 563, ssl: true, username: 'u', connections: 8 })),
+      indexers: [{ id: 'geek', preset: null, name: 'Geek', url: 'https://geek.example' }],
+    };
+    const state = stateWith();
+    state.wizard.answers = { ...state.wizard.answers, usenet };
+    // secrets.json from a backup that is older than the second server and the indexer.
+    const secrets = { ...defaultSecrets(), usenet: { servers: { old: 'pw' }, indexers: {} } };
+    const { svc } = setup({ state: async () => state, secrets: async () => secrets });
+    expect((await svc.view()).warnings).toEqual([
+      { code: 'usenetSecretMissing', names: ['news.new.example', 'Geek'] },
+    ]);
+    state.wizard.answers = { ...state.wizard.answers, download: { method: 'torrents' } };
+    expect((await svc.view()).warnings).toEqual([]);
+  });
+
   it('warns when every search site is paused, but not while the VPN is down', async () => {
     let sites = { at: '', total: 3, blocked: 3 };
     const { svc } = setup({ indexerHealth: () => sites });

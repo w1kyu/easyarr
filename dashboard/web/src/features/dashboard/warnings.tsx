@@ -20,6 +20,7 @@ const ACTION: Record<
   wiringProblems: { to: '/settings/advanced', label: 'dash.warning.action.repair' },
   indexersDown: { to: '/settings/vpn', label: 'dash.warning.action.vpnServer' },
   subtitlesMissing: { href: '/apps/bazarr/wanted/movies', label: 'dash.warning.action.bazarr' },
+  usenetSecretMissing: { to: '/settings/usenet', label: 'dash.warning.action.settings' },
   settingsRestored: { to: '/settings', label: 'dash.warning.action.settings' },
 };
 

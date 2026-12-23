@@ -6,6 +6,7 @@ import {
   GITHUB_OWNER,
   parseWizardAnswers,
   redactText,
+  savedUsenetSecret,
   SERVICES,
   type DownloadItem,
   type LogLine,
@@ -17,6 +18,7 @@ import {
   type StatusView,
   type StatusWarning,
   type VpnStatusView,
+  usesUsenet,
 } from '@easyarr/shared';
 import { knownWithExtras } from '../support/known.js';
 import type { IndexerHealth } from './indexer-health.js';
@@ -180,9 +182,10 @@ export class StatusService {
   }
 
   async view(): Promise<StatusView> {
-    const [state, probes, vpn, disk, qbit, sab, recent, latest, official, subs] = await Promise.all(
-      [
+    const [state, secrets, probes, vpn, disk, qbit, sab, recent, latest, official, subs] =
+      await Promise.all([
         this.opts.state(),
+        this.opts.secrets(),
         this.probes.get(),
         this.opts.vpn(),
         this.opts.disk(),
@@ -192,8 +195,7 @@ export class StatusService {
         this.latest.get().catch(() => null),
         this.official.get().catch(() => false),
         this.subtitles.get().catch(() => null),
-      ],
-    );
+      ]);
     const used = usedServices(state);
     const services: ServiceStatus[] = SERVICES.map((s) => {
       const p = probes[s.id] ?? { state: 'down' as const, version: null };
@@ -207,7 +209,7 @@ export class StatusService {
       };
     });
     const items: DownloadItem[] = [...(qbit ?? []), ...(sab ?? [])];
-    const warnings = this.warnings(state, services, vpn, disk, latest, official);
+    const warnings = this.warnings(state, secrets, services, vpn, disk, latest, official);
     // Must-have subtitles Bazarr hasn't found yet (D-066): it keeps looking, the user should know.
     if (subs && subs.count > 0) {
       warnings.push({
@@ -237,6 +239,7 @@ export class StatusService {
 
   private warnings(
     state: State,
+    secrets: Secrets,
     services: ServiceStatus[],
     vpn: VpnStatusView,
     disk: StatusView['disk'],
@@ -279,6 +282,18 @@ export class StatusService {
     if (state.recovered?.backup && this.now() - Date.parse(state.recovered.at) < 7 * 86_400_000) {
       out.push({ code: 'settingsRestored', date: state.recovered.backup });
     }
+    // Added after the backup that secrets.json came back from (D-120): the wiring needs it.
+    const answers = parseWizardAnswers(state.wizard.answers);
+    const usenet = usesUsenet(answers) ? answers.usenet : undefined;
+    const names = [
+      ...(usenet?.servers ?? [])
+        .filter((s) => !savedUsenetSecret(secrets.usenet?.servers, s.id))
+        .map((s) => s.host),
+      ...(usenet?.indexers ?? [])
+        .filter((x) => !savedUsenetSecret(secrets.usenet?.indexers, x.id))
+        .map((x) => x.name),
+    ];
+    if (names.length > 0) out.push({ code: 'usenetSecretMissing', names });
     if (official) out.push({ code: 'officialJellyfin' });
     if (state.wiring.lastRun && !state.wiring.lastRun.ok) out.push({ code: 'wiringProblems' });
     const installed = this.opts.appVersion;
