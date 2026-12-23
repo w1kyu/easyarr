@@ -88,6 +88,8 @@ describe('change the account password (#1)', () => {
     expect(world.calls.at(-1)).toBe('POST jellyseerr/api/v1/auth/jellyfin');
     expect(log.join('')).toContain('account password changed');
     expect(log.join('')).not.toMatch(new RegExp(`${OLD}|${NEW}`));
+    // Older log lines may still show the password that no longer counts.
+    expect(currentKnown().map((k) => k.value)).toEqual(expect.arrayContaining([OLD, NEW]));
   });
 
   it('refuses a wrong current password, and pauses after five', async () => {
