@@ -23,7 +23,6 @@ import { useFocusFirstError, useSaveErrorText } from '~/features/wizard/wizard-a
 import { ErrorAlert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Loading } from '@/components/ui/loading';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Switch } from '@/components/ui/switch';
@@ -349,6 +348,7 @@ function ProviderSetup({
                 value={form.protocol}
                 onValueChange={(p) => set({ protocol: p })}
                 ariaLabel={t('vpn.protocol.label')}
+                tabClassName="focus-visible:ring-2 focus-visible:ring-white/50"
                 tabs={protocols.map((p) => ({
                   id: p,
                   label:
@@ -551,10 +551,10 @@ function VpnField({
           )}
         />
         {def.kind === 'file' && (
-          <label className="inline-flex cursor-pointer items-center gap-1.5 self-start px-[5px] text-13 text-white/70 hover:text-white">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 self-start rounded-full px-[5px] text-13 text-white/70 hover:text-white has-focus-visible:ring-2 has-focus-visible:ring-white/50">
             <FileUp className="size-4" aria-hidden />
             {t('vpn.field.chooseFile')}
-            <Input
+            <input
               type="file"
               accept={id === 'wgConfig' ? '.conf,text/plain' : '.ovpn,.conf,text/plain'}
               className="sr-only"

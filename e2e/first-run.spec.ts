@@ -230,6 +230,12 @@ test('dashboard: downloads, recently added, Simple/Advanced remembered', async (
   // The toggle is a comfortable click target (≥ 40 px high).
   const toggle = page.getByRole('group', { name: 'Dashboard view' });
   expect((await toggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40);
+  // …and shows the keyboard focus.
+  await toggle.getByRole('button', { name: 'Advanced' }).focus();
+  await expect(toggle.getByRole('button', { name: 'Advanced' })).toHaveCSS(
+    'box-shadow',
+    /0px 0px 0px 2px/,
+  );
   // Status icons do something: the VPN item opens the VPN settings.
   await expect(page.getByTestId('status-strip').getByRole('link')).toHaveAttribute(
     'href',
@@ -467,6 +473,8 @@ test('backup: download an encrypted backup, change a setting, restore it', async
   await page.goto('/settings/backups');
   await page.getByRole('link', { name: 'Restore from a backup' }).click();
   await expect(page).toHaveURL(/\/restore$/);
+  // Only the button is a tab stop, not the hidden file field behind it.
+  await expect(page.getByTestId('restore-file')).toBeHidden();
   await page.getByTestId('restore-file').setInputFiles(saved);
   await expect(page.getByText('This backup is protected with a password.')).toBeVisible();
   await page.getByLabel('Backup password', { exact: true }).fill('not-the-password');

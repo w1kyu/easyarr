@@ -199,10 +199,11 @@ export function RestorePage() {
             {!fileParam && (
               <div className="flex flex-col gap-2">
                 <input
+                  // The button below opens it: a second, unnamed tab stop would only confuse.
                   ref={input}
                   type="file"
                   accept=".easyarr,application/octet-stream"
-                  className="sr-only"
+                  className="hidden"
                   data-testid="restore-file"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
