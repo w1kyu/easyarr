@@ -47,8 +47,10 @@ export class VpnFiles {
     await fs.rm(this.file('vpn.env'), { force: true });
   }
 
-  async hasEnv(): Promise<boolean> {
-    return (await readFileIfExists(this.file('vpn.env'))) !== undefined;
+  /** False when vpn.env is missing, or empty, cut off or full of zeros after a power loss. */
+  async envIntact(): Promise<boolean> {
+    const raw = await readFileIfExists(this.file('vpn.env'));
+    return raw !== undefined && raw.endsWith('\n') && !raw.includes('\0');
   }
 
   async writeCustomOvpn(content: string): Promise<void> {

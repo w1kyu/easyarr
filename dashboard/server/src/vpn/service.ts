@@ -187,6 +187,14 @@ export class VpnService {
     });
   }
 
+  /** Writes a missing or damaged vpn.env again. Without it the VPN stays off (and traffic blocked). */
+  async repairEnv(): Promise<void> {
+    const { state } = await this.load();
+    if (!state.vpn || (await this.opts.files.envIntact())) return;
+    this.opts.log?.warn('vpn.env was missing or damaged: writing it again from the saved settings');
+    await this.save(state.vpn);
+  }
+
   async reconnect(): Promise<void> {
     const { state } = await this.load();
     if (!state.vpn) throw new VpnError(409, 'not_configured');
@@ -247,6 +255,10 @@ export class VpnService {
         connection: 'error',
         problem: diagnosis ?? { code: 'unknown', line: null },
       };
+    }
+    if (wrapper.state === 'unconfigured' && !(await this.opts.files.envIntact())) {
+      const problem = { code: 'invalidSettings' as const, line: 'vpn.env is missing' };
+      return { ...base, connection: 'error', problem };
     }
     if (wrapper.state !== 'running') return { ...base, connection: 'connecting' };
     const runningFor = base.runningFor ?? 0;

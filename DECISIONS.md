@@ -642,3 +642,7 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** Replaces the last sentence of D-120 for files from a newer EasyArr. Init logs the error, changes no file and ends normally. The dashboard starts without its background jobs and refuses every API route except `/api/health` (409 `newer_version`), so nothing can overwrite the two files. Every page except Help says which version runs and that the update is needed. A disk error still stops init.
 **Why:** The dashboard starts only after init succeeds. When init failed, the browser had nothing to show, and the reason was only in the Docker log.
 **Trade-off:** The other apps now start too, in the versions of the older EasyArr. The failed init stopped them before, but only by accident: a downgrade without a new schema version always started them.
+
+### D-122 — A missing or damaged `vpn.env` is written again at start (2026-12-23)
+**Decision:** When the dashboard starts, it checks `vpn.env`. If the file is missing, empty, cut off or has NUL bytes, and `state.json` has VPN settings, the dashboard saves those settings again (`VpnService.save()`). If that is not possible, the VPN status is an error (`invalidSettings`) and no longer "connecting" for ever; saving the VPN form writes the file too.
+**Why:** The wrapper keeps all traffic blocked without the file (D-040), but it can't make the file. The dashboard has everything it needs.
