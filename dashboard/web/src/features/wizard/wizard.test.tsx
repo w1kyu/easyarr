@@ -554,6 +554,8 @@ describe('setup wizard', () => {
     fireEvent.click(card.getByRole('button', { name: 'Test this provider' }));
     expect((await card.findByTestId('usenet-test-result')).textContent).toContain('was refused');
     fireEvent.change(card.getByLabelText('Password'), { target: { value: 'right' } });
+    // The old result was about the old password.
+    await waitFor(() => expect(card.queryByTestId('usenet-test-result')).toBeNull());
     fireEvent.click(card.getByRole('button', { name: 'Test this provider' }));
     await waitFor(() =>
       expect(card.getByTestId('usenet-test-result').getAttribute('data-ok')).toBe('true'),
@@ -564,6 +566,11 @@ describe('setup wizard', () => {
     expect((ix.getByLabelText('Address') as HTMLInputElement).value).toBe(
       'https://api.nzbgeek.info',
     );
+    fireEvent.change(ix.getByLabelText('API key'), { target: { value: 'right' } });
+    fireEvent.click(ix.getByRole('button', { name: 'Test this indexer' }));
+    await ix.findByTestId('usenet-test-result');
+    fireEvent.change(ix.getByLabelText('API key'), { target: { value: 'other' } });
+    await waitFor(() => expect(ix.queryByTestId('usenet-test-result')).toBeNull());
     fireEvent.change(ix.getByLabelText('API key'), { target: { value: 'right' } });
     next();
     await waitFor(() => expect(server.posts.map((p) => p.step)).toContain('usenet'));

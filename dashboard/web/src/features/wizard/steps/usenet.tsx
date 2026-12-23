@@ -351,7 +351,7 @@ function ServerCard({
   server: s,
   hasSaved,
   errors,
-  onChange,
+  onChange: update,
   onRemove,
 }: {
   index: number;
@@ -367,6 +367,11 @@ function ServerCard({
   const test = useMutation({
     mutationFn: () => api.testUsenetServer({ ...serverBody(s), id: s.id }),
   });
+  // A test result is about the values that were tested.
+  const onChange = (patch: Partial<ServerForm>) => {
+    test.reset();
+    update(patch);
+  };
   return (
     <Card
       title={preset?.name ?? (s.host || t('usenet.servers.newTitle', { n: index + 1 }))}
@@ -379,7 +384,6 @@ function ServerCard({
         value={s.preset ?? ''}
         onChange={(e) => {
           const p = usenetProviderPreset(e.target.value || null);
-          test.reset();
           onChange(
             p
               ? {
@@ -486,7 +490,7 @@ function IndexerCard({
   indexer: x,
   hasSaved,
   errors,
-  onChange,
+  onChange: update,
   onRemove,
 }: {
   index: number;
@@ -501,6 +505,10 @@ function IndexerCard({
   const test = useMutation({
     mutationFn: () => api.testUsenetIndexer({ ...indexerBody(x), id: x.id }),
   });
+  const onChange = (patch: Partial<IndexerForm>) => {
+    test.reset();
+    update(patch);
+  };
   return (
     <Card
       title={x.name || t('usenet.indexers.newTitle', { n: index + 1 })}
@@ -513,7 +521,6 @@ function IndexerCard({
         value={x.preset ?? ''}
         onChange={(e) => {
           const p = usenetIndexerPreset(e.target.value || null);
-          test.reset();
           onChange(
             p
               ? { preset: p.id, name: p.name, url: p.url, apiPath: p.apiPath ?? '/api' }
