@@ -314,18 +314,17 @@ export class JellyfinNative {
       await this.client.restoreBackup(token, path.posix.join(this.containerDir, name));
       // Jellyfin stops ~0.5 s later, restores while its web server is down, then starts again.
       // Seeing it go down once tells the old process from the restored one.
-      let wentDown = false;
-      const sleep = this.waits.sleep ?? realSleep;
-      const downDeadline = Date.now() + 60_000;
-      while (!wentDown && Date.now() < downDeadline) {
-        try {
-          await this.client.ready();
-        } catch {
-          wentDown = true;
-          break;
-        }
-        await sleep(500);
-      }
+      // If it never does, nothing was restored: fail, so the caller sets Jellyfin up instead.
+      await until(
+        'Jellyfin to stop for the restore',
+        'jellyfin',
+        () =>
+          this.client.ready().then(
+            () => undefined,
+            () => true,
+          ),
+        { timeoutMs: 60_000, pollMs: 500, ...this.waits },
+      );
       await until(
         'Jellyfin to start again',
         'jellyfin',
