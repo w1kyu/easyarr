@@ -131,6 +131,9 @@ export function WizardPage() {
             </Link>
           )}
           <Button
+            // A new button per step: a closing "Later?" dialog must not give the focus back to the
+            // button of the next step, which opened that step at its bottom.
+            key={stepId}
             type="submit"
             form={FORM_ID}
             variant="primary"
