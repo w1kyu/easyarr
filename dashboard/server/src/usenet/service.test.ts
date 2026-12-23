@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { secretsStore } from '../state/index.js';
+import { secretsStore, stateStore } from '../state/index.js';
 import { currentKnown } from '../support/known.js';
 import {
   FAKE_INDEXER_KEY,
@@ -113,7 +113,16 @@ describe('Usenet "Test" buttons', () => {
       ok: false,
       reason: 'serviceDown',
     });
-    expect(await u.prowlarrIndexers()).toEqual({ reachable: false, count: 0, torrent: 0 });
+    expect(await u.prowlarrIndexers()).toEqual({
+      reachable: false,
+      count: 0,
+      torrent: 0,
+      sites: [],
+    });
+    await expect(u.removeProwlarrIndexer('1')).rejects.toMatchObject({
+      status: 502,
+      code: 'prowlarr_down',
+    });
     await expect(u.testServer({ ...server, port: 'abc' })).rejects.toMatchObject({
       status: 400,
     });
@@ -131,5 +140,113 @@ describe('Usenet "Test" buttons', () => {
     ['Something odd', 'failed'],
   ])('classifies %j as %s', (message, reason) => {
     expect(classifyTestMessage(message)).toBe(reason);
+  });
+});
+
+describe('Settings → Search sites', () => {
+  const hours = (n: number) => new Date(Date.now() + n * 3600_000).toISOString();
+  const add = (name: string, more: object = {}) =>
+    Number(
+      world.arr.prowlarr.coll('indexer').add({
+        name,
+        implementation: 'Torznab',
+        protocol: 'torrent',
+        enable: true,
+        fields: [
+          { name: 'baseUrl', value: 'https://site.example/passkey-in-url' },
+          { name: 'apiKey', value: 'site-api-key' },
+          { name: 'cookie', value: 'site-cookie' },
+        ],
+        ...more,
+      })['id'],
+    );
+  const states = async () =>
+    Object.fromEntries((await service().prowlarrIndexers()).sites.map((s) => [s.name, s.state]));
+
+  it('a fresh Prowlarr has none', async () => {
+    expect(await service().prowlarrIndexers()).toEqual({
+      reachable: true,
+      count: 0,
+      torrent: 0,
+      sites: [],
+    });
+  });
+
+  it('tells working, paused, failing (over 6 hours) and switched-off sites apart', async () => {
+    const p = world.arr.prowlarr;
+    add('Works');
+    const paused = add('Paused');
+    const failing = add('Failing');
+    const off = add('Off', { enable: false });
+    const over = add('Pause over');
+    for (const id of [paused, failing, off]) p.paused.set(id, hours(1));
+    p.paused.set(over, hours(-1));
+    p.failingSince.set(paused, hours(-5));
+    p.failingSince.set(failing, hours(-7));
+    expect(await states()).toEqual({
+      Works: 'ok',
+      Paused: 'paused',
+      Failing: 'failing',
+      Off: 'off',
+      'Pause over': 'ok',
+    });
+  });
+
+  it('sends only the listed values: no address, key or cookie', async () => {
+    const id = add('Mine');
+    const view = await service().prowlarrIndexers();
+    expect(view.sites).toEqual([
+      { id, name: 'Mine', state: 'ok', until: null, since: null, fromUsenetForm: false },
+    ]);
+    expect(JSON.stringify(view)).not.toMatch(/passkey-in-url|site-api-key|site-cookie/);
+  });
+
+  it('removes exactly one site; a second time is fine, a bad id is refused', async () => {
+    const mine = add('Mine');
+    add('Other');
+    expect(await service().removeProwlarrIndexer(String(mine))).toEqual({ ok: true });
+    expect(await states()).toEqual({ Other: 'ok' });
+    expect(await service().removeProwlarrIndexer(String(mine))).toEqual({ ok: true });
+    for (const bad of ['0', '-1', '1/../2', 'abc', ''])
+      await expect(service().removeProwlarrIndexer(bad)).rejects.toMatchObject({ status: 400 });
+    expect(await states()).toEqual({ Other: 'ok' });
+  });
+
+  it('a site from the Usenet form is removed there, unless Usenet is switched off', async () => {
+    const id = add('EasyArr – NZBgeek', { implementation: 'Newznab', protocol: 'usenet' });
+    const store = stateStore(dir);
+    const save = async (method: 'both' | 'torrents') => {
+      const state = (await store.load()).value;
+      state.wizard.answers = {
+        download: { method },
+        usenet: {
+          servers: [{ ...server, id: 'news', name: 'News' }],
+          indexers: [{ ...indexer, id: 'geek', apiPath: '/api' }],
+        },
+      };
+      state.wiring.ledger = [
+        {
+          key: 'prowlarr.indexer.geek',
+          service: 'prowlarr',
+          kind: 'indexer',
+          id: String(id),
+          name: 'EasyArr – NZBgeek',
+          createdAt: hours(0),
+          adopted: false,
+        },
+      ];
+      await store.save(state);
+    };
+    await save('both');
+    expect((await service().prowlarrIndexers()).sites[0]?.fromUsenetForm).toBe(true);
+    await expect(service().removeProwlarrIndexer(String(id))).rejects.toMatchObject({
+      status: 409,
+      code: 'from_usenet_form',
+    });
+    expect(world.calls.filter((c) => c.startsWith('DELETE'))).toEqual([]);
+    await save('torrents');
+    expect((await service().prowlarrIndexers()).sites[0]?.fromUsenetForm).toBe(false);
+    await service().removeProwlarrIndexer(String(id));
+    expect(await states()).toEqual({});
   });
 });

@@ -335,6 +335,38 @@ test('settings: change the account password; a wrong current one is refused', as
   if (shots) await page.screenshot({ path: `${shots}/settings-account.png`, fullPage: true });
 });
 
+test('settings: the search sites, and removing one after a question', async ({ page }, info) => {
+  const method = methodOf(info);
+  await page.goto('/settings/indexers');
+  const rows = page.getByTestId('search-site');
+  await expect(rows).toHaveCount(method === 'both' ? 2 : 1);
+  if (method !== 'torrents') {
+    // Sites from the Usenet form are removed there.
+    const link = page.getByRole('link', { name: 'Change in Usenet: EasyArr – NZBgeek' });
+    await expect(link).toHaveAttribute('href', '/settings/usenet');
+  }
+  if (method === 'usenet') return;
+  await expect(page.getByRole('link', { name: /Open Prowlarr/ })).toBeVisible();
+  const shots = process.env['E2E_SHOTS'];
+  if (shots) await page.screenshot({ path: `${shots}/settings-indexers.png`, fullPage: true });
+
+  // With the keyboard only.
+  const remove = page.getByRole('button', { name: /^Remove / });
+  const site = ((await remove.getAttribute('aria-label')) ?? '').replace('Remove ', '');
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(`${site} will be removed from Prowlarr`);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(remove).toBeFocused();
+  await page.keyboard.press('Enter');
+  await dialog.getByRole('button', { name: 'Remove' }).press('Enter');
+  await expect(page.getByText(`${site} is removed.`)).toBeVisible();
+  await expect(rows).toHaveCount(method === 'both' ? 1 : 0);
+  await expect(page.getByRole('heading', { name: 'Your search sites' })).toBeFocused();
+});
+
 test('help: the AI prompt and the diagnostics zip contain none of the secrets typed in', async ({
   page,
 }, info) => {

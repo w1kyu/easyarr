@@ -337,7 +337,8 @@ describe('wizard API', () => {
     const fake = http.createServer((req, res) => {
       const ok = req.headers['x-api-key'] === 'p'.repeat(32);
       res.writeHead(ok ? 200 : 401, { 'content-type': 'application/json' });
-      res.end(req.url === '/apps/prowlarr/api/v1/indexer' && ok ? JSON.stringify(indexers) : '{}');
+      const body = req.url === '/apps/prowlarr/api/v1/indexer' ? indexers : [];
+      res.end(ok ? JSON.stringify(body) : '{}');
     });
     await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
     const { port } = fake.address() as AddressInfo;
@@ -355,7 +356,7 @@ describe('wizard API', () => {
       const none = await post(app, 'indexers', { mode: 'added' });
       expect(none.json().issues).toEqual([{ path: 'mode', message: 'wizard.error.noIndexers' }]);
       const check = await app.inject({ method: 'GET', url: '/api/prowlarr/indexers' });
-      expect(check.json()).toEqual({ reachable: true, count: 0, torrent: 0 });
+      expect(check.json()).toEqual({ reachable: true, count: 0, torrent: 0, sites: [] });
 
       indexers = [{ id: 1, protocol: 'torrent' }];
       expect((await post(app, 'indexers', { mode: 'added' })).statusCode).toBe(200);

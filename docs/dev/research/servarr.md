@@ -361,6 +361,16 @@ Steps: (1) `POST /api/v1/tag {"label":"flaresolverr"}` → id T; (2)
 ```
 (3) users (or EasyArr) add tag T to Cloudflare-protected indexers.
 
+### 6.4 Indexers: list, back-off status, delete
+
+Checked against a fresh 2.7.0 container (2026-12-23).
+
+- `GET .../api/v1/indexer` → `[]` on a fresh install, sorted by name. `enable:false` = switched off. `apiKey` and `cookie` fields come back as `********`, but `baseUrl` and `indexerUrls` do not → never pass the raw answer on.
+- `GET .../api/v1/indexerstatus` → only the indexers that are blocked **right now** (`disabledTill` in the future, [controller](https://github.com/Prowlarr/Prowlarr/blob/0dc20d8495bad9951c3fafe53f32b6e1c70fcf3b/src/Prowlarr.Api.V1/Indexers/IndexerStatusController.cs#L36)), `[]` on a fresh install. Items: `{indexerId, disabledTill, mostRecentFailure, initialFailure}`, no `id`, UTC times like `2026-12-23T06:32:04Z`. The block grows from 1 minute to 24 hours ([periods](https://github.com/Prowlarr/Prowlarr/blob/0dc20d8495bad9951c3fafe53f32b6e1c70fcf3b/src/NzbDrone.Core/ThingiProvider/Status/EscalationBackOff.cs#L5-L17)).
+- Long-term failure = blocked and `initialFailure` older than 6 hours ([IndexerLongTermStatusCheck](https://github.com/Prowlarr/Prowlarr/blob/0dc20d8495bad9951c3fafe53f32b6e1c70fcf3b/src/NzbDrone.Core/HealthCheck/Checks/IndexerLongTermStatusCheck.cs#L36)).
+- `DELETE .../api/v1/indexer/{id}` → 200 `{}`, also for an id that doesn't exist ([DeleteProvider](https://github.com/Prowlarr/Prowlarr/blob/0dc20d8495bad9951c3fafe53f32b6e1c70fcf3b/src/Prowlarr.Api.V1/ProviderControllerBase.cs#L166-L172)). Prowlarr then removes it from the applications itself ([ApplicationService](https://github.com/Prowlarr/Prowlarr/blob/0dc20d8495bad9951c3fafe53f32b6e1c70fcf3b/src/NzbDrone.Core/Applications/ApplicationService.cs#L81-L87)) and drops its status row.
+- A search on a failing indexer answers 200 `[]` and blocks it; the error is only in the status and the log.
+
 ---
 
 ## 7. Lidarr quality & metadata profiles

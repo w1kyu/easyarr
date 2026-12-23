@@ -194,3 +194,32 @@ export function usenetProviderPreset(id: string | null) {
 export function usenetIndexerPreset(id: string | null) {
   return USENET_INDEXER_PRESETS.find((p) => p.id === id) ?? null;
 }
+
+/**
+ * A search site (indexer) in Prowlarr, as Settings → Search sites shows it. Only these values leave
+ * the server: Prowlarr's own answer also holds addresses, keys and cookies.
+ */
+export interface SearchSite {
+  id: number;
+  name: string;
+  /**
+   * off = switched off in Prowlarr; paused = Prowlarr skips it after an error; failing = paused, and
+   * the errors started more than 6 hours ago.
+   */
+  state: 'ok' | 'paused' | 'failing' | 'off';
+  /** Paused: Prowlarr skips it until then (ISO). */
+  until: string | null;
+  /** Paused: the first of the errors (ISO). */
+  since: string | null;
+  /** Comes from the Usenet form, which would bring a removed one back: it is removed there. */
+  fromUsenetForm: boolean;
+}
+
+/** GET /api/prowlarr/indexers. */
+export interface SearchSitesView {
+  /** false = Prowlarr isn't answering. */
+  reachable: boolean;
+  count: number;
+  torrent: number;
+  sites: SearchSite[];
+}

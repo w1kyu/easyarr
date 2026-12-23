@@ -62,6 +62,7 @@ username is the exception: it stays as you choose it here.
    both for you.
 7. **Add search sites for torrents** (only for torrents). Open Prowlarr from this page and add one
    or more search sites, following [Search sites](indexers.md). EasyArr notices them by itself.
+   Later you find them in **Settings** → **Search sites**.
 8. **What do you want?** Choose movies, shows and/or music, your languages and a quality. The
    default (**Balanced**) suits most people, see [Quality presets](quality-presets.md).
 9. **Connect everything.** Press **Connect everything**. EasyArr now sets up every app with your

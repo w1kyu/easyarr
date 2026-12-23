@@ -14,7 +14,8 @@ VPN, set it up first (setup step 5) or add your sites later.
 
 ![The search-sites step in the setup: the steps on the left, Open Prowlarr and Check again](images/setup-indexers.jpg)
 
-1. In the setup, press **Open Prowlarr**. Prowlarr opens in a new tab — you're already signed in.
+1. In the setup, or later in **Settings** → **Search sites**, press **Open Prowlarr**. Prowlarr
+   opens in a new tab — you're already signed in.
 2. On the **Indexers** page, press **Add Indexer** (or **Add New Indexer** when the list is still
    empty).
 3. A long list of sites appears. Type the name of a site you use into the search box, or narrow
@@ -33,6 +34,21 @@ VPN, set it up first (setup step 5) or add your sites later.
 8. Come back to EasyArr. It notices the new sites by itself (or press **Check again**).
 
 That's it: Prowlarr hands the sites to Sonarr, Radarr and Lidarr within a minute.
+
+## See and remove your sites
+
+**Settings** → **Search sites** lists every site in Prowlarr and how it's doing:
+
+- **Working**: EasyArr searches it.
+- **Paused**: the site had an error, so Prowlarr skips it for a while. EasyArr tests it again every
+  few minutes, so you don't have to do anything.
+- **Failing**: the errors started more than six hours ago. Open the site in Prowlarr and press
+  **Test** to see why, or remove it.
+- **Off**: you switched the site off in Prowlarr.
+
+**Remove** takes a site out of Prowlarr, Sonarr, Radarr and Lidarr. Your movies, shows and music
+stay. EasyArr never changes a site you added in Prowlarr. A site from the Usenet form has **Change
+in Usenet** instead: remove it there.
 
 ## "Blocked by CloudFlare Protection"
 
@@ -57,5 +73,5 @@ Only sites with that tag go through FlareSolverr (it's slower, so not all of the
 
 ## Usenet indexers
 
-Using Usenet? You enter your Usenet indexers in EasyArr's setup (step 6) instead, and EasyArr adds
-them to Prowlarr for you. See [Usenet 101](usenet-101.md).
+Using Usenet? You enter your Usenet indexers in EasyArr's setup (step 6) or in **Settings** →
+**Usenet** instead, and EasyArr adds them to Prowlarr for you. See [Usenet 101](usenet-101.md).

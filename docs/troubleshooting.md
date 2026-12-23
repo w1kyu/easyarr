@@ -54,7 +54,8 @@ VPN server is blocked by that site.
 
 1. Wait 15 minutes: EasyArr tries the sites again by itself.
 2. If it stays: pick another VPN country in **Settings** → **VPN**.
-3. Some sites block VPNs or bots. Add another site in Prowlarr (see [Search sites](indexers.md)).
+3. **Settings** → **Search sites** shows which site fails and since when. Some sites block VPNs or
+   bots: remove that site there and add another one (see [Search sites](indexers.md)).
 
 ### "Storage is almost full"
 

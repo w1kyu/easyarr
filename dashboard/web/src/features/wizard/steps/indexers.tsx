@@ -22,24 +22,29 @@ import { HelpErrorAlert } from '~/features/support/ai-help';
 const DocView = lazy(() => import('~/features/docs/doc-view'));
 export const PROWLARR_INDEXERS_KEY = ['prowlarr-indexers'] as const;
 
-/**
- * Step 7 (torrents, SPEC §8): the user adds search sites in Prowlarr (new tab) following the guide
- * next to it; EasyArr then checks Prowlarr has at least one. No trackers are suggested.
- */
-export function IndexersStep({ formId, onSaved }: StepFormProps) {
-  const { t } = useTranslation();
-  const save = useSaveStep('indexers');
-  const issueText = useIssueText();
-  const errorText = useSaveErrorText();
-  const [showGuide, setShowGuide] = useState(false);
-  const [confirmLater, setConfirmLater] = useState(false);
-  const status = useQuery({
+export function useProwlarrIndexers() {
+  return useQuery({
     queryKey: PROWLARR_INDEXERS_KEY,
     queryFn: api.prowlarrIndexers,
     // Notices indexers added in the other tab without a click.
     refetchInterval: 10_000,
     refetchOnWindowFocus: true,
   });
+}
+
+/**
+ * Step 7 (torrents, SPEC §8): the user adds search sites in Prowlarr (new tab) following the guide
+ * next to it; EasyArr then checks Prowlarr has at least one. No trackers are suggested. In Settings
+ * the list of sites above it takes the place of that check, and there is nothing to save.
+ */
+export function IndexersStep({ formId, onSaved, inSettings = false }: StepFormProps) {
+  const { t } = useTranslation();
+  const save = useSaveStep('indexers');
+  const issueText = useIssueText();
+  const errorText = useSaveErrorText();
+  const [showGuide, setShowGuide] = useState(false);
+  const [confirmLater, setConfirmLater] = useState(false);
+  const status = useProwlarrIndexers();
   const check = useMutation({
     mutationFn: async () => (await status.refetch()).data,
   });
@@ -109,37 +114,41 @@ export function IndexersStep({ formId, onSaved }: StepFormProps) {
             </li>
           </ol>
 
-          <div
-            className="flex flex-col gap-3 rounded-16 border border-white/10 bg-white/4 p-4"
-            data-testid="indexers-status"
-            data-count={count}
-          >
-            {status.isPending ? (
-              <p className="text-13 text-white/60">{t('indexers.checking')}</p>
-            ) : status.data && !status.data.reachable ? (
-              <p className="flex items-start gap-2 text-13 text-amber-200">
-                <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                {t('indexers.unreachable')}
-              </p>
-            ) : count > 0 ? (
-              <p className="flex items-start gap-2 text-14 text-emerald-300">
-                <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-                {t(count === 1 ? 'indexers.foundOne' : 'indexers.foundMany', { count })}
-              </p>
-            ) : (
-              <p className="text-13 text-white/65">{t('indexers.none')}</p>
-            )}
-            <Button
-              type="button"
-              size="sm"
-              className="self-start"
-              disabled={check.isPending || status.isFetching}
-              onClick={() => check.mutate()}
+          {!inSettings && (
+            <div
+              className="flex flex-col gap-3 rounded-16 border border-white/10 bg-white/4 p-4"
+              data-testid="indexers-status"
+              data-count={count}
             >
-              <RefreshCw className="size-3.5" aria-hidden /> {t('indexers.checkAgain')}
-            </Button>
-          </div>
-          <p className="text-13 leading-relaxed text-white/55">{t('indexers.vpnNote')}</p>
+              {status.isPending ? (
+                <p className="text-13 text-white/60">{t('indexers.checking')}</p>
+              ) : status.data && !status.data.reachable ? (
+                <p className="flex items-start gap-2 text-13 text-amber-200">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  {t('indexers.unreachable')}
+                </p>
+              ) : count > 0 ? (
+                <p className="flex items-start gap-2 text-14 text-emerald-300">
+                  <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  {t(count === 1 ? 'indexers.foundOne' : 'indexers.foundMany', { count })}
+                </p>
+              ) : (
+                <p className="text-13 text-white/65">{t('indexers.none')}</p>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                className="self-start"
+                disabled={check.isPending || status.isFetching}
+                onClick={() => check.mutate()}
+              >
+                <RefreshCw className="size-3.5" aria-hidden /> {t('indexers.checkAgain')}
+              </Button>
+            </div>
+          )}
+          <p className="text-13 leading-relaxed text-white/55">
+            {t(inSettings ? 'indexers.vpnNoteSettings' : 'indexers.vpnNote')}
+          </p>
           {issue && (
             <HelpErrorAlert description={issue} context={{ area: 'wizard', step: 'indexers' }} />
           )}

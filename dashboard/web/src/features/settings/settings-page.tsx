@@ -20,6 +20,7 @@ import {
   Newspaper,
   RotateCcw,
   Save,
+  Search,
   Shield,
   User,
   Wrench,
@@ -36,6 +37,7 @@ import { WhatsThis } from '~/features/docs/whats-this';
 import { useWiringRun, WiringChecklist } from '~/features/wiring/checklist';
 import { STEP_UI } from '~/features/wizard/steps';
 import { ChangePassword } from './change-password';
+import { SearchSites } from './search-sites';
 import { SAVE_MUTATION_KEY, useSaveStep, useWizard } from '~/features/wizard/wizard-api';
 import { api } from '~/lib/api';
 import { ErrorAlert } from '@/components/ui/alert';
@@ -50,6 +52,8 @@ const SECTIONS = [
   { id: 'download', step: 'download', icon: Download },
   { id: 'vpn', step: 'vpn', icon: Shield },
   { id: 'usenet', step: 'usenet', icon: Newspaper },
+  // Shown for every download method: Usenet sites pause and fail too.
+  { id: 'indexers', step: null, icon: Search },
   { id: 'library', step: 'library', icon: Library },
   { id: 'account', step: null, icon: User },
   { id: 'backups', step: null, icon: Archive },
@@ -155,6 +159,7 @@ function Section({
   return (
     <GlassPanel className="flex flex-col gap-4">
       <h2 className="text-20 font-bold -tracking-3">{t(`settings.section.${id}`)}</h2>
+      {id === 'indexers' && <SearchSites view={view} />}
       {id === 'account' && <AccountInfo view={view} />}
       {id === 'backups' && <BackupSettings />}
       {id === 'advanced' && <Advanced />}

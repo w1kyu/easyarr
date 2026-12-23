@@ -54,7 +54,12 @@ function fakeServer(info: SystemInfo) {
     if (url === '/api/system-check') return json(evaluateSystem(info));
     if (url === '/api/wizard') return json(view());
     if (url === '/api/prowlarr/indexers')
-      return json({ reachable: true, count: db.prowlarrCount, torrent: db.prowlarrCount });
+      return json({
+        reachable: true,
+        count: db.prowlarrCount,
+        torrent: db.prowlarrCount,
+        sites: [],
+      });
     if (url === '/api/usenet/test-server' || url === '/api/usenet/test-indexer') {
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
       vpnPosts.push({ url, body });
