@@ -448,6 +448,17 @@ describe('init', () => {
     });
   });
 
+  it('keeps empty media folders from being empty, so Jellyfin watches them', async () => {
+    const list = (rel: string) => fs.readdir(path.join(cfg.dataRoot, rel));
+    await fs.mkdir(path.join(cfg.dataRoot, 'media/tv'), { recursive: true });
+    await fs.writeFile(path.join(cfg.dataRoot, 'media/tv/show.mkv'), 'x');
+    await runInit(cfg, log);
+    expect(await list('media/movies')).toEqual(['.easyarr']);
+    expect(await list('media/music')).toEqual(['.easyarr']);
+    expect(await list('media/tv')).toEqual(['show.mkv']);
+    expect(await list('downloads/usenet/complete/tv')).toEqual([]);
+  });
+
   it('never touches files inside the media folders', async () => {
     await runInit(cfg, log);
     const movie = path.join(cfg.dataRoot, 'media/movies/film.mkv');

@@ -665,3 +665,9 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** Repair now writes the keys of Sonarr, Radarr, Lidarr and SABnzbd again wherever another app stores them: Prowlarr's applications, the SABnzbd download clients, Seerr's servers and Cleanuparr's instances. Only the key changes, and only in entries that point to EasyArr's own apps. A normal run does not do this.
 **Why:** Real stack test: after "Reset API key" in Sonarr and a restart, init took over the new key, but Prowlarr, Seerr and Cleanuparr kept the old one. Every connection was shown as fine, also after a repair. Most apps hide the key they have, so EasyArr cannot compare it.
 **Trade-off:** The owner must restart EasyArr first (init reads the new key at the start) and then press Repair.
+
+### D-127 — Empty media folders get a small hidden file (2026-12-23)
+**Decision:** At every start, init writes `.easyarr` (one line of text) into `media/movies`, `media/tv` and `media/music` when the folder is empty.
+**Why:** Real stack test: Jellyfin 12.4 skips an empty library folder ("inaccessible or empty") and then does not watch it, although real-time monitoring is on. On a fresh install every folder is empty, so the first film showed up only with the next scheduled scan, up to 12 hours later.
+**Alternatives:** A Jellyfin connection in Sonarr, Radarr and Lidarr (three more connections and one more key to keep right). A scan started by the dashboard (it would need to know about every import).
+**Trade-off:** The file is visible when hidden files are shown. An install that already has an empty folder needs one more library scan.
