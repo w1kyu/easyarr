@@ -199,6 +199,8 @@ export interface BuildAppOptions {
   services?: Services;
   /** EasyArr's own recent log lines (log viewer + diagnostics). */
   logBuffer?: LogBuffer;
+  /** A newer EasyArr wrote state.json or secrets.json: refuse the API, so nothing is overwritten. */
+  newerFiles?: boolean;
 }
 
 /** "::ffff:10.21.0.1" → "10.21.0.1" */
@@ -230,6 +232,7 @@ export async function buildApp({
   collectSystemInfo: collect,
   services,
   logBuffer,
+  newerFiles = false,
 }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     ...(logger ? { loggerInstance: logger as FastifyBaseLogger } : { logger: false }),
@@ -270,6 +273,7 @@ export async function buildApp({
       request.log.warn({ remote }, 'API request from an untrusted address refused');
       return reply.code(403).send({ error: 'forbidden' });
     }
+    if (newerFiles && !isApp) return reply.code(409).send({ error: 'newer_version' });
     if (isApp) return; // the services bring their own body formats; CSRF is checked by the proxy
     // State-changing API calls must be JSON. Browsers only send JSON cross-site after a CORS
     // preflight, which we never answer, so other sites can't post to the API behind the user's
@@ -295,7 +299,12 @@ export async function buildApp({
     }
   });
 
-  app.get('/api/health', async () => ({ status: 'ok', name: APP_NAME, version: config.version }));
+  app.get('/api/health', async () => ({
+    status: 'ok',
+    name: APP_NAME,
+    version: config.version,
+    ...(newerFiles ? { newerFiles } : {}),
+  }));
 
   const usenet = new UsenetService({
     stateDir: config.stateDir,

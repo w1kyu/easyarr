@@ -10,6 +10,9 @@ export interface Migration {
 /** The content can't be used (empty, cut off, wrong shape). Not for a file from a newer EasyArr. */
 export class DamagedFileError extends Error {}
 
+/** A newer EasyArr wrote the file. The content is fine, but this version must not touch it. */
+export class NewerFileError extends Error {}
+
 export function migrate(
   doc: Record<string, unknown>,
   targetVersion: number,
@@ -18,7 +21,7 @@ export function migrate(
   let current = doc;
   let version = typeof current['schemaVersion'] === 'number' ? current['schemaVersion'] : 0;
   if (version > targetVersion) {
-    throw new Error(
+    throw new NewerFileError(
       `File was written by a newer EasyArr (schema ${version}, this version understands ${targetVersion}). Update EasyArr.`,
     );
   }
