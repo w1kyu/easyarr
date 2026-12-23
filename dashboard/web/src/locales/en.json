@@ -345,7 +345,7 @@
   "wiring.note.adopted": "\"{{name}}\" was already there — EasyArr uses it.",
   "wiring.note.removed": "\"{{name}}\" was removed because you took it out of the setup.",
   "wiring.note.kept": "\"{{name}}\" is no longer in the setup, but EasyArr left it in the app: you may have added or changed it there yourself. Delete it in the app if you don't need it.",
-  "wiring.problem.jellyfinOtherAccount": "Jellyfin was already set up with a different account. Sign in to Jellyfin and create a user with your EasyArr name and password (as administrator), then try again.",
+  "wiring.problem.jellyfinOtherAccount": "Jellyfin was already set up with a different account or password. Sign in to Jellyfin as its administrator and open the list of users. If your EasyArr name is already there, give that user your EasyArr password and make them an administrator. If not, create a user with your EasyArr name and password as an administrator. Then try again.",
   "wiring.error.generic": "Something went wrong. Please try again.",
   "wiring.error.network": "EasyArr isn't answering. Check that the app is running and try again.",
   "wiring.error.disk_full": "Your Umbrel's disk is full, so EasyArr couldn't save this. Nothing is lost. Delete something you don't need, then try again.",
