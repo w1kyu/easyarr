@@ -8,6 +8,7 @@
 
 RUN_DIR=${RUN_DIR:-/run/easyarr}
 FW_ENV=$RUN_DIR/firewall.env
+RESOLV_CONF=${RESOLV_CONF:-/etc/resolv.conf}
 WG_TABLE=51820 # Gluetun's WireGuard fwmark + routing table
 DOCKER_DNS=127.0.0.11 # Docker's embedded DNS server inside every container
 
@@ -179,13 +180,15 @@ cleanup_network() {
 # Gluetun points /etc/resolv.conf at its own DNS server and reads the original (Docker's 127.0.0.11)
 # only when it starts, to resolve container names. Keep the original and put it back in place
 # (rewrite, not rename: the file is bind-mounted) before every start and after every stop.
+# Without the host's timeout/attempts: umbrelOS sets timeout:2, which cuts Gluetun's 6 s startup check
+# to 4 s. WireGuard repeats a lost handshake packet after 5 s, so one loss would fail every try (#12).
 save_resolv_conf() {
-  if grep -q '^nameserver' /etc/resolv.conf 2>/dev/null && ! grep -q '^nameserver 127\.0\.0\.1$' /etc/resolv.conf; then
-    cp /etc/resolv.conf "$RUN_DIR/resolv.conf"
+  if grep -q '^nameserver' "$RESOLV_CONF" 2>/dev/null && ! grep -q '^nameserver 127\.0\.0\.1$' "$RESOLV_CONF"; then
+    sed -E '/^options/s/[[:space:]]+(timeout|attempts):[^[:space:]]*//g' "$RESOLV_CONF" >"$RUN_DIR/resolv.conf"
   fi
 }
 
 restore_resolv_conf() {
-  [ -f "$RUN_DIR/resolv.conf" ] && cat "$RUN_DIR/resolv.conf" >/etc/resolv.conf 2>/dev/null
+  [ -f "$RUN_DIR/resolv.conf" ] && cat "$RUN_DIR/resolv.conf" >"$RESOLV_CONF" 2>/dev/null
   return 0
 }

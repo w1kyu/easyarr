@@ -201,6 +201,20 @@ else
   fail "allowlist swap ordering" "drop_b=$drop_b ins_b=$ins_b del_a=$del_a flush_a=$flush_a"
 fi
 
+# --- resolv.conf: put back for Gluetun without the host's timeout/attempts (#12) ------------------
+printf 'nameserver 127.0.0.11\nsearch .\noptions timeout:2 attempts:1 ndots:0\n' >"$T/resolv.conf"
+(
+  RUN_DIR=$T/run
+  RESOLV_CONF=$T/resolv.conf
+  mkdir -p "$RUN_DIR"
+  save_resolv_conf
+  printf 'nameserver 127.0.0.1\noptions timeout:2 attempts:1 ndots:0\n' >"$RESOLV_CONF" # Gluetun's
+  save_resolv_conf
+  restore_resolv_conf
+)
+eq "resolv.conf: original back, without timeout and attempts" "$(cat "$T/resolv.conf")" \
+  "$(printf 'nameserver 127.0.0.11\nsearch .\noptions ndots:0')"
+
 echo
 if [ "$fails" -gt 0 ]; then
   echo "$fails test(s) failed"
