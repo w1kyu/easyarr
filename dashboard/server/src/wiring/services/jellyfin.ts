@@ -86,7 +86,7 @@ export class JellyfinClient {
    */
   async ready(): Promise<void> {
     const res = await this.http.raw('/health');
-    const body = (await res.text()).trim();
+    const body = (await this.http.network('GET /health', () => res.text())).trim();
     if (res.status === 200 && body === 'Healthy') return;
     throw new ServiceError('jellyfin', 'starting', `/health → ${res.status} ${body.slice(0, 40)}`);
   }
