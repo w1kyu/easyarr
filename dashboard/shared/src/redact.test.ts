@@ -495,7 +495,10 @@ describe('values with separators and camelCase names', () => {
       '{"plexToken":"abc123","authPass":"p&q"}',
       `{"plexToken":"${R('token')}","authPass":"${R('password')}"}`,
     ],
-    ['password="cut off', `password="${R('password')} off`],
+    // No closing quote (a cut-off line): the rest of that line, and only of that line.
+    ['password="cut off, x;y', `password="${R('password')}`],
+    [`{'token': 'cut off\nnext line`, `{'token': '${R('token')}\nnext line`],
+    [String.raw`{"password":"ab\"cd ef`, `{"password":"${R('password')}`],
     ['password="" next "word"', 'password="" next "word"'],
   ])('%s', (line, expected) => {
     expect(redactText(line)).toBe(expected);
