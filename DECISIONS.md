@@ -583,3 +583,9 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** Issue #14: a wrong key took 93 s to show. It can't be told from a slow connection: WireGuard never answers either way, and Gluetun v3.41.3 logs the same healthcheck line for a server that never answers (CI run 41284677594) as #12 did for a valid key. The handshake time would not help: in #12 there was none for 8 min.
 **Alternatives:** Show the error after 30 s — rejected, because it would be false for a slow but valid connection.
 **Trade-off:** A user with a valid key and a slow server sees the hint too.
+
+### D-111 — Gluetun gets the original resolver settings without timeout and attempts (2026-12-23)
+**Decision:** The VPN wrapper keeps the container's original `/etc/resolv.conf` for Gluetun, but drops `timeout:` and `attempts:` from its `options` line.
+**Why:** Issue #12: the VPN needed 8 minutes and 104 restarts to connect. umbrelOS 2.0 sets `timeout:2` for the host, and Docker copies it into every container. Gluetun's startup check does a DNS lookup with a limit of 6 s; with `timeout:2` it gives up after 4 s and moves to the next server. WireGuard repeats an unanswered handshake packet only after 5 s, so each server got one packet. Reproduced with a local WireGuard server that ignores the first packet of every connection: 107 restarts in 8 min and no connection with `timeout:2`; connected after 6 s and no restart without it.
+**Alternatives:** `HEALTH_VPN_DURATION_INITIAL` (the idea in the issue) — Gluetun v3.41.3 ignores it. Our own health check — more code around the kill switch.
+**Trade-off:** Why the first packet got no answer during the incident is not known. If a server never answers at all, Gluetun still tries the next one, now every 6 s instead of every 4 s.
