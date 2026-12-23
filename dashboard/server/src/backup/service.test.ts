@@ -241,7 +241,7 @@ describe('creating backups', () => {
     try {
       await svc.runAutomatic();
       const [file] = (await svc.view()).files;
-      const backup = path.join(a, 'backups', file!.name);
+      const backup = path.join(a, 'backups', file?.name ?? '');
       expect(flushed).toContain((await fs.stat(backup)).ino);
       flushed.clear();
       await svc.saveUpload(await fs.readFile(backup));
