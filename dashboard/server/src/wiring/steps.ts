@@ -9,7 +9,7 @@ import {
   type ServiceId,
 } from '@easyarr/shared';
 import type { StepContext, WiringPlan, WiringStep } from './engine.js';
-import { forceProwlarrSync } from '../backup/native.js';
+import { fixConnectionKeys } from '../backup/native.js';
 import { ServiceError } from './http.js';
 import {
   applyPlaybackLanguages,
@@ -443,9 +443,12 @@ export function buildSteps(deps: StepDeps): {
       }
       // "Repair connections" also makes Prowlarr write every search site into the apps again.
       // A restore whose sync could not reach them leaves the backup's Prowlarr key there, and
-      // every search gets 401 (D-091, D-096).
+      // every search gets 401 (D-091, D-096). A key that was reset in an app is still the old one
+      // in the others, and they hide it: write the current keys again (D-126).
       if (ctx.mode === 'repair') {
-        await forceProwlarrSync(p);
+        const apps: Partial<Record<ServarrApp, ServarrClient>> = { prowlarr: p };
+        for (const l of libsFor(ctx.plan)) apps[l.app] = await servarr(l.app);
+        await fixConnectionKeys(apps, await deps.keys(), p);
         ctx.changed();
       }
     },
@@ -1171,6 +1174,15 @@ export function buildSteps(deps: StepDeps): {
             return String(await s.add(apiKey, kind, body));
           },
         });
+        if (ctx.mode === 'repair') {
+          // The app's key was reset (D-126).
+          for (const x of await s.list(apiKey, kind)) {
+            if (x.hostname !== target.hostname || x.port !== target.port) continue;
+            if (x['apiKey'] === target.apiKey) continue;
+            await s.update(apiKey, kind, x.id, { ...x, apiKey: target.apiKey });
+            ctx.changed();
+          }
+        }
         // Without an external URL Seerr links to hostname:port — the container name, which no
         // browser can open (installs before v0.0.11). Filled in once; a URL the user set is kept.
         await ctx.once(`jellyseerr.${kind}.externalUrl`, async () => {
@@ -1240,6 +1252,13 @@ export function buildSteps(deps: StepDeps): {
               externalUrl: null,
             }),
         });
+        // Cleanuparr hides the key it has, so write the current one again (D-126).
+        if (ctx.mode === 'repair') {
+          for (const i of await c.instances(type)) {
+            if (i.url.replace(/\/$/, '') !== local(l.app)) continue;
+            await c.updateInstance(type, i.id, { ...i, apiKey: await key(l.app) });
+          }
+        }
       }
       await ctx.keepAfterLoss('cleanuparr.', 'cleanuparr.trustLocal');
       await ctx.once('cleanuparr.trustLocal', () => c.trustLocalAddresses());

@@ -47,6 +47,9 @@ of your Umbrel, this can take a few minutes).
 Press **Repair connections**. It runs the setup's connection step again and explains what's wrong.
 Repairing never changes settings you made yourself in the apps.
 
+Did you reset an **API key** in Sonarr, Radarr, Lidarr or SABnzbd? Restart EasyArr first, then press
+**Settings** → **Advanced** → **Repair connections**. The other apps then get the new key.
+
 ### "Search sites can't be reached"
 
 Your search sites (indexers) aren't answering through the VPN. Often it's the site itself, or the

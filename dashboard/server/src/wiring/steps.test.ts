@@ -497,6 +497,25 @@ describe('wiring steps', () => {
     expect(forced()).toBe(1);
   });
 
+  it('"repair" gives the other apps the keys that were reset in Sonarr and SABnzbd (D-126)', async () => {
+    const { world: w, run } = setup();
+    await run();
+    w.keys['sonarr'] = w.arr.sonarr.key = 'a-new-sonarr-key';
+    w.keys['sabnzbd'] = 'a-new-sabnzbd-key';
+    expect((await run('repair')).failed).toEqual([]);
+
+    const named = (items: Json[], name: string) => items.find((x) => x['implementation'] === name);
+    const client = named(w.arr.radarr.coll('downloadclient').items, 'Sabnzbd') as Json;
+    expect(fieldOf(client, 'apiKey')).toBe('a-new-sabnzbd-key');
+    const app = named(w.arr.prowlarr.coll('applications').items, 'Sonarr') as Json;
+    expect(fieldOf(app, 'apiKey')).toBe('a-new-sonarr-key');
+    expect(w.seerr.sonarr.items[0]?.['apiKey']).toBe('a-new-sonarr-key');
+    expect(w.cu.sonarr.items[0]).toMatchObject({
+      name: 'EasyArr – sonarr',
+      apiKey: 'a-new-sonarr-key',
+    });
+  });
+
   it('adopts what the user already set up instead of adding duplicates', async () => {
     const w = new World();
     w.arr.radarr.coll('rootfolder').add({ path: '/data/media/movies/' });
