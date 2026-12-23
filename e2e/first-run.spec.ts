@@ -246,6 +246,10 @@ test('dashboard: downloads, recently added, Simple/Advanced remembered', async (
     'href',
     /:39096\/web\/#\/details\?id=/,
   );
+  // The name of a link has its visible text in it, or voice control can't find it.
+  await expect(
+    page.getByTestId('recent').getByRole('link', { name: 'Movie · 2012' }),
+  ).toBeVisible();
 
   let put = saved('advanced');
   await page.getByRole('button', { name: 'Advanced' }).click();
@@ -316,7 +320,7 @@ test('settings: a change is saved and applied with the live checklist', async ({
   await retest;
   await expect(page.getByTestId('vpn-result')).toHaveAttribute('data-ok', 'true');
   await expect(page.getByText('You can skip this')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Home' }).last().click();
+  await page.getByTestId('home-link').click();
   await expect(page.getByTestId('tile-watch')).toBeVisible();
 
   // Advanced → repair runs and reports.

@@ -19,7 +19,7 @@ export function Layout() {
         {/* The logo + name always lead back to the home screen (or the wizard's current step). */}
         <Link
           to="/"
-          aria-label={t('app.home', { name: APP_NAME })}
+          title={t('app.home', { name: APP_NAME })}
           data-testid="home-link"
           className="-m-1.5 flex min-w-0 items-center gap-3 rounded-20 p-1.5 transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-hidden"
         >

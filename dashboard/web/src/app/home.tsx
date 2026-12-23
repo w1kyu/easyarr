@@ -128,7 +128,7 @@ function ServiceTile({ service }: { service: ServiceInfo }) {
           href={portUrl(service.publishedPort)}
           target="_blank"
           rel="noreferrer"
-          aria-label={t('dash.service.open', { name: service.name })}
+          title={t('dash.service.open', { name: service.name })}
           className={cn(
             cls,
             'hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-hidden',

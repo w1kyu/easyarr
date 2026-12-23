@@ -458,7 +458,7 @@ function Recent({ items }: { items: RecentItem[] | null }) {
                   href={`${portUrl(JELLYFIN_PORT)}/web/#/details?id=${encodeURIComponent(item.id)}`}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label={t('dash.recent.open', { name: item.name })}
+                  title={t('dash.recent.open', { name: item.name })}
                   className="group flex min-w-0 flex-col gap-1.5 rounded-15 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-hidden"
                 >
                   <div className="umbrel-material relative aspect-2/3 overflow-hidden rounded-15 transition-transform duration-300 group-hover:-translate-y-0.5">
@@ -624,7 +624,7 @@ function ServiceTile({ s }: { s: ServiceStatus }) {
             cls,
             'hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-hidden',
           )}
-          aria-label={t('dash.service.open', { name: info.name })}
+          title={t('dash.service.open', { name: info.name })}
         >
           {body}
         </a>
