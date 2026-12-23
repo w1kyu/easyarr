@@ -1951,7 +1951,9 @@ A file with EasyArr's settings was damaged, for example by a power cut. EasyArr 
 automatic backup. Your movies, shows and apps are still there.
 
 1. Look through **Settings**. If you changed something after the date in the message, change it again.
-2. You don't need to close the message: it goes away after a week.
+2. If the home screen names a Usenet provider or indexer, enter its password or API key again under
+   **Settings → Usenet**.
+3. You don't need to close the message: it goes away after a week.
 
 If the setup opens instead and says that EasyArr lost some of its own settings, there was no
 automatic backup. Answer the questions again, with the same username and password as before. What you

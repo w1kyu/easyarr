@@ -657,6 +657,8 @@
   "dash.warning.action.settings": "Check settings",
   "dash.warning.settingsRestored.title": "EasyArr went back to a backup of its settings",
   "dash.warning.settingsRestored.body": "A file with EasyArr's settings was damaged. EasyArr used its automatic backup from {{date}}. If you changed something in EasyArr after that, please change it again. Your movies, shows and apps are still there.",
+  "dash.warning.usenetSecretMissing.title": "A Usenet password or API key is missing",
+  "dash.warning.usenetSecretMissing.body": "EasyArr lost the password or API key for: {{names}}. Enter it again in the Usenet settings and save.",
   "dash.warning.wiringProblems.title": "Some connections didn't work",
   "dash.warning.indexersDown.title": "Search sites can't be reached",
   "dash.warning.indexersDown.body": "None of your search sites answer through the VPN right now, so new requests can't find anything. EasyArr tries again every 5 minutes. If this lasts for hours, pick another VPN server country.",
