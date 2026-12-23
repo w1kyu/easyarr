@@ -60,7 +60,7 @@ export async function loadOwnFiles(opts: {
   const newSecrets = secret ??
     backup?.secrets ?? { ...defaultSecrets(), apiKeys: gluetunKey ? { gluetun: gluetunKey } : {} };
   const newState: State = {
-    ...(state ?? backup?.state ?? defaultState()),
+    ...(state ?? backup?.state ?? stateWithoutHistory()),
     recovered: { at: new Date().toISOString(), backup: backup?.createdAt ?? null },
   };
   if (newState.account && !newSecrets.account) {
@@ -80,6 +80,11 @@ export async function loadOwnFiles(opts: {
     backup ? `restored from the backup of ${backup.createdAt}` : 'no usable backup: started empty',
   );
   return newSecrets;
+}
+
+function stateWithoutHistory(): State {
+  const state = defaultState();
+  return { ...state, wiring: { ...state.wiring, historyLost: true } };
 }
 
 /** Renames a damaged file to `<name>.broken`. An earlier `.broken` file is kept too. */

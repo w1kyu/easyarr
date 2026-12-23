@@ -26,9 +26,9 @@ export class StateLedgerStore implements LedgerStore {
     });
   }
 
-  async read(): Promise<{ ledger: LedgerEntry[]; applied: string[] }> {
+  async read() {
     const { value } = await stateStore(this.stateDir).load();
-    return { ledger: value.wiring.ledger, applied: value.wiring.applied };
+    return value.wiring;
   }
 
   upsert(entry: LedgerEntry): Promise<void> {

@@ -94,9 +94,16 @@ export interface WiringStep {
   run(ctx: StepContext): Promise<void>;
 }
 
+export interface LedgerSnapshot {
+  ledger: LedgerEntry[];
+  applied: string[];
+  /** Both lists started empty although the apps may have been set up before (D-124). */
+  historyLost?: boolean | undefined;
+}
+
 /** Where the ledger lives (state.json in production, memory in tests). */
 export interface LedgerStore {
-  read(): Promise<{ ledger: LedgerEntry[]; applied: string[] }>;
+  read(): Promise<LedgerSnapshot>;
   upsert(entry: LedgerEntry): Promise<void>;
   forget(keys: string[]): Promise<void>;
   markApplied(key: string): Promise<void>;
@@ -115,7 +122,7 @@ export class StepContext {
     readonly mode: WiringMode,
     readonly plan: WiringPlan,
     private readonly store: LedgerStore,
-    private readonly snapshot: { ledger: LedgerEntry[]; applied: string[] },
+    private readonly snapshot: LedgerSnapshot,
     private readonly now: () => Date,
     readonly log?: Logger,
   ) {}
@@ -293,6 +300,20 @@ export class StepContext {
     await this.store.markApplied(key);
     this.snapshot.applied = [...this.snapshot.applied, key];
     return changed !== false;
+  }
+
+  /**
+   * After a loss of the ledger (D-124): marks these once() keys as applied if a resource under the
+   * key prefix was in the app already, so the app was set up before. Between resource() and once().
+   */
+  async keepAfterLoss(resource: string, ...keys: string[]): Promise<void> {
+    const setUpBefore = this.snapshot.ledger.some((e) => e.key.startsWith(resource) && e.adopted);
+    if (!this.historyLost || !setUpBefore) return;
+    for (const key of keys) await this.once(key, async () => false);
+  }
+
+  get historyLost(): boolean {
+    return this.snapshot.historyLost === true;
   }
 
   /** True if once() applied this key before (in this run or an earlier one). */

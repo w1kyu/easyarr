@@ -142,6 +142,8 @@ export const stateSchema = z.object({
     ledger: z.array(ledgerEntrySchema),
     /** Keys of one-time settings already applied (never re-applied: the user may have changed them). */
     applied: z.array(z.string()),
+    /** The two lists above started empty in an install that existed before (D-124). */
+    historyLost: z.boolean().optional(),
     lastRun: wiringRunSchema.nullable(),
   }),
 });
