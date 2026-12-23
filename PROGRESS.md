@@ -152,6 +152,13 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — Redaction: the formats that were still readable (Claude Code on the Mac)
+- Logs, diagnostics and the AI prompt now also mask RSS keys (`r=`, `rsskey=`), `authkey=`, tracker keys
+  next to `/announce`, session ids (`sid=`), "API Key: …" and ntfy topics (D-116). Line shapes come from the
+  source of SABnzbd, qBittorrent, Servarr, Bazarr and Apprise.
+- After a password change, the old password stays masked in older log lines until EasyArr restarts.
+- No owner test needed.
+
 ### 2026-12-23 — v1.1: Settings → Search sites (#2) (Claude Code on the MacBook)
 - New section (D-113): every site in Prowlarr with its state (working, paused, failing, off), add with
   wizard step 7's own guide, remove after a question. `GET /api/prowlarr/indexers` also returns the
