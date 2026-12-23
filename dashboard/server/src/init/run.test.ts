@@ -228,6 +228,45 @@ describe('init', () => {
     expect((await runInit(cfg, log)).changes).toEqual([]);
   });
 
+  // Both apps end the file with a newline (checked with the pinned images).
+  it('repairs a cut-off sabnzbd.ini from the copy SABnzbd keeps', async () => {
+    await runInit(cfg, log);
+    const rel = 'sabnzbd/sabnzbd.ini';
+    const file = path.join(cfg.appDataDir, rel);
+    const good = `${await read(rel)}cache_limit = 1G\n[servers]\n[[news]]\nhost = news.example.com\n`;
+    await fs.writeFile(`${file}.bak`, good);
+    const damaged = good.slice(0, good.indexOf('1G') + 1);
+    await fs.writeFile(file, damaged);
+    const { changes } = await runInit(cfg, log);
+    expect(changes).toContain('sabnzbd/sabnzbd.ini was damaged: kept as sabnzbd.ini.broken');
+    expect(changes).toContain('repaired sabnzbd/sabnzbd.ini from sabnzbd.ini.bak');
+    expect(await read(rel)).toBe(good);
+    expect(await read(`${rel}.broken`)).toBe(damaged);
+    expect((await runInit(cfg, log)).changes).toEqual([]);
+  });
+
+  it('keeps the complete lines of a cut-off config file without a good copy', async () => {
+    await runInit(cfg, log);
+    const sab = path.join(cfg.appDataDir, 'sabnzbd/sabnzbd.ini');
+    await fs.writeFile(sab, '[misc]\ncache_limit = 512M\ncomplete_dir = /data/els');
+    await fs.writeFile(`${sab}.bak`, '[misc]\ncache_li');
+    const qbt = path.join(cfg.appDataDir, 'qbittorrent/qBittorrent/qBittorrent.conf');
+    const cut = '[BitTorrent]\nSession\\Port=6999\nSession\\DefaultSavePath=/data/dow';
+    await fs.writeFile(qbt, `${cut}${'\0'.repeat(50)}`);
+    const { changes } = await runInit(cfg, log);
+    expect(changes.filter((c) => c.includes('was damaged'))).toHaveLength(2);
+    expect(await fs.readFile(sab, 'utf8')).toContain('cache_limit = 512M\n');
+    expect(await fs.readFile(sab, 'utf8')).toContain(
+      'complete_dir = /data/downloads/usenet/complete\n',
+    );
+    expect(await fs.readFile(qbt, 'utf8')).toContain('Session\\Port=6999\n');
+    expect(await fs.readFile(qbt, 'utf8')).toContain(
+      'Session\\DefaultSavePath=/data/downloads/torrents\n',
+    );
+    expect(await fs.readFile(`${qbt}.broken`, 'utf8')).toContain('/data/dow');
+    expect((await runInit(cfg, log)).changes).toEqual([]);
+  });
+
   it('never touches files inside the media folders', async () => {
     await runInit(cfg, log);
     const movie = path.join(cfg.dataRoot, 'media/movies/film.mkv');
