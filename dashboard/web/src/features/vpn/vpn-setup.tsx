@@ -192,7 +192,8 @@ function ProviderSetup({
     return () => clearInterval(timer);
   }, [phase, startedAt]);
   useEffect(() => {
-    if (phase !== 'connecting') {
+    // While a new key is being saved, the status is still about the old one.
+    if (phase !== 'connecting' || save.isPending) {
       testStarted.current = false;
       return;
     }
@@ -201,7 +202,7 @@ function ProviderSetup({
       testStarted.current = true;
       test.mutate();
     }
-  }, [phase, status.data, test]);
+  }, [phase, save.isPending, status.data, test]);
 
   const protocols = providerProtocols(provider);
   const proto = provider.protocols[form.protocol];
