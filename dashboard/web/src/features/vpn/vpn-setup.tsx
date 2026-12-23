@@ -19,7 +19,7 @@ import { useVpnConfig, VPN_CONFIG_KEY } from './vpn-api';
 import { LazyBoundary } from '~/components/lazy-boundary';
 import { WhatsThis } from '~/features/docs/whats-this';
 import { api, ApiError } from '~/lib/api';
-import { useFocusFirstError, useSaveErrorText } from '~/features/wizard/wizard-api';
+import { useFieldErrors, useSaveErrorText } from '~/features/wizard/wizard-api';
 import { ErrorAlert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -129,8 +129,7 @@ function ProviderSetup({
   const { t } = useTranslation();
   const client = useQueryClient();
   const [form, setForm] = useState<FormState>(() => initialForm(provider, saved));
-  const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
-  const formRef = useFocusFirstError(errors);
+  const { formRef, errors, setErrors, fixing } = useFieldErrors();
   const heading = useRef<HTMLHeadingElement>(null);
   // The list the user scrolled through is gone: start at the top of the provider they picked.
   useEffect(() => {
@@ -220,9 +219,14 @@ function ProviderSetup({
     portForwardOnly: form.portForwarding,
     freeOnly: form.freePlan,
   });
-  const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
-  const setField = (id: VpnFieldId, value: string) =>
+  const set = (patch: Partial<FormState>) => {
+    fixing(...Object.keys(patch));
+    setForm((f) => ({ ...f, ...patch }));
+  };
+  const setField = (id: VpnFieldId, value: string) => {
+    fixing(id);
     setForm((f) => ({ ...f, fields: { ...f.fields, [id]: value } }));
+  };
 
   const submit = () => {
     setErrors({});
@@ -428,7 +432,10 @@ function ProviderSetup({
               env={locations.env}
               values={locations.values}
               value={form.location}
-              onChange={(location) => set({ location })}
+              onChange={(location) => {
+                fixing('locations');
+                set({ location });
+              }}
               error={errors['locations']}
             />
           )}

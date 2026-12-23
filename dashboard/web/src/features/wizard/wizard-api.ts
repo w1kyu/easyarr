@@ -1,6 +1,6 @@
 import type { WizardStepId, WizardView } from '@easyarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, type ApiIssue } from '~/lib/api';
 
@@ -34,6 +34,27 @@ export function useFocusFirstError(errors: FieldErrors | number) {
     form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [errors]);
   return form;
+}
+
+/**
+ * The errors of the last submit. `fixing` takes the marks off the fields the user changes; only a
+ * submit moves the focus, or it would jump to the next wrong field while the user still types.
+ */
+export function useFieldErrors() {
+  const [found, setFound] = useState<FieldErrors>({});
+  const [fixed, setFixed] = useState<string[]>([]);
+  const formRef = useFocusFirstError(found);
+  const errors = { ...found };
+  for (const key of fixed) if (key in errors) errors[key] = undefined;
+  return {
+    formRef,
+    errors,
+    setErrors: (next: FieldErrors) => {
+      setFound(next);
+      setFixed([]);
+    },
+    fixing: (...keys: string[]) => setFixed((list) => [...list, ...keys]),
+  };
 }
 
 export function useIssueText() {

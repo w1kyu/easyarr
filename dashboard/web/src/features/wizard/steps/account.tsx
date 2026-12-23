@@ -10,7 +10,7 @@ import { ApiError } from '~/lib/api';
 import {
   issuesToFieldErrors,
   useIssueText,
-  useFocusFirstError,
+  useFieldErrors,
   useSaveErrorText,
   useSaveStep,
   type FieldErrors,
@@ -31,8 +31,7 @@ export function AccountStep({ formId, view, onSaved }: StepFormProps) {
   const [username, setUsername] = useState(view.account?.username ?? '');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const formRef = useFocusFirstError(errors);
+  const { formRef, errors, setErrors, fixing } = useFieldErrors();
 
   const submit = () => {
     const keepPassword = hasPassword && password === '' && confirm === '';
@@ -79,7 +78,10 @@ export function AccountStep({ formId, view, onSaved }: StepFormProps) {
         autoCapitalize="none"
         spellCheck={false}
         value={username}
-        onChange={(e) => setUsername(e.target.value)}
+        onChange={(e) => {
+          fixing('username');
+          setUsername(e.target.value);
+        }}
         error={errors['username']}
         hint={t('account.usernameHint')}
       />
@@ -90,7 +92,10 @@ export function AccountStep({ formId, view, onSaved }: StepFormProps) {
         autoComplete="new-password"
         value={password}
         placeholder={hasPassword ? t('account.passwordHidden') : undefined}
-        onChange={(e) => setPassword(e.target.value)}
+        onChange={(e) => {
+          fixing('password', 'confirm');
+          setPassword(e.target.value);
+        }}
         error={errors['password']}
         hint={
           password ? (
@@ -106,7 +111,10 @@ export function AccountStep({ formId, view, onSaved }: StepFormProps) {
         type="password"
         autoComplete="new-password"
         value={confirm}
-        onChange={(e) => setConfirm(e.target.value)}
+        onChange={(e) => {
+          fixing('confirm');
+          setConfirm(e.target.value);
+        }}
         error={errors['confirm']}
       />
       <div className="flex items-start gap-3 rounded-12 border border-white/8 bg-white/4 p-3.5">

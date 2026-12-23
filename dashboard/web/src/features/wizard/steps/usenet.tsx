@@ -29,7 +29,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import {
   useIssueText,
-  useFocusFirstError,
+  useFieldErrors,
   useSaveErrorText,
   useSaveStep,
   type FieldErrors,
@@ -125,12 +125,17 @@ export function UsenetStep({ formId, view, onSaved }: StepFormProps) {
   const [indexers, setIndexers] = useState<IndexerForm[]>(
     saved?.indexers.map((x) => ({ ...x, apiKey: '' })) ?? [emptyIndexer()],
   );
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const formRef = useFocusFirstError(errors);
+  const { formRef, errors, setErrors, fixing } = useFieldErrors();
 
   const toErrors = (issues: { path: string; message: string }[]) => {
     const out: FieldErrors = {};
-    for (const i of issues) out[i.path || 'form'] ??= issueText(i.message);
+    for (const i of issues) {
+      // By id, not by position: the marks stay with their card when another one is removed.
+      const key = i.path
+        .replace(/^servers\.(\d+)/, (_, n) => servers[Number(n)]?.id ?? '')
+        .replace(/^indexers\.(\d+)/, (_, n) => indexers[Number(n)]?.id ?? '');
+      out[key || 'form'] ??= issueText(i.message);
+    }
     return out;
   };
 
@@ -140,13 +145,13 @@ export function UsenetStep({ formId, view, onSaved }: StepFormProps) {
     const next: FieldErrors = parsed.success
       ? {}
       : toErrors(parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
-    servers.forEach((s, i) => {
+    servers.forEach((s) => {
       if (!s.password && !savedSecrets.servers.includes(s.id))
-        next[`servers.${i}.password`] ??= t('wizard.error.usenetPasswordRequired');
+        next[`${s.id}.password`] ??= t('wizard.error.usenetPasswordRequired');
     });
-    indexers.forEach((x, i) => {
+    indexers.forEach((x) => {
       if (!x.apiKey && !savedSecrets.indexers.includes(x.id))
-        next[`indexers.${i}.apiKey`] ??= t('wizard.error.indexerApiKeyRequired');
+        next[`${x.id}.apiKey`] ??= t('wizard.error.indexerApiKeyRequired');
     });
     setErrors(next);
     if (Object.keys(next).length > 0 || !parsed.success) return;
@@ -194,9 +199,10 @@ export function UsenetStep({ formId, view, onSaved }: StepFormProps) {
             server={s}
             hasSaved={savedSecrets.servers.includes(s.id)}
             errors={errors}
-            onChange={(patch) =>
-              setServers((list) => list.map((x) => (x.id === s.id ? { ...x, ...patch } : x)))
-            }
+            onChange={(patch) => {
+              fixing(...Object.keys(patch).map((f) => `${s.id}.${f}`));
+              setServers((list) => list.map((x) => (x.id === s.id ? { ...x, ...patch } : x)));
+            }}
             onRemove={
               servers.length > 1
                 ? () => setServers((list) => list.filter((x) => x.id !== s.id))
@@ -228,9 +234,10 @@ export function UsenetStep({ formId, view, onSaved }: StepFormProps) {
             indexer={x}
             hasSaved={savedSecrets.indexers.includes(x.id)}
             errors={errors}
-            onChange={(patch) =>
-              setIndexers((list) => list.map((y) => (y.id === x.id ? { ...y, ...patch } : y)))
-            }
+            onChange={(patch) => {
+              fixing(...Object.keys(patch).map((f) => `${x.id}.${f}`));
+              setIndexers((list) => list.map((y) => (y.id === x.id ? { ...y, ...patch } : y)));
+            }}
             onRemove={
               indexers.length > 1
                 ? () => setIndexers((list) => list.filter((y) => y.id !== x.id))
@@ -335,7 +342,7 @@ function ServerCard({
   onRemove: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
-  const err = (f: string) => errors[`servers.${index}.${f}`];
+  const err = (f: string) => errors[`${s.id}.${f}`];
   const preset = usenetProviderPreset(s.preset);
   const test = useMutation({
     mutationFn: () => api.testUsenetServer({ ...serverBody(s), id: s.id }),
@@ -470,7 +477,7 @@ function IndexerCard({
   onRemove: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
-  const err = (f: string) => errors[`indexers.${index}.${f}`];
+  const err = (f: string) => errors[`${x.id}.${f}`];
   const test = useMutation({
     mutationFn: () => api.testUsenetIndexer({ ...indexerBody(x), id: x.id }),
   });

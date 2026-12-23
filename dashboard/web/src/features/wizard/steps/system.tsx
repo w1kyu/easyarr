@@ -120,12 +120,12 @@ export function SystemStep({ formId, view, onSaved }: StepFormProps) {
             <Checkbox
               checked={acknowledged}
               onCheckedChange={(v) => setAcknowledged(v === true)}
-              aria-invalid={errors['acknowledgedProblems'] ? true : undefined}
+              aria-invalid={errors['acknowledgedProblems'] && !acknowledged ? true : undefined}
               className="mt-0.5"
             />
             {t('system.acknowledge')}
           </label>
-          {errors['acknowledgedProblems'] && (
+          {errors['acknowledgedProblems'] && !acknowledged && (
             <p role="alert" className="text-13 text-red-300">
               {errors['acknowledgedProblems']}
             </p>

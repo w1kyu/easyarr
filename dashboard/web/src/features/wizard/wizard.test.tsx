@@ -435,6 +435,19 @@ describe('setup wizard', () => {
     expect(server.posts).toEqual([]);
   });
 
+  it('Account step: a corrected field loses its red mark at once', async () => {
+    server.db.completed = ['welcome', 'system'];
+    renderAt('/setup/account');
+    fireEvent.change(await screen.findByLabelText('Username'), { target: { value: 'k k' } });
+    next();
+    const username = screen.getByLabelText('Username');
+    await waitFor(() => expect(username.getAttribute('aria-invalid')).toBe('true'));
+    fireEvent.change(username, { target: { value: 'kevin' } });
+    expect(username.getAttribute('aria-invalid')).toBeNull();
+    expect(document.activeElement).toBe(username);
+    expect(screen.getByLabelText('Password').getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('keeps a saved password when the fields stay empty', async () => {
     server.db.completed = ['welcome', 'system', 'account'];
     server.db.account = { username: 'kevin' };
@@ -540,6 +553,27 @@ describe('setup wizard', () => {
       password: 'right',
     });
     expect(body.indexers[0]).toMatchObject({ preset: 'nzbgeek', name: 'NZBgeek', apiKey: 'right' });
+  });
+
+  it('Usenet step: a corrected field loses its red mark at once, and the focus stays', async () => {
+    doneUntil('usenet', 'usenet');
+    renderAt('/setup/usenet');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add another provider' }));
+    next();
+    const card = (n: number) => within(screen.getByTestId(`usenet-server-${n}`));
+    const host = (n: number) => card(n).getByLabelText('Server address');
+    await waitFor(() => expect(host(1).getAttribute('aria-invalid')).toBe('true'));
+    const second = host(1);
+    second.focus();
+    fireEvent.change(second, { target: { value: 'news.example.com' } });
+    expect(second.getAttribute('aria-invalid')).toBeNull();
+    expect(document.activeElement).toBe(second);
+    expect(host(0).getAttribute('aria-invalid')).toBe('true');
+    // The second card moves up: it must not get the marks of the removed one.
+    fireEvent.click(card(0).getByRole('button', { name: 'Remove' }));
+    expect(host(0)).toBe(second);
+    expect(second.getAttribute('aria-invalid')).toBeNull();
+    expect(card(0).getByLabelText('Password').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('Indexers step: "Do this later" until Prowlarr has one, then Next', async () => {

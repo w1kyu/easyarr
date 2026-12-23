@@ -7,10 +7,9 @@ import { Field } from '~/components/field';
 import { PasswordStrengthMeter } from '~/components/password-strength';
 import {
   issuesToFieldErrors,
-  useFocusFirstError,
+  useFieldErrors,
   useIssueText,
   WIZARD_QUERY_KEY,
-  type FieldErrors,
 } from '~/features/wizard/wizard-api';
 import { api, ApiError } from '~/lib/api';
 import { ErrorAlert, WarningAlert } from '@/components/ui/alert';
@@ -26,8 +25,7 @@ export function ChangePassword({ username, pending }: { username: string; pendin
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const formRef = useFocusFirstError(errors);
+  const { formRef, errors, setErrors, fixing } = useFieldErrors();
   const change = useMutation({
     mutationFn: api.changePassword,
     onSuccess: (result) => {
@@ -93,7 +91,10 @@ export function ChangePassword({ username, pending }: { username: string; pendin
         type="password"
         autoComplete="current-password"
         value={current}
-        onChange={(e) => setCurrent(e.target.value)}
+        onChange={(e) => {
+          fixing('current');
+          setCurrent(e.target.value);
+        }}
         error={errors['current']}
         hint={t('settings.account.currentHint')}
       />
@@ -103,7 +104,10 @@ export function ChangePassword({ username, pending }: { username: string; pendin
         type="password"
         autoComplete="new-password"
         value={password}
-        onChange={(e) => setPassword(e.target.value)}
+        onChange={(e) => {
+          fixing('password', 'confirm');
+          setPassword(e.target.value);
+        }}
         error={errors['password']}
         hint={
           password ? (
@@ -119,7 +123,10 @@ export function ChangePassword({ username, pending }: { username: string; pendin
         type="password"
         autoComplete="new-password"
         value={confirm}
-        onChange={(e) => setConfirm(e.target.value)}
+        onChange={(e) => {
+          fixing('confirm');
+          setConfirm(e.target.value);
+        }}
         error={errors['confirm']}
       />
       {change.isError && Object.keys(errors).length === 0 && (
