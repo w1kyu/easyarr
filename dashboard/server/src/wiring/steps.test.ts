@@ -507,6 +507,12 @@ describe('wiring steps', () => {
     expect(syncs()).toEqual([true, false]);
   });
 
+  it('"repair" reports no change when nothing was wrong', async () => {
+    const { run } = setup();
+    await run();
+    expect(await run('repair')).toMatchObject({ ok: true, changes: 0 });
+  });
+
   it('"repair" gives the other apps the keys that were reset in Sonarr and SABnzbd (D-126)', async () => {
     const { world: w, run } = setup();
     await run();

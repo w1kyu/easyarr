@@ -444,12 +444,12 @@ export function buildSteps(deps: StepDeps): {
       // "Repair connections" also makes Prowlarr write every search site into the apps again.
       // A restore whose sync could not reach them leaves the backup's Prowlarr key there, and
       // every search gets 401 (D-091, D-096). A key that was reset in an app is still the old one
-      // in the others, and they hide it: write the current keys again (D-126).
+      // in the others, and they hide it: write the current keys again (D-126). Not counted as a
+      // change: nobody can tell if the keys were different.
       if (ctx.mode === 'repair') {
         const apps: Partial<Record<ServarrApp, ServarrClient>> = { prowlarr: p };
         for (const l of libsFor(ctx.plan)) apps[l.app] = await servarr(l.app);
         await fixConnectionKeys(apps, await deps.keys(), p);
-        ctx.changed();
       }
     },
   };
