@@ -159,7 +159,11 @@ describe('wiring steps', () => {
     expect(Object.keys(w.qbt.categories).sort()).toEqual(['movies', 'music', 'tv']);
     expect(w.qbt.categories['tv']?.['savePath']).toBe('/data/downloads/torrents/tv');
     expect(w.qbt.prefs).toMatchObject({ max_ratio_act: 0, auto_tmm_enabled: true });
-    expect(w.sab.categories.map((c) => c['name']).sort()).toEqual(['movies', 'music', 'tv']);
+    // Also the ones SABnzbd suggests itself, without a folder.
+    expect(Object.fromEntries(w.sab.categories.map((c) => [c['name'], c['dir']]))).toEqual({
+      ...{ '*': '', audio: '', software: '' },
+      ...{ tv: 'tv', movies: 'movies', music: 'music' },
+    });
 
     for (const [app, folder] of [
       ['sonarr', 'tv'],
