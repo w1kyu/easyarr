@@ -243,7 +243,11 @@ export function toView(state: State, secrets?: Secrets): WizardView {
     next: nextWizardStep(answers, done),
     answers,
     account: state.account
-      ? { username: state.account.username, hasPassword: state.account.passwordHash !== '' }
+      ? {
+          username: state.account.username,
+          hasPassword: state.account.passwordHash !== '',
+          ...(secrets?.account?.pending !== undefined ? { passwordPending: true } : {}),
+        }
       : null,
     usenetSecrets: {
       servers: Object.keys(secrets?.usenet?.servers ?? {}),

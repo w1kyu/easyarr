@@ -2,12 +2,13 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { savedUsenetSecret, serviceUrl, type ServiceId, type SystemInfo } from '@easyarr/shared';
 import type { Logger } from 'pino';
+import { settlePendingPassword } from '../auth/change-password.js';
 import { secretsStore, stateStore } from '../state/index.js';
 import type { Mutex } from '../state/mutex.js';
 import { WiringEngine } from './engine.js';
 import { ServiceError } from './http.js';
 import { StateLedgerStore } from './ledger.js';
-import type { GpuVendor } from './services/jellyfin.js';
+import { JellyfinClient, type GpuVendor } from './services/jellyfin.js';
 import { RecyclarrFiles } from './services/recyclarr.js';
 import { buildSteps, type StepDeps } from './steps.js';
 
@@ -59,6 +60,12 @@ export function createWiring(opts: WiringOptions): WiringEngine {
         await secrets.save({ ...s, apiKeys: { ...s.apiKeys, [name]: value } });
       }),
     account: async () => {
+      // Jellyfin not answering is no reason to stop here: the step that needs it says so itself.
+      await settlePendingPassword(
+        opts.stateDir,
+        opts.lock,
+        new JellyfinClient(deps.url('jellyfin')),
+      ).catch(() => undefined);
       const { value: state } = await stateStore(opts.stateDir).load();
       const password = (await secrets.load()).value.account?.password;
       if (!state.account || !password) {

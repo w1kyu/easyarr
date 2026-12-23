@@ -153,9 +153,23 @@ describe('en.json', () => {
       'wiring_running',
       'restore_running',
       'backup_running',
+      'password_running',
       'internal',
     ])
       dynamic.push(`wiring.error.${c}`);
+    for (const c of ['too_many_tries', 'jellyfin_down'])
+      dynamic.push(`settings.account.error.${c}`);
+    for (const r of [
+      'jellyfin.done',
+      'jellyfin.failed',
+      'jellyfin.unknown',
+      'easyarr.done',
+      'easyarr.failed',
+      'jellyseerr.done',
+      'jellyseerr.failed',
+    ])
+      dynamic.push(`settings.account.result.${r}`);
+    dynamic.push('settings.account.currentRequired', 'settings.account.wrongCurrent');
     expect(missing(dynamic)).toEqual([]);
   });
 });

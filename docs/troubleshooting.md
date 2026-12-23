@@ -104,6 +104,9 @@ Use the username and password you chose in the setup's **Account** step. The use
 
 Jellyfin doesn't list the users on its sign-in page. That's normal: type the username yourself.
 
+Changed the password a moment ago? Then every device needs the new one. If the change stopped half
+way, see [Change a password](family-accounts.md#change-a-password).
+
 Family members get their own accounts, see [Family accounts](family-accounts.md).
 
 ### My TV or phone can't find the Jellyfin server

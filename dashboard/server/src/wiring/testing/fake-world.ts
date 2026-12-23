@@ -835,7 +835,8 @@ export class World {
       return [204, undefined];
     }
     if (path === '/Users/AuthenticateByName') {
-      if (this.jf.user?.name !== b['Username'] || this.jf.user?.pw !== b['Pw']) return [401, ''];
+      if (this.jf.user?.name !== b['Username'] || this.jf.user?.pw !== b['Pw'])
+        return [401, 'Error processing request.'];
       const session = `session-${this.jf.sessions.length + 1}-${this.jf.restores}`;
       this.jf.sessions.push(session);
       return [200, { AccessToken: session, User: { Id: this.jf.userId, Name: b['Username'] } }];
@@ -906,6 +907,19 @@ export class World {
     }
     if (path === '/Users' && m === 'GET')
       return [200, this.jf.user ? [{ Id: this.jf.userId, Name: this.jf.user.name }] : []];
+    // Seen on the real 12.4 image (2026-12-23): an API key needs no CurrentPw, a user's own token
+    // does; afterwards every sign-in of that user is gone and API keys still work.
+    if (path === '/Users/Password' && m === 'POST') {
+      const byKey = this.jf.keys.some((k) => k['AccessToken'] === token);
+      if (byKey && !q.get('userId')) return [400, 'Error processing request.'];
+      if (q.get('userId') !== this.jf.userId || !this.jf.user)
+        return [404, { title: 'Not Found', status: 404 }];
+      if (!byKey && b['CurrentPw'] !== this.jf.user.pw)
+        return [403, 'Invalid user or password entered.'];
+      this.jf.user.pw = b['NewPw'] as string;
+      this.jf.sessions = [];
+      return [204, undefined];
+    }
     if (path === `/Users/${this.jf.userId}` && m === 'GET')
       return [200, { Id: this.jf.userId, Configuration: this.jf.userConfig }];
     if (path === '/Users/Configuration' && m === 'POST') {

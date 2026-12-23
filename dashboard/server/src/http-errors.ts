@@ -9,7 +9,7 @@ export interface Issue {
 /** An error with a status code and a stable `code` the web app understands. */
 export class ApiError extends Error {
   constructor(
-    readonly status: 400 | 403 | 404 | 409 | 415 | 502,
+    readonly status: 400 | 403 | 404 | 409 | 415 | 429 | 502,
     readonly code: string,
     readonly issues: Issue[] = [],
   ) {

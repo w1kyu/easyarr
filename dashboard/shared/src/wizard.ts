@@ -44,17 +44,38 @@ export const passwordSchema = z
  */
 export const accountInputSchema = z
   .object({ username: usernameSchema, password: passwordSchema.optional() })
-  .superRefine((value, ctx) => {
-    const pw = value.password;
-    // Zod 4 still runs refinements after field errors; length problems are already reported.
-    if (pw === undefined || pw.length < PASSWORD_MIN_LENGTH || pw.length > PASSWORD_MAX_LENGTH) {
-      return;
-    }
-    if (passwordStrength(pw, value.username).score < PASSWORD_MIN_SCORE) {
-      ctx.addIssue({ code: 'custom', path: ['password'], message: 'wizard.error.passwordWeak' });
-    }
-  });
+  .superRefine((value, ctx) => refuseWeak(value.password, value.username, ctx));
 export type AccountInput = z.infer<typeof accountInputSchema>;
+
+function refuseWeak(pw: string | undefined, username: string, ctx: z.RefinementCtx) {
+  // Zod 4 still runs refinements after field errors; length problems are already reported.
+  if (pw === undefined || pw.length < PASSWORD_MIN_LENGTH || pw.length > PASSWORD_MAX_LENGTH) {
+    return;
+  }
+  if (passwordStrength(pw, username).score < PASSWORD_MIN_SCORE) {
+    ctx.addIssue({ code: 'custom', path: ['password'], message: 'wizard.error.passwordWeak' });
+  }
+}
+
+/** Settings → Account: the current password (as Jellyfin knows it) and the new one (D-112). */
+export const passwordChangeSchema = (username: string) =>
+  z
+    .object({
+      current: z.string().min(1, 'settings.account.currentRequired').max(1024),
+      password: passwordSchema,
+    })
+    .superRefine((value, ctx) => refuseWeak(value.password, username, ctx));
+export type PasswordChangeInput = z.infer<ReturnType<typeof passwordChangeSchema>>;
+
+/**
+ * What a password change did, per service. Jellyfin "failed" = refused, the old password stays;
+ * "unknown" = no answer, either password may count.
+ */
+export interface PasswordChangeResult {
+  jellyfin: 'done' | 'failed' | 'unknown';
+  easyarr: 'done' | 'failed' | 'skipped';
+  jellyseerr: 'done' | 'failed' | 'skipped';
+}
 
 /** What the account step stores as its answers (no password, not even hashed). */
 export const accountAnswersSchema = z.object({ username: usernameSchema });
@@ -329,7 +350,8 @@ export interface WizardView {
   steps: { id: WizardStepId; completed: boolean }[];
   next: WizardStepId | null;
   answers: WizardAnswers;
-  account: { username: string; hasPassword: boolean } | null;
+  /** `passwordPending`: the last password change stopped half way (D-112). */
+  account: { username: string; hasPassword: boolean; passwordPending?: boolean } | null;
   /** Ids of Usenet servers/indexers with a saved password/API key (the secrets never leave). */
   usenetSecrets: { servers: string[]; indexers: string[] };
 }

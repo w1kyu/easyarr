@@ -21,6 +21,7 @@ export function knownValues(state: State | null, secrets: Secrets | null): Known
   if (secrets) {
     for (const v of Object.values(secrets.apiKeys)) add(v, 'apikey');
     add(secrets.account?.password, 'password');
+    add(secrets.account?.pending, 'password');
     for (const [id, v] of Object.entries(secrets.vpn?.fields ?? {})) vpnField(id, v, add);
     for (const v of Object.values(secrets.usenet?.servers ?? {})) add(v, 'password');
     for (const v of Object.values(secrets.usenet?.indexers ?? {})) add(v, 'apikey');

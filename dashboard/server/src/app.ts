@@ -6,6 +6,7 @@ import { APP_NAME, parseWizardAnswers, RECHECK_DEFAULT_HOURS, serviceUrl } from 
 import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import type { SystemInfo } from '@easyarr/shared';
+import { accountRoutes } from './auth/change-password.js';
 import type { ServeConfig } from './config.js';
 import { secretsStore, stateStore } from './state/index.js';
 import { statusRoutes } from './status/routes.js';
@@ -306,8 +307,16 @@ export async function buildApp({
     prowlarrIndexers: () => usenet.prowlarrIndexers(),
   });
   await app.register(usenetRoutes, { usenet });
+  const engine = svc.wiring ?? wiringFor(config, svc.lock, systemInfo, logger);
+  await app.register(accountRoutes, {
+    stateDir: config.stateDir,
+    lock: svc.lock,
+    gate: engine.gate,
+    serviceUrls: config.serviceUrls ?? {},
+    ...(logger ? { log: logger } : {}),
+  });
   await app.register(wiringRoutes, {
-    engine: svc.wiring ?? wiringFor(config, svc.lock, systemInfo, logger),
+    engine,
     stateDir: config.stateDir,
     collectSystemInfo: systemInfo,
   });

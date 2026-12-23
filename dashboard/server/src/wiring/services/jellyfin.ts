@@ -131,6 +131,19 @@ export class JellyfinClient {
     return { token: r.AccessToken, userId: r.User.Id };
   }
 
+  /**
+   * Sets a user's password with an admin API key: no current password needed, and Jellyfin ends all
+   * of that user's sessions (API keys stay). Checked on the real 12.4 image, 2026-12-23.
+   */
+  async setPassword(apiKey: string, userId: string, password: string): Promise<void> {
+    await this.http.json('/Users/Password', undefined, {
+      method: 'POST',
+      query: { userId },
+      headers: this.auth(apiKey),
+      body: { NewPw: password },
+    });
+  }
+
   /** Is this API key accepted? */
   async keyWorks(apiKey: string): Promise<boolean> {
     try {

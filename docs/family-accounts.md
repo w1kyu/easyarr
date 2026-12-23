@@ -63,12 +63,25 @@ Default Permissions** on the request page.
 
 ## Change a password
 
-- **Your own password:** in Jellyfin, click your profile picture → **Profile**, and change it under
-  **Password**. Changing it from EasyArr's Settings comes in a later version.
+- **Your own password:** in EasyArr, go to **Settings → Account**. Type your current password and the
+  new one twice, then press **Change password**. EasyArr changes it in Jellyfin, saves it, and tests
+  the request page. It says for each of them what happened.
 - **Someone else's password:** in Jellyfin, go to **Dashboard → Users**, click the person, open the
   **Password** tab, type a **New password** and click **Save Password**.
 
 The request page always uses the Jellyfin password, so you only change it in one place.
+
+After a change, Jellyfin signs that person out on every device. Sign in again with the new password,
+also on your TV and phone. The request page stays signed in where it is open now: sign out there by
+hand on a device you don't trust anymore.
+
+**It stopped half way?** Your account still works, with the new or the old password. Type the same
+passwords in **Settings → Account** again and press **Change password**. EasyArr finds out how far it
+got and finishes the change.
+
+**You changed your own password in Jellyfin instead?** EasyArr still has the old one, and may need it
+to repair a connection. Tell it the new one: in **Settings → Account**, type your Jellyfin password in
+all three fields.
 
 ## Remove an account
 
