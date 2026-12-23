@@ -29,6 +29,9 @@ export function useApiErrorHandler(app: FastifyInstance): void {
       return reply.code(status).send({ error: 'bad_request', message: err.message });
     }
     app.log.error({ err }, 'request failed');
+    if ((err as NodeJS.ErrnoException).code === 'ENOSPC') {
+      return reply.code(507).send({ error: 'disk_full' });
+    }
     return reply.code(500).send({ error: 'internal' });
   });
 }

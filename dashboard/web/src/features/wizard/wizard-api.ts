@@ -48,7 +48,9 @@ export function useSaveErrorText() {
       ? t('wizard.error.network')
       : err instanceof ApiError && err.code === 'previous_steps_incomplete'
         ? t('wizard.error.previousSteps')
-        : t('wizard.error.saveFailed');
+        : err instanceof ApiError && err.code === 'disk_full'
+          ? t('wizard.error.diskFull')
+          : t('wizard.error.saveFailed');
 }
 
 /** Props every step form gets. Steps are plain forms so Settings can reuse them later (SPEC §12). */

@@ -19,6 +19,7 @@ import { useVpnConfig, VPN_CONFIG_KEY } from './vpn-api';
 import { LazyBoundary } from '~/components/lazy-boundary';
 import { WhatsThis } from '~/features/docs/whats-this';
 import { api, ApiError } from '~/lib/api';
+import { useSaveErrorText } from '~/features/wizard/wizard-api';
 import { ErrorAlert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -139,6 +140,7 @@ function ProviderSetup({
   const sameAsSaved = saved?.provider === provider.id && saved.protocol === form.protocol;
   const savedSecrets = sameAsSaved ? saved.savedSecrets : [];
   const { i18n } = useTranslation();
+  const saveErrorText = useSaveErrorText();
   const issueText = (m: string) => (i18n.exists(m) ? t(m) : t('wizard.error.generic'));
 
   const status = useQuery({
@@ -179,7 +181,7 @@ function ProviderSetup({
           out[key] ??= issueText(issue.message);
         }
       }
-      if (Object.keys(out).length === 0) out['form'] = t('wizard.error.saveFailed');
+      if (Object.keys(out).length === 0) out['form'] = saveErrorText(err);
       setErrors(out);
     },
   });

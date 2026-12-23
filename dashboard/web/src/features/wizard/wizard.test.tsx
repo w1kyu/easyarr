@@ -29,6 +29,7 @@ function fakeServer(info: SystemInfo) {
     vpnConnection: 'connected' as string,
     vpnRunningFor: 5,
     settingsLost: false,
+    diskFull: false,
     /** Saving a VPN configuration waits for this. */
     vpnSaving: Promise.resolve(),
     vpnTest: 'ok' as 'ok' | 'unreachable' | 'http500',
@@ -144,6 +145,7 @@ function fakeServer(info: SystemInfo) {
     const step = url.replace('/api/wizard/', '') as keyof WizardAnswers;
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     posts.push({ step, body });
+    if (db.diskFull) return json({ error: 'disk_full' }, 507);
     if (!canOpenWizardStep(step, db.answers, db.completed)) {
       return json({ error: 'previous_steps_incomplete', issues: [] }, 409);
     }
@@ -284,6 +286,13 @@ describe('setup wizard', () => {
     const notice = await screen.findByTestId('settings-lost');
     expect(notice.textContent).toContain('Use the same username and password as before');
     expect(within(notice).getByRole('link').getAttribute('href')).toBe('/restore');
+  });
+
+  it('says that the disk is full when a step cannot be saved', async () => {
+    server.db.diskFull = true;
+    renderAt('/setup');
+    fireEvent.click(await screen.findByRole('button', { name: /Start setup/ }));
+    expect(await screen.findByText(/Your Umbrel's disk is full/)).toBeTruthy();
   });
 
   it('VPN step: pick a provider, connect, see the test result, continue', async () => {
