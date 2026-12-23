@@ -54,7 +54,7 @@ export function DocsPage() {
           </Link>
         </div>
         <GlassPanel>
-          <LazyBoundary>
+          <LazyBoundary key={slug}>
             <DocView
               slug={slug}
               anchor={anchor}

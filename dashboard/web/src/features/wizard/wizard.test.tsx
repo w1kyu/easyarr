@@ -28,6 +28,8 @@ function fakeServer(info: SystemInfo) {
     vpn: null as null | Record<string, unknown>,
     vpnConnection: 'connected' as string,
     vpnRunningFor: 5,
+    /** Saving a VPN configuration waits for this. */
+    vpnSaving: Promise.resolve(),
     vpnTest: 'ok' as 'ok' | 'unreachable' | 'http500',
     prowlarrCount: 0,
     /** Server-sent events the fake wiring run sends. */
@@ -78,6 +80,7 @@ function fakeServer(info: SystemInfo) {
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
       if (init?.method === 'POST') vpnPosts.push({ url, body });
       if (url === '/api/vpn/config' && init?.method === 'POST') {
+        await db.vpnSaving;
         db.vpn = {
           provider: body['provider'],
           protocol: body['protocol'],
@@ -345,6 +348,37 @@ describe('setup wizard', () => {
     const result = await screen.findByTestId('vpn-result', {}, { timeout: 5000 });
     expect(result.dataset['ok']).toBe('true');
   }, 15_000);
+
+  it('VPN step: while a new key is being saved, the old connection is not tested', async () => {
+    server.db.completed = ['welcome', 'system', 'account', 'download'];
+    server.db.answers = { download: { method: 'torrents' } } as WizardAnswers;
+    server.db.vpnConnection = 'connecting';
+    server.db.vpnRunningFor = 31;
+    renderAt('/setup/vpn');
+    fireEvent.click(await screen.findByTestId('vpn-provider-protonvpn'));
+    const key = await screen.findByLabelText('WireGuard private key');
+    fireEvent.change(key, { target: { value: 'wOEI9rqqbDwnN8/Bpp22sVz48T71vJ4fYmFWujulwUU=' } });
+    const connect = screen.getByRole<HTMLButtonElement>('button', { name: 'Connect' });
+    fireEvent.click(connect);
+    await screen.findByTestId('vpn-key-hint', {}, { timeout: 5000 });
+
+    let saved = () => {};
+    server.db.vpnSaving = new Promise<void>((resolve) => (saved = resolve));
+    fireEvent.click(connect);
+    server.db.vpnConnection = 'error';
+    const statusCalls = () =>
+      server.fetchMock.mock.calls.filter(([url]) => url === '/api/vpn/status').length;
+    const tests = () => server.vpnPosts.filter((x) => x.url === '/api/vpn/test').length;
+    const before = statusCalls();
+    // The second poll starts only after the page has seen the answer to the first one.
+    await waitFor(() => expect(statusCalls()).toBeGreaterThan(before + 1), { timeout: 6000 });
+    expect(tests()).toBe(0);
+
+    server.db.vpnConnection = 'connected';
+    saved();
+    await screen.findByTestId('vpn-result', {}, { timeout: 5000 });
+    expect(tests()).toBe(1);
+  }, 20_000);
 
   it('validates the account form before sending anything', async () => {
     server.db.completed = ['welcome', 'system'];

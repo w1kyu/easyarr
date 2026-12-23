@@ -11,7 +11,7 @@ const missing = () => Promise.reject(new TypeError('Failed to fetch dynamically 
 vi.mock('~/features/settings/settings-page', () => missing());
 vi.mock('~/features/docs/docs', async (original) => ({
   ...(await original<typeof import('~/features/docs/docs')>()),
-  loadDoc: () => missing(),
+  loadDoc: (slug: string) => (slug === 'indexers' ? missing() : Promise.resolve('# Loaded')),
 }));
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -55,4 +55,16 @@ it('a guide whose text can\'t load offers a reload inside its dialog, not "doesn
   expect(await screen.findByTestId('load-failed')).toBeTruthy();
   expect(screen.queryByText(/doesn't exist/)).toBeNull();
   expect(screen.getByLabelText<HTMLInputElement>('unsaved').value).toBe('typed');
+});
+
+it("after a guide that can't load, the next guide still opens", async () => {
+  render(
+    <QueryClientProvider client={client()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  await act(() => router.navigate('/help/indexers'));
+  expect(await screen.findByTestId('load-failed')).toBeTruthy();
+  await act(() => router.navigate('/help/usenet-101'));
+  expect(await screen.findByRole('heading', { name: 'Loaded' })).toBeTruthy();
 });
