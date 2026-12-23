@@ -630,7 +630,20 @@ describe('setup wizard', () => {
         steps: [
           { id: 'recyclarr.sync', service: 'recyclarr' },
           { id: 'radarr.connect', service: 'radarr' },
+          { id: 'sonarr.languages', service: 'sonarr' },
         ],
+      },
+      {
+        type: 'step',
+        step: 'sonarr.languages',
+        service: 'sonarr',
+        state: 'failed',
+        error: {
+          code: 'invalid_response',
+          service: 'sonarr',
+          message: 'quality profile not found',
+          details: ['quality_profile_missing'],
+        },
       },
       {
         type: 'step',
@@ -654,6 +667,7 @@ describe('setup wizard', () => {
     expect(await screen.findByTestId('finish-failed')).toBeTruthy();
     expect(screen.getByText(/TRaSH guides/)).toBeTruthy();
     expect(screen.getByText(/Radarr isn't answering yet/)).toBeTruthy();
+    expect(screen.getByText(/Sonarr has no quality profile yet/)).toBeTruthy();
     // Get help with AI: preview, the user's own words, copy, open a chat.
     const execCommand = vi.fn(() => true);
     Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });

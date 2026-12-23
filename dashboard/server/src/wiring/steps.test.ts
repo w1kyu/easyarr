@@ -443,6 +443,17 @@ describe('wiring steps', () => {
     expect(w.recyclarrSyncs).toBe(2); // synced: no more syncs for the same config
   });
 
+  it('says that the quality profile is missing when the first Recyclarr sync failed', async () => {
+    const { world: w, run } = setup();
+    w.recyclarrFailures = 1;
+    const error = expect.objectContaining({ details: ['quality_profile_missing'] });
+    expect((await run()).failed).toEqual([
+      expect.objectContaining({ step: 'recyclarr.sync' }),
+      expect.objectContaining({ step: 'sonarr.languages', error }),
+      expect.objectContaining({ step: 'radarr.languages', error }),
+    ]);
+  });
+
   it('respects what the user deleted; "repair" puts it back', async () => {
     const { world: w, store, run } = setup();
     await run();

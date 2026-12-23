@@ -99,6 +99,11 @@ export function useStepProblem() {
     if (e.details.includes('jellyfin_other_account'))
       return t('wiring.problem.jellyfinOtherAccount');
     if (e.details.includes('usenet_secret_missing')) return t('wiring.problem.usenetSecretMissing');
+    if (e.details.includes('quality_profile_missing'))
+      return t('wiring.problem.qualityProfileMissing', {
+        service,
+        step: t('wiring.step.recyclarr.sync'),
+      });
     if (row.id === 'recyclarr.sync') return t('wiring.problem.recyclarr');
     if (row.id === 'prowlarr.indexers')
       return t('wiring.problem.prowlarrIndexer', { details: details || e.message });
