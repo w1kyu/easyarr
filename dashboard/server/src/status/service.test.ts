@@ -2,7 +2,7 @@ import type { VpnStatusView } from '@easyarr/shared';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { redacted } from '@easyarr/shared';
 import { defaultSecrets, defaultState, type State } from '../state/index.js';
 import { World } from '../wiring/testing/fake-world.js';
@@ -49,6 +49,8 @@ function setup(over: Partial<StatusServiceOptions> = {}, world = new World()) {
 }
 
 describe('StatusService', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it('reports health and versions of every service', async () => {
     const { svc } = setup();
     const v = await svc.view();
@@ -404,6 +406,7 @@ describe('StatusService', () => {
   });
 
   it('log viewer: Bazarr shows the cause of an error, never debug lines or secrets', async () => {
+    vi.stubEnv('TZ', 'Europe/Berlin'); // Bazarr writes local times without an offset (D-114).
     const { svc, world } = setup();
     world.keys['bazarr'] = 'bz-key';
     // Real 1.6.2 lines (made-up secrets); Bazarr masks only the last 8 characters of a key.
@@ -432,12 +435,12 @@ describe('StatusService', () => {
       lines: [
         { time: null, level: 'error', message: 'See exception' },
         {
-          time: '2026-12-22T19:18:20.000Z',
+          time: '2026-12-22T18:18:20.000Z',
           level: 'info',
           message: `Failed authentication from 172.21.0.1 for user ${redacted('username')}`,
         },
         {
-          time: '2026-12-22T19:18:40.000Z',
+          time: '2026-12-22T18:18:40.000Z',
           level: 'error',
           message:
             'BAZARR Error trying to get series from Sonarr. Connection Error.\n' +
@@ -495,14 +498,14 @@ describe('StatusService', () => {
     world.cu.setup = true;
     world.cu.log = [
       {
-        timestamp: '2026-12-22T19:15:45.31+00:00',
+        timestamp: '2026-12-22T20:15:45.31+01:00',
         level: 'Information',
         message: 'Admin account created for user quokka_admin',
         exception: null,
       },
-      { timestamp: '2026-12-22T19:15:46+00:00', level: 'Verbose', message: 'noise' },
+      { timestamp: '2026-12-22T20:15:46+01:00', level: 'Verbose', message: 'noise' },
       {
-        timestamp: '2026-12-22T19:16:09.43+00:00',
+        timestamp: '2026-12-22T20:16:09.43+01:00',
         level: 'Error',
         message: 'Failed to test Sonarr instance connection',
         exception:
@@ -516,12 +519,12 @@ describe('StatusService', () => {
       available: true,
       lines: [
         {
-          time: '2026-12-22T19:15:45.31+00:00',
+          time: '2026-12-22T19:15:45.310Z',
           level: 'info',
           message: `Admin account created for user ${redacted('username')}`,
         },
         {
-          time: '2026-12-22T19:16:09.43+00:00',
+          time: '2026-12-22T19:16:09.430Z',
           level: 'error',
           message:
             'Failed to test Sonarr instance connection\n' +

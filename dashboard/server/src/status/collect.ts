@@ -419,7 +419,7 @@ const firstLine = (s: string): string => s.trim().split('\n', 1)[0] ?? '';
 
 /**
  * Bazarr: `GET /api/system/logs` returns today's file, newest first, times in the container's zone
- * (UTC here). `exception` is a Python repr of the traceback; its last line is the actual error.
+ * without an offset. The dashboard gets the same TZ (D-114). `exception` is a Python repr of the traceback; its last line is the actual error.
  * Debug lines are left out: the subtitle providers write cookies and request bodies there.
  */
 async function bazarrLog(deps: ProbeDeps, limit: number): Promise<LogLine[] | null> {
@@ -433,7 +433,7 @@ async function bazarrLog(deps: ProbeDeps, limit: number): Promise<LogLine[] | nu
   return data
     .map((raw): LogLine => {
       const l = obj(raw);
-      const t = new Date(`${String(l['timestamp']).trim().replace(' ', 'T')}Z`);
+      const t = new Date(String(l['timestamp']).trim().replace(' ', 'T'));
       const cause = (str(l['exception']) ?? '')
         .replace(/\\([n'"\\]|$)/g, (_m, c: string) => (c === 'n' ? '\n' : c))
         .trim()
@@ -544,8 +544,10 @@ function cleanuparrLine(raw: unknown): LogLine {
     .filter((s, i) => i === 0 || s.trimStart().startsWith('--->'))
     .map((s) => s.trim())
     .join('\n');
+  // Sent with the container's offset; the AI prompt sorts the lines of all sources as text.
+  const t = new Date(String(l['timestamp']));
   return {
-    time: str(l['timestamp']),
+    time: Number.isNaN(t.getTime()) ? null : t.toISOString(),
     level: l['level'] === 'Verbose' ? 'debug' : level(l['level']),
     message: `${firstLine(String(l['message'] ?? ''))}${cause ? `\n${cause}` : ''}`,
   };
