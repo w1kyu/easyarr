@@ -80,7 +80,15 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   // 1. Shared media tree.
   await ensureDir(cfg.dataRoot, 0o2775, own, changes, cfg.dataRoot);
   for (const rel of DATA_TREE) {
-    await ensureDir(path.join(cfg.dataRoot, rel), 0o2775, own, changes, cfg.dataRoot);
+    const dir = path.join(cfg.dataRoot, rel);
+    await ensureDir(dir, 0o2775, own, changes, cfg.dataRoot);
+    // Jellyfin doesn't watch a library folder that was empty at its last scan, so the first film
+    // would only show up with the next scan, up to 12 hours later (D-127). Best effort.
+    if (rel.startsWith('media/') && (await fs.readdir(dir)).length === 0) {
+      const marker = path.join(dir, '.easyarr');
+      const note = 'Keeps this folder from being empty: Jellyfin does not watch empty folders.\n';
+      await writeService(marker, note, own).catch(() => undefined);
+    }
   }
 
   // Jellyfin's backups folder is shared with the dashboard (D-070). Docker creates a missing
