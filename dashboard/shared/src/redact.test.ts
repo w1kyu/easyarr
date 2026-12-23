@@ -502,6 +502,13 @@ describe('values with separators and camelCase names', () => {
       '{"plexToken":"abc123","authPass":"p&q"}',
       `{"plexToken":"${R('token')}","authPass":"${R('password')}"}`,
     ],
+    // JSON inside a JSON string: the quotes have a backslash.
+    [
+      String.raw`{"body":"{\"password\":\"a's, b\\\"c\",\"port\":1}"}`,
+      String.raw`{"body":"{\"password\":\"${R('password')}\",\"port\":1}"}`,
+    ],
+    [String.raw`{\"X-Api-Key\": \"short-1\"}`, String.raw`{\"X-Api-Key\": \"${R('apikey')}\"}`],
+    [String.raw`{\"password\":\"\",\"a\":\"b\"}`, String.raw`{\"password\":\"\",\"a\":\"b\"}`],
     // No closing quote (a cut-off line): the rest of that line, and only of that line.
     ['password="cut off, x;y', `password="${R('password')}`],
     [`{'token': 'cut off\nnext line`, `{'token': '${R('token')}\nnext line`],
@@ -556,6 +563,10 @@ describe('leaksSecret', () => {
     expect(redactText(`url?pw=${encodeURIComponent(tricky)}`, { known: list })).not.toContain(
       encodeURIComponent(tricky),
     );
+    const quoted = [{ value: 'he"llo\\wor ld1', type: 'password' as const }];
+    const json = JSON.stringify({ body: quoted[0]?.value });
+    expect(leaksSecret(json, quoted)).toBe(true);
+    expect(redactText(json, { known: quoted })).toBe(`{"body":"${R('password')}"}`);
     expect(leaksSecret('mira_k news.eweka.nl', list)).toBe(false);
     expect(leaksSecret(red(`x ${SONARR_KEY} ${USENET_PASSWORD}`), list)).toBe(false);
   });
