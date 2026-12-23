@@ -167,6 +167,26 @@ describe('Jellyfin backups', () => {
     expect(await fs.readdir(dirB)).toEqual([]);
   });
 
+  it('fails when Jellyfin never stops for the restore', async () => {
+    const { b } = worlds();
+    b.jf.wizardDone = true;
+    b.jf.keys = [{ AccessToken: 'k', AppName: 'EasyArr' }];
+    const ops = realNativeOps({
+      url: (id) => `http://${id}`,
+      jellyfinBackupsDir: dir,
+      // Accepted, but the restart never comes: the old process keeps answering.
+      fetch: async (url, init) =>
+        String(url).endsWith('/Backup/Restore')
+          ? new Response(null, { status: 204 })
+          : b.fetch(url, init),
+      waits: { ...instant, timeoutMs: 20 },
+    });
+    await expect(
+      ops.restore('jellyfin', Buffer.from('zip'), { keys: { jellyfin: 'k' }, accounts: [] }),
+    ).rejects.toThrow('Jellyfin to stop for the restore');
+    expect(await fs.readdir(dir)).toEqual([]);
+  });
+
   it('says so when the shared folder is missing', async () => {
     const { a } = worlds();
     a.jf.wizardDone = true;
