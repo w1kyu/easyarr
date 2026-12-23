@@ -28,6 +28,8 @@ export interface Health {
   status: 'ok';
   name: string;
   version: string;
+  /** A newer EasyArr wrote the settings: this one is too old to read them (D-121). */
+  newerFiles?: boolean;
 }
 
 export interface ApiIssue {

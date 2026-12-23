@@ -415,7 +415,10 @@ describe('init', () => {
       const newer = JSON.stringify({ ...JSON.parse(good.state), schemaVersion: 99 });
       await fs.writeFile(easyarr('state.json'), newer);
       await fs.writeFile(easyarr('secrets.json'), '');
-      await expect(runInit(cfg, log)).rejects.toThrow('newer EasyArr');
+      const app = await read('sonarr/config.xml');
+      // It must not fail: the dashboard only starts after init, and tells the user to update (D-121).
+      expect((await runInit(cfg, log)).changes).toEqual([]);
+      expect(await read('sonarr/config.xml')).toBe(app);
       expect(await read('easyarr/state.json')).toBe(newer);
       expect(await read('easyarr/secrets.json')).toBe('');
     });

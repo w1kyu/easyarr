@@ -68,6 +68,12 @@ automatic backup. Your movies, shows and apps are still there.
 If the setup opens instead and says that EasyArr lost some of its own settings, there was no
 automatic backup. Answer the questions again, with the same username and password as before.
 
+### "Update EasyArr to continue"
+
+Your settings were saved by a newer version of EasyArr than the one that is installed now. The
+installed version can't read them, so it changes nothing. Install the update for EasyArr from the
+Umbrel App Store. If you don't see an update, look again later.
+
 ### "Storage is almost full"
 
 Your Umbrel's disk has less than 10 % free. Delete movies or shows you've watched (in Jellyfin, or

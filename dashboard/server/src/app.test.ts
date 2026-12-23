@@ -33,6 +33,25 @@ describe('http app', () => {
     expect(res.json()).toEqual({ status: 'ok', name: 'EasyArr', version: '1.2.3' });
   });
 
+  it('with settings from a newer EasyArr it says so and refuses the API, also writes', async () => {
+    const stateDir = path.join(webDir, 'state-newer');
+    const app = await buildApp({
+      config: { version: '1.2.3', webDir, licensesDir: '/none', stateDir, dataDir: webDir },
+      newerFiles: true,
+    });
+    const health = await app.inject({ method: 'GET', url: '/api/health' });
+    expect(health.json()).toMatchObject({ status: 'ok', newerFiles: true });
+    for (const res of [
+      await app.inject({ method: 'GET', url: '/api/wizard' }),
+      await app.inject({ method: 'PUT', url: '/api/ui', payload: { mode: 'advanced' } }),
+    ]) {
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({ error: 'newer_version' });
+    }
+    await expect(fs.stat(stateDir)).rejects.toThrow('ENOENT');
+    expect((await app.inject({ method: 'GET', url: '/' })).statusCode).toBe(200);
+  });
+
   it('serves the SPA for client routes but 404s unknown API routes', async () => {
     const app = await make();
     const page = await app.inject({ method: 'GET', url: '/settings/backup' });

@@ -1,14 +1,16 @@
 import { APP_NAME } from '@easyarr/shared';
 import { useQuery } from '@tanstack/react-query';
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, Outlet } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
+import { GlassPanel } from '~/components/glass-panel';
 import { Logo } from '~/components/logo';
 import { Wallpaper } from '~/components/wallpaper';
 import { api } from '~/lib/api';
 
 export function Layout() {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
   const health = useQuery({ queryKey: ['health'], queryFn: api.health, staleTime: 60_000 });
   return (
     <div className="relative flex min-h-dvh flex-col text-white">
@@ -37,7 +39,19 @@ export function Layout() {
         </Link>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-10 md:px-8">
-        <Outlet />
+        {health.data?.newerFiles && !pathname.startsWith('/help') ? (
+          <GlassPanel role="alert" className="flex gap-3" data-testid="newer-files">
+            <TriangleAlert className="size-5 shrink-0 text-amber-300" aria-hidden />
+            <div>
+              <h2 className="text-14 font-semibold">{t('app.newerFiles.title')}</h2>
+              <p className="text-13 leading-relaxed text-white/75">
+                {t('app.newerFiles.body', { version: health.data.version })}
+              </p>
+            </div>
+          </GlassPanel>
+        ) : (
+          <Outlet />
+        )}
       </main>
       <footer className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-6 text-12 text-white/40 md:px-8">
         {health.data && <span>{t('footer.version', { version: health.data.version })}</span>}

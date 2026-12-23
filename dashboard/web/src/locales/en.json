@@ -4,6 +4,8 @@
   "clipboard.copied": "Copied",
   "app.tagline": "Your media, wired up for you",
   "app.home": "Go to the {{name}} home screen",
+  "app.newerFiles.title": "Update EasyArr to continue",
+  "app.newerFiles.body": "A newer version of EasyArr saved your settings. The installed version ({{version}}) can't read them, so EasyArr stopped here and changed nothing. Install the update for EasyArr from the Umbrel App Store. If you don't see an update, look again later. Your movies, shows and apps are still there.",
   "home.title": "EasyArr is ready",
   "home.body": "Request a movie or show on the request page. EasyArr finds it, downloads it through the VPN and puts it in Jellyfin — usually within minutes.",
   "home.services": "Included apps",

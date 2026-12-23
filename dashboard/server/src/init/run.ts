@@ -7,7 +7,7 @@ import { parse as parseYaml } from 'yaml';
 import type { InitConfig } from '../config.js';
 import { chownIfRoot, readFileIfExists, writeFileAtomic } from '../fs-util.js';
 import { registerSecrets } from '../logger.js';
-import { secretsStore } from '../state/index.js';
+import { NewerFileError, secretsStore, type Secrets } from '../state/index.js';
 import { IniFile } from './ini.js';
 import { loadOwnFiles } from './own-files.js';
 import { seedBazarrConfig } from './bazarr-config.js';
@@ -113,12 +113,22 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   const stateDir = path.join(cfg.appDataDir, 'easyarr');
   await ensureDir(stateDir, 0o700, own, changes, cfg.appDataDir);
   const authFile = path.join(cfg.appDataDir, 'vpn', 'auth', 'config.toml');
-  const secrets = await loadOwnFiles({
-    stateDir,
-    backupsDir: path.join(cfg.dataRoot, 'backups'),
-    gluetunKey: /^apikey = "([a-f0-9]{32})"$/m.exec((await readFileIfExists(authFile)) ?? '')?.[1],
-    changes,
-  });
+  let secrets: Secrets;
+  try {
+    secrets = await loadOwnFiles({
+      stateDir,
+      backupsDir: path.join(cfg.dataRoot, 'backups'),
+      gluetunKey: /^apikey = "([a-f0-9]{32})"$/m.exec(
+        (await readFileIfExists(authFile)) ?? '',
+      )?.[1],
+      changes,
+    });
+  } catch (err) {
+    if (!(err instanceof NewerFileError)) throw err;
+    // The dashboard only starts after init succeeds, and only it can tell the user to update (D-121).
+    log.error(`init changed no settings: ${err.message}`);
+    return { changes };
+  }
   const apiKeys = { ...secrets.apiKeys };
 
   // 3. Servarr apps: config.xml with our owned keys + an API key we know.
