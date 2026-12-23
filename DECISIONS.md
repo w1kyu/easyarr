@@ -681,3 +681,8 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** "Repair connections" and a restore start Prowlarr's forced indexer sync and then a normal one.
 **Why:** Real stack test: since D-126, Repair saves Prowlarr's applications. Each save starts a sync in the background, and the forced sync ran at the same time. Prowlarr 2.7.0 fills cached fields that both syncs share, so one search site's address landed in another site's entry: 6 of 12 repairs left a wrong entry in Sonarr, and that site was not searched until Prowlarr's next sync, up to 6 hours later. With the second sync: 0 of 24.
 **Alternatives:** Wait for the background sync (Prowlarr does not show it). Save the applications only when the key is wrong (the key is hidden, and the fault would stay for the owners who need the repair).
+
+### D-130 — A restore keeps this device's notes about the apps that are not in a backup (2026-12-23)
+**Decision:** What EasyArr noted about qBittorrent, SABnzbd, Bazarr, Seerr and Cleanuparr (made resources, settings already applied, "history lost") stays as it is on this device. Before, only the resources of Bazarr and SABnzbd stayed. This changes one part of D-070: "the others are wired as new" is now true only on a device where they are new.
+**Why:** Real stack test: a restore on the same device reset the owner's ratio limit in qBittorrent (5 → 2) and switched Cleanuparr's queue cleaner on again. These apps are never replaced by a restore, but the wiring took them for new.
+**Trade-off:** A category or connection that the user deleted there stays deleted after a restore. "Repair connections" puts it back.

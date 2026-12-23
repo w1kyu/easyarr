@@ -552,7 +552,7 @@ describe('restoring', () => {
     expect((await stateStore(b).load()).value).toMatchObject({ backups, requestRetries });
   });
 
-  it("keeps what EasyArr noted about this device's Bazarr and SABnzbd, which a restore never replaces", async () => {
+  it('keeps what EasyArr noted about the apps that are never in a backup (D-130)', async () => {
     const file = await backupFromA();
     const b = path.join(root, 'b');
     await finishedInstall(b);
@@ -576,14 +576,25 @@ describe('restoring', () => {
       target: 'news.example.com',
       fingerprint: 'abc',
     };
-    await stateStore(b).save({ ...here, wiring: { ...here.wiring, ledger: [profile, server] } });
+    const applied = ['qbittorrent.preferences', 'sonarr.rename', 'cleanuparr.queueCleaner'];
+    await stateStore(b).save({
+      ...here,
+      wiring: { ledger: [profile, server], applied, historyLost: true, lastRun: null },
+    });
     const { svc, native } = service(b);
     native.failRestore.add('jellyfin'); // the fallback prunes the ledger a second time
     await svc.saveUpload(file);
     await (
       await svc.prepareRestore({ kind: 'upload' }, undefined)
     )(() => undefined);
-    const { ledger } = (await stateStore(b).load()).value.wiring;
+    const { ledger, applied: after, historyLost } = (await stateStore(b).load()).value.wiring;
+    // Without these, the wiring writes its defaults over the user's qBittorrent and Cleanuparr.
+    expect(after).toEqual([
+      'sonarr.hardlinks',
+      'qbittorrent.preferences',
+      'cleanuparr.queueCleaner',
+    ]);
+    expect(historyLost).toBe(true);
     expect(ledger.map((e) => e.key)).toEqual([
       'sonarr.rootfolder',
       'bazarr.languageprofile',
