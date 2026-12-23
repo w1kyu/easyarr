@@ -102,11 +102,19 @@ export class SabnzbdApi {
   }
 
   async categories(): Promise<z.infer<typeof categorySchema>[]> {
-    const r = await this.call(
-      { mode: 'get_config', section: 'categories' },
-      // No [categories] section in the INI yet (fresh install) → {"config":{}}.
-      z.object({ config: z.object({ categories: z.array(categorySchema).optional() }) }),
-    );
+    const read = () =>
+      this.call(
+        { mode: 'get_config', section: 'categories' },
+        // No [categories] section in the INI yet (fresh install) → {"config":{}}.
+        z.object({ config: z.object({ categories: z.array(categorySchema).optional() }) }),
+      );
+    let r = await read();
+    if (!r.config.categories) {
+      // SABnzbd adds its own suggestions (tv, movies, … without a folder) the first time it lists
+      // categories, over one that is already there. Let it do that before EasyArr sets any.
+      await this.call({ mode: 'get_cats' }, z.unknown());
+      r = await read();
+    }
     return r.config.categories ?? [];
   }
 
@@ -166,19 +174,8 @@ export class SabnzbdApi {
     return { ok: r.value.result, message: r.value.message };
   }
 
-  /** Creates or updates a category; `dir` is relative to complete_dir. */
+  /** Creates a category, or sets only the folder of one; `dir` is relative to complete_dir. */
   async setCategory(name: string, dir: string): Promise<void> {
-    await this.call(
-      {
-        mode: 'set_config',
-        section: 'categories',
-        name,
-        dir,
-        pp: '',
-        script: 'Default',
-        priority: '-100',
-      },
-      z.unknown(),
-    );
+    await this.call({ mode: 'set_config', section: 'categories', name, dir }, z.unknown());
   }
 }

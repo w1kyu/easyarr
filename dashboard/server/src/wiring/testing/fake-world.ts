@@ -712,11 +712,20 @@ export class World {
     if (mode === 'warnings') return [200, { warnings: this.sab.warnings }];
     if (mode === 'get_config' && q.get('section') === 'servers')
       return [200, { config: this.sab.servers.length ? { servers: this.sab.servers } : {} }];
-    if (mode === 'get_config') {
-      return [
-        200,
-        { config: this.sab.categories.length ? { categories: this.sab.categories } : {} },
-      ];
+    if (mode === 'get_cats' || mode === 'get_config') {
+      // get_config of a missing section adds nothing (config.py get_dconfig).
+      if (mode === 'get_config' && !this.sab.categories.length) return [200, { config: {} }];
+      // config.py get_categories: the first listing adds SABnzbd's suggestions, over existing ones.
+      if (!this.sab.categories.some((c) => c['name'] === '*')) {
+        const suggested = ['*', 'movies', 'tv', 'audio', 'software'];
+        this.sab.categories = [
+          ...suggested.map((name) => ({ name, dir: '' })),
+          ...this.sab.categories.filter((c) => !suggested.includes(c['name'] as string)),
+        ];
+      }
+      return mode === 'get_cats'
+        ? [200, { categories: this.sab.categories.map((c) => c['name']) }]
+        : [200, { config: { categories: this.sab.categories } }];
     }
     if (mode === 'config' && q.get('name') === 'test_server') {
       if (q.get('host') !== FAKE_USENET_HOST)

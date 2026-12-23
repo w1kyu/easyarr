@@ -189,13 +189,14 @@ export function buildSteps(deps: StepDeps): {
     async run(ctx) {
       const s = await sab();
       for (const l of libsFor(ctx.plan)) {
-        const has = async () => (await s.categories()).some((c) => c.name === l.category);
+        const category = async () => (await s.categories()).find((c) => c.name === l.category);
         await ctx.resource({
           key: `sabnzbd.category.${l.category}`,
           kind: 'category',
           name: l.category,
-          exists: async () => has(),
-          find: async () => ((await has()) ? l.category : null),
+          exists: async () => (await category()) !== undefined,
+          // SABnzbd's own suggestions have no folder: those still need EasyArr's.
+          find: async () => ((await category())?.dir ? l.category : null),
           create: async () => {
             await s.setCategory(l.category, l.category);
             return l.category;
