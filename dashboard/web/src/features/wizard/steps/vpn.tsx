@@ -1,6 +1,6 @@
 import type { VpnTestView } from '@easyarr/shared';
 import { ShieldAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpErrorAlert } from '~/features/support/ai-help';
 import { WhatsThis } from '~/features/docs/whats-this';
@@ -30,6 +30,8 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
   // undefined = nothing tested in this visit yet → fall back to the saved test result.
   const [tested, setTested] = useState<VpnTestView | null | undefined>(undefined);
   const [confirmSkip, setConfirmSkip] = useState(false);
+  // The wizard's own button opens this question, so the dialog can't know it as its trigger.
+  const opener = useRef<HTMLElement | null>(null);
   const last = tested === undefined ? (config.data?.config?.lastTest ?? null) : tested;
   const passed = last?.ok === true;
 
@@ -41,7 +43,10 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
         onSubmit={(e) => {
           e.preventDefault();
           if (passed) save.mutate({ mode: 'configured' }, { onSuccess: onSaved });
-          else setConfirmSkip(true);
+          else {
+            opener.current = (e.nativeEvent as SubmitEvent).submitter;
+            setConfirmSkip(true);
+          }
         }}
         className="flex flex-col gap-3"
       >
@@ -66,7 +71,12 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
       </form>
 
       <AlertDialog open={confirmSkip} onOpenChange={setConfirmSkip}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            opener.current?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('wizard.vpn.skipTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('wizard.vpn.skipBody')}</AlertDialogDescription>

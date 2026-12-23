@@ -2,7 +2,7 @@ import { CircleHelp } from 'lucide-react';
 import { lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LazyBoundary } from '~/components/lazy-boundary';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DialogCloseButton } from '@/components/ui/dialog-close-button';
 import { cn } from '@/lib/utils';
 import { splitDocRef } from './docs';
@@ -27,13 +27,14 @@ export function WhatsThis({
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState(() => splitDocRef(slug));
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setCurrent(splitDocRef(slug));
-          setOpen(true);
-        }}
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (o) setCurrent(splitDocRef(slug));
+        setOpen(o);
+      }}
+    >
+      <DialogTrigger
         className={cn(
           'inline-flex items-center gap-1 rounded-full text-13 text-white/60 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:ring-3 focus-visible:ring-white/20 focus-visible:outline-hidden',
           className,
@@ -41,20 +42,18 @@ export function WhatsThis({
       >
         <CircleHelp className="size-3.5" aria-hidden />
         {label ?? t('docs.whatsThis')}
-      </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[calc(100dvh-40px)] overflow-y-auto sm:max-w-[640px]">
-          <DialogTitle className="sr-only">{t('docs.title')}</DialogTitle>
-          <DialogCloseButton className="absolute top-3 right-3 z-10" />
-          <LazyBoundary>
-            <DocView
-              slug={current.slug}
-              anchor={current.anchor}
-              onNavigate={(s, a) => setCurrent({ slug: s, anchor: a ?? null })}
-            />
-          </LazyBoundary>
-        </DialogContent>
-      </Dialog>
-    </>
+      </DialogTrigger>
+      <DialogContent className="max-h-[calc(100dvh-40px)] overflow-y-auto sm:max-w-[640px]">
+        <DialogTitle className="sr-only">{t('docs.title')}</DialogTitle>
+        <DialogCloseButton className="absolute top-3 right-3 z-10" />
+        <LazyBoundary>
+          <DocView
+            slug={current.slug}
+            anchor={current.anchor}
+            onNavigate={(s, a) => setCurrent({ slug: s, anchor: a ?? null })}
+          />
+        </LazyBoundary>
+      </DialogContent>
+    </Dialog>
   );
 }

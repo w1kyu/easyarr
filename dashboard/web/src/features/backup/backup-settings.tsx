@@ -1,7 +1,7 @@
 import type { BackupFileView, BackupSettings, BackupSettingsView } from '@easyarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, FolderOpen, History, Lock, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Field } from '~/components/field';
@@ -18,6 +18,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -199,6 +200,7 @@ const errorCode = (err: unknown) => (err instanceof ApiError ? err.code : 'gener
 function AutomaticBackups({ view }: { view: BackupSettingsView }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
+  const heading = useRef<HTMLHeadingElement>(null);
   const save = useMutation({
     mutationFn: backupApi.saveSettings,
     onSuccess: (data) => client.setQueryData(BACKUP_KEY, data),
@@ -219,7 +221,9 @@ function AutomaticBackups({ view }: { view: BackupSettingsView }) {
     );
   return (
     <div className="flex flex-col gap-3 border-t border-white/8 pt-4" data-testid="backup-auto">
-      <h3 className="text-15 font-semibold">{t('backup.auto.title')}</h3>
+      <h3 ref={heading} tabIndex={-1} className="text-15 font-semibold outline-none">
+        {t('backup.auto.title')}
+      </h3>
       <label className="flex cursor-pointer items-center justify-between gap-4 md:max-w-xl">
         <span className="text-14 font-medium">{t('backup.auto.enabled')}</span>
         <Switch
@@ -274,18 +278,28 @@ function AutomaticBackups({ view }: { view: BackupSettingsView }) {
         />
       )}
       {save.isError && <ErrorAlert description={t('backup.auto.saveFailed')} />}
-      <FileList files={view.files} />
+      <FileList files={view.files} heading={heading} />
     </div>
   );
 }
 
-function FileList({ files }: { files: BackupFileView[] }) {
+function FileList({
+  files,
+  heading,
+}: {
+  files: BackupFileView[];
+  heading: RefObject<HTMLHeadingElement | null>;
+}) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const [toDelete, setToDelete] = useState<string | null>(null);
   const remove = useMutation({
     mutationFn: backupApi.deleteFile,
-    onSettled: () => void client.invalidateQueries({ queryKey: BACKUP_KEY }),
+    onSettled: async (_data, error) => {
+      await client.invalidateQueries({ queryKey: BACKUP_KEY });
+      // The button that had the focus is gone with its row.
+      if (!error) heading.current?.focus();
+    },
   });
   if (files.length === 0) {
     return <p className="text-13 text-white/50">{t('backup.files.none')}</p>;
@@ -318,40 +332,42 @@ function FileList({ files }: { files: BackupFileView[] }) {
               <History className="size-3.5" aria-hidden />
               {t('backup.files.restore')}
             </Link>
-            <Button
-              size="sm"
-              onClick={() => setToDelete(f.name)}
-              aria-label={t('backup.files.deleteOne', { name: f.name })}
+            {/* With its own trigger: closing the question puts the focus back on this button. */}
+            <AlertDialog
+              open={toDelete === f.name}
+              onOpenChange={(o) => setToDelete(o ? f.name : null)}
             >
-              <Trash2 className="size-3.5" aria-hidden />
-              {t('backup.files.delete')}
-            </Button>
+              <AlertDialogTrigger asChild>
+                <Button size="sm" aria-label={t('backup.files.deleteOne', { name: f.name })}>
+                  <Trash2 className="size-3.5" aria-hidden />
+                  {t('backup.files.delete')}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t('backup.files.deleteTitle')}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t('backup.files.deleteBody', { name: f.name })}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogAction
+                    variant="destructive"
+                    onClick={() => {
+                      remove.mutate(f.name);
+                      setToDelete(null);
+                    }}
+                  >
+                    {t('backup.files.deleteConfirm')}
+                  </AlertDialogAction>
+                  <AlertDialogCancel>{t('backup.files.cancel')}</AlertDialogCancel>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </li>
         ))}
       </ul>
       {remove.isError && <ErrorAlert description={t('backup.files.deleteFailed')} />}
-      <AlertDialog open={toDelete !== null} onOpenChange={(o) => !o && setToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('backup.files.deleteTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('backup.files.deleteBody', { name: toDelete ?? '' })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (toDelete) remove.mutate(toDelete);
-                setToDelete(null);
-              }}
-            >
-              {t('backup.files.deleteConfirm')}
-            </AlertDialogAction>
-            <AlertDialogCancel>{t('backup.files.cancel')}</AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BookOpen, CircleCheck, ExternalLink, RefreshCw, TriangleAlert } from 'lucide-react';
-import { lazy, useState } from 'react';
+import { lazy, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LazyBoundary } from '~/components/lazy-boundary';
 import { api, ApiError } from '~/lib/api';
@@ -44,6 +44,8 @@ export function IndexersStep({ formId, onSaved, inSettings = false }: StepFormPr
   const errorText = useSaveErrorText();
   const [showGuide, setShowGuide] = useState(false);
   const [confirmLater, setConfirmLater] = useState(false);
+  // The wizard's own button opens this question, so the dialog can't know it as its trigger.
+  const opener = useRef<HTMLElement | null>(null);
   const status = useProwlarrIndexers();
   const check = useMutation({
     mutationFn: async () => (await status.refetch()).data,
@@ -86,7 +88,10 @@ export function IndexersStep({ formId, onSaved, inSettings = false }: StepFormPr
           onSubmit={(e) => {
             e.preventDefault();
             if (count > 0) save.mutate({ mode: 'added' }, { onSuccess: onSaved });
-            else setConfirmLater(true);
+            else {
+              opener.current = (e.nativeEvent as SubmitEvent).submitter;
+              setConfirmLater(true);
+            }
           }}
         >
           <ol className="flex flex-col gap-3 text-14 leading-relaxed text-white/80">
@@ -162,7 +167,12 @@ export function IndexersStep({ formId, onSaved, inSettings = false }: StepFormPr
       </div>
 
       <AlertDialog open={confirmLater} onOpenChange={setConfirmLater}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            opener.current?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('indexers.laterTitle')}</AlertDialogTitle>
             <AlertDialogDescription>{t('indexers.laterBody')}</AlertDialogDescription>

@@ -39,6 +39,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Loading } from '@/components/ui/loading';
@@ -298,14 +299,27 @@ export function RestorePage() {
                   <WarningAlert icon={TriangleAlert} description={t('backup.restore.unfinished')} />
                 )}
                 <WarningAlert icon={TriangleAlert} description={t('backup.restore.replaces')} />
-                <Button
-                  variant="primary"
-                  size="md"
-                  className="self-start"
-                  onClick={() => setConfirm(true)}
-                >
-                  {t('backup.restore.start')}
-                </Button>
+                <AlertDialog open={confirm} onOpenChange={setConfirm}>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="primary" size="md" className="self-start">
+                      {t('backup.restore.start')}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>{t('backup.restore.confirmTitle')}</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {t('backup.restore.confirmBody')}
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogAction onClick={() => void start()}>
+                        {t('backup.restore.confirm')}
+                      </AlertDialogAction>
+                      <AlertDialogCancel>{t('backup.restore.cancel')}</AlertDialogCancel>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </section>
             )}
           </>
@@ -396,21 +410,6 @@ export function RestorePage() {
           </section>
         )}
       </GlassPanel>
-
-      <AlertDialog open={confirm} onOpenChange={setConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('backup.restore.confirmTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('backup.restore.confirmBody')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction onClick={() => void start()}>
-              {t('backup.restore.confirm')}
-            </AlertDialogAction>
-            <AlertDialogCancel>{t('backup.restore.cancel')}</AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

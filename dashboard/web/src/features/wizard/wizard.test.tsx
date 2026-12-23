@@ -207,6 +207,14 @@ afterEach(() => {
 
 const next = () => fireEvent.click(screen.getByRole('button', { name: /^Next/ }));
 
+/** Closes the open question with its "no" button: the focus must be back on `opener`. */
+async function closesTo(opener: string | RegExp, no: string) {
+  fireEvent.click(await screen.findByRole('button', { name: no }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const button = screen.getByRole('button', { name: opener });
+  await waitFor(() => expect(document.activeElement).toBe(button));
+}
+
 describe('setup wizard', () => {
   it('walks through steps 1–5 and saves each one (VPN skipped)', async () => {
     const router = renderAt('/setup');
@@ -239,6 +247,9 @@ describe('setup wizard', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Skip for now/ }));
     await screen.findByRole('dialog');
     expect(server.posts.map((p) => p.step)).not.toContain('vpn');
+    await closesTo(/Skip for now/, 'Set up a VPN now');
+    fireEvent.click(screen.getByRole('button', { name: /Skip for now/ }));
+    await screen.findByRole('dialog');
     fireEvent.click(screen.getByRole('button', { name: /Skip — I'll set it up later/ }));
 
     // Usenet was chosen: step 6 comes next (8 steps now: no torrent indexer step).
@@ -517,7 +528,7 @@ describe('setup wizard', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Do this later/ }));
     expect(await screen.findByText('Add search sites later?')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Add them now' }));
+    await closesTo(/Do this later/, 'Add them now');
 
     server.db.prowlarrCount = 2;
     fireEvent.click(screen.getByRole('button', { name: /Check again/ }));
@@ -650,6 +661,8 @@ describe('setup wizard', () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('ai-help-dialog')).toBeNull());
 
+    fireEvent.click(screen.getByRole('button', { name: 'Finish anyway' }));
+    await closesTo('Finish anyway', 'Stay and fix it');
     fireEvent.click(screen.getByRole('button', { name: 'Finish anyway' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Finish anyway', hidden: false }));
     await waitFor(() =>

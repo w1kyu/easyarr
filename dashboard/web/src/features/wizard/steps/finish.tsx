@@ -21,6 +21,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -106,9 +107,30 @@ export function FinishStep({ formId, view, onSaved }: StepFormProps) {
                 <RotateCcw className="size-3.5" aria-hidden /> {t('finish.retry')}
               </Button>
               <AiHelpButton context={{ area: 'finish' }} error={failedText(run.rows, t)} />
-              <Button type="button" size="sm" onClick={() => setConfirmAnyway(true)}>
-                {t('finish.anyway')}
-              </Button>
+              <AlertDialog open={confirmAnyway} onOpenChange={setConfirmAnyway}>
+                <AlertDialogTrigger asChild>
+                  <Button type="button" size="sm">
+                    {t('finish.anyway')}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{t('finish.anywayTitle')}</AlertDialogTitle>
+                    <AlertDialogDescription>{t('finish.anywayBody')}</AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogAction
+                      onClick={() => {
+                        setConfirmAnyway(false);
+                        finish('problems');
+                      }}
+                    >
+                      {t('finish.anywayConfirm')}
+                    </AlertDialogAction>
+                    <AlertDialogCancel>{t('finish.anywayCancel')}</AlertDialogCancel>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </div>
           </div>
         )}
@@ -131,26 +153,6 @@ export function FinishStep({ formId, view, onSaved }: StepFormProps) {
           />
         )}
       </form>
-
-      <AlertDialog open={confirmAnyway} onOpenChange={setConfirmAnyway}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('finish.anywayTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('finish.anywayBody')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction
-              onClick={() => {
-                setConfirmAnyway(false);
-                finish('problems');
-              }}
-            >
-              {t('finish.anywayConfirm')}
-            </AlertDialogAction>
-            <AlertDialogCancel>{t('finish.anywayCancel')}</AlertDialogCancel>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
