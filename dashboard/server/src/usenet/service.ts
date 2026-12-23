@@ -125,11 +125,14 @@ export class UsenetService {
     return { ok: false, reason, detail };
   }
 
+  /** SABnzbd or Prowlarr itself failed: say so under the button instead of an HTTP 500. */
   private async serviceDown(err: unknown): Promise<UsenetTestResult> {
-    if (err instanceof ServiceError && (err.code === 'unreachable' || err.code === 'starting')) {
+    if (!(err instanceof ServiceError)) throw err;
+    if (err.code === 'unreachable' || err.code === 'starting') {
       return { ok: false, reason: 'serviceDown' };
     }
-    throw err;
+    const detail = [err.message, ...(err.details ?? [])].join(' — ');
+    return this.explain(err.code === 'timeout' ? 'timeout' : 'failed', detail);
   }
 
   async testServer(body: unknown): Promise<UsenetTestResult> {

@@ -103,6 +103,24 @@ describe('Usenet "Test" buttons', () => {
     });
   });
 
+  it('a slow or failing SABnzbd/Prowlarr is a test result, not a server error', async () => {
+    const u = service();
+    const typed = { ...indexer, apiKey: FAKE_INDEXER_KEY };
+    world.timeoutAfter = 'POST prowlarr/apps/prowlarr/api/v1/indexer/test';
+    expect(await u.testIndexer(typed)).toMatchObject({ ok: false, reason: 'timeout' });
+    world.timeoutAfter = 'POST sabnzbd/api';
+    expect(await u.testServer({ ...server, id: 'news' })).toMatchObject({
+      ok: false,
+      reason: 'timeout',
+    });
+    world.fetch = async () => Response.json({ message: 'database is locked' }, { status: 500 });
+    expect(await service().testIndexer(typed)).toMatchObject({
+      ok: false,
+      reason: 'failed',
+      detail: expect.stringMatching(/HTTP 500 — database is locked$/) as string,
+    });
+  });
+
   it('a stopped SABnzbd/Prowlarr is "serviceDown", bad input is a 400', async () => {
     const u = new UsenetService({
       stateDir: dir,
