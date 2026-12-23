@@ -400,6 +400,15 @@ describe('init', () => {
       expect(state.recovered).toBeUndefined();
     });
 
+    it('makes files with wrong permissions readable again', async () => {
+      const good = await finished();
+      for (const name of ['state.json', 'secrets.json']) await fs.chmod(easyarr(name), 0o000);
+      expect((await runInit(cfg, log)).changes).toEqual([]);
+      expect(await read('easyarr/state.json')).toBe(good.state);
+      expect(await read('easyarr/secrets.json')).toBe(good.secrets);
+      expect((await fs.stat(easyarr('secrets.json'))).mode & 0o777).toBe(0o600);
+    });
+
     it('leaves files from a newer EasyArr alone', async () => {
       const good = await finished();
       await backup(2, good);
