@@ -239,7 +239,8 @@ const WG_KEY = /(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=(?![A-Za-z
 const OBFUSCATED = /(?<=^|[\s(:=])[^\s.()]{1,3}\.\.\.[^\s.()]{1,3}(?=$|[\s),])/gm;
 /** Servarr/SABnzbd/Jellyfin API keys and tokens: 32+ hex digits (not image digests). */
 const HEX_KEY = /(?<![0-9a-f:])(?<!sha256:)(?<!sha1:)[0-9a-f]{32,}(?![0-9a-f])/gi;
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+/** The part before the @ has a limit (64 by RFC 5321): without it, a long line of base64 takes seconds. */
+const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 /** Host part of a URL. */
 const URL_HOST =
   /\b((?:https?|wss?|ftps?|nntps?|udp|tcp):\/\/(?:[^\s/@?#'"<>]*@)?)([A-Za-z0-9.-]+)(?=[:/?#\s"'<>)\]]|$)/gi;
