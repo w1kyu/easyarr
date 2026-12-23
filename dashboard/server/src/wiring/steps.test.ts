@@ -496,14 +496,15 @@ describe('wiring steps', () => {
 
   it('"repair" makes Prowlarr rewrite the search sites in the apps (D-096)', async () => {
     const { world: w, run } = setup();
-    const forced = () =>
-      w.arr.prowlarr.commands.items.filter(
-        (c) => c['name'] === 'ApplicationIndexerSync' && c['forceSync'] === true,
-      ).length;
+    const syncs = () =>
+      w.arr.prowlarr.commands.items
+        .filter((c) => c['name'] === 'ApplicationIndexerSync')
+        .map((c) => c['forceSync']);
     await run();
-    expect(forced()).toBe(0);
+    expect(syncs()).toEqual([]);
     expect((await run('repair')).ok).toBe(true);
-    expect(forced()).toBe(1);
+    // The normal sync after it corrects entries that two syncs at a time mixed up (D-129).
+    expect(syncs()).toEqual([true, false]);
   });
 
   it('"repair" gives the other apps the keys that were reset in Sonarr and SABnzbd (D-126)', async () => {

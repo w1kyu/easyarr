@@ -676,3 +676,8 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** `loginWithJellyfin` reads the answer to its end before it returns the session cookie.
 **Why:** Real stack test: Seerr (express-session) sends the headers and most of the body first, then saves the session, then sends the last byte. EasyArr took the cookie from the headers and sent the next request at once. Seerr v3.5.1 refused 20 of 25 such sessions with 403, and 0 of 25 when the answer was read first. On a first setup the sign-in is tried again (up to 37 s), so it only took longer. When only the stored Seerr key was lost, there is no second try and the step failed.
 **Trade-off:** The second tries of the first setup stay for now. They can go when CI logs no longer show "Seerr refused the session".
+
+### D-129 — After a forced Prowlarr sync, one normal sync (2026-12-23)
+**Decision:** "Repair connections" and a restore start Prowlarr's forced indexer sync and then a normal one.
+**Why:** Real stack test: since D-126, Repair saves Prowlarr's applications. Each save starts a sync in the background, and the forced sync ran at the same time. Prowlarr 2.7.0 fills cached fields that both syncs share, so one search site's address landed in another site's entry: 6 of 12 repairs left a wrong entry in Sonarr, and that site was not searched until Prowlarr's next sync, up to 6 hours later. With the second sync: 0 of 24.
+**Alternatives:** Wait for the background sync (Prowlarr does not show it). Save the applications only when the key is wrong (the key is hidden, and the fault would stay for the owners who need the repair).

@@ -255,26 +255,32 @@ export async function fixConnectionKeys(
  * Prowlarr compares indexers without their (masked) key, so a normal sync changes nothing; a
  * forced `ApplicationIndexerSync` writes every indexer again (D-091, Prowlarr v2.7.0
  * Applications/Sonarr/Sonarr.cs `UpdateIndexer`: `!Equals(remote) || forceSync`).
+ *
+ * Then one normal sync: saving an application starts a sync of its own in the background, and two
+ * syncs at a time can write one site's address into another site's entry (they share the cached
+ * fields in `BuildSonarrIndexer`). The normal sync compares every entry and corrects it (D-129).
  */
 export async function forceProwlarrSync(prowlarr: ServarrClient, waits: Waits = {}): Promise<void> {
-  const cmd = await prowlarr.post(
-    '/command',
-    { name: 'ApplicationIndexerSync', forceSync: true },
-    commandSchema,
-  );
-  await until(
-    'the indexer sync to finish',
-    prowlarr.app,
-    async () => {
-      const s = await prowlarr.get(`/command/${cmd.id}`, commandSchema);
-      if (s.status === 'completed') return true;
-      if (['failed', 'aborted', 'cancelled', 'orphaned'].includes(s.status)) {
-        throw new ServiceError(prowlarr.app, 'rejected', `indexer sync ${s.status}`);
-      }
-      return undefined;
-    },
-    waits,
-  );
+  for (const forceSync of [true, false]) {
+    const cmd = await prowlarr.post(
+      '/command',
+      { name: 'ApplicationIndexerSync', forceSync },
+      commandSchema,
+    );
+    await until(
+      'the indexer sync to finish',
+      prowlarr.app,
+      async () => {
+        const s = await prowlarr.get(`/command/${cmd.id}`, commandSchema);
+        if (s.status === 'completed') return true;
+        if (['failed', 'aborted', 'cancelled', 'orphaned'].includes(s.status)) {
+          throw new ServiceError(prowlarr.app, 'rejected', `indexer sync ${s.status}`);
+        }
+        return undefined;
+      },
+      waits,
+    );
+  }
 }
 
 /** Jellyfin's built-in backup, handed over through its backups folder (mounted into the dashboard). */
