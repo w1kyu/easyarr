@@ -1,12 +1,12 @@
 import type { StuckAction, StuckItem } from '@easyarr/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { BellRing, Film, SearchX, Tv } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyButton } from '~/components/busy-button';
 import { GlassPanel } from '~/components/glass-panel';
 import { api } from '~/lib/api';
 import { ErrorAlert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { formatBytes } from './format';
 import { STATUS_QUERY_KEY } from './status-api';
@@ -17,6 +17,7 @@ import { STATUS_QUERY_KEY } from './status-api';
  */
 export function StuckList({ items }: { items: StuckItem[] }) {
   const { t } = useTranslation();
+  const heading = useRef<HTMLHeadingElement>(null);
   if (items.length === 0) return null;
   // Things waiting for the user (not EasyArr's own notes like "autoAccepted") drive the alarm look.
   const waiting = items.filter((i) => i.kind !== 'autoAccepted').length;
@@ -46,7 +47,12 @@ export function StuckList({ items }: { items: StuckItem[] }) {
           <BellRing className="relative size-5 text-amber-300" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 id="stuck-title" className="text-17 font-bold -tracking-2">
+          <h2
+            id="stuck-title"
+            ref={heading}
+            tabIndex={-1}
+            className="text-17 font-bold -tracking-2 outline-hidden"
+          >
             {t('stuck.title')}
             <span
               className="ms-2 inline-grid min-w-6 place-items-center rounded-full bg-amber-400 px-1.5 text-12 font-bold text-black"
@@ -60,7 +66,7 @@ export function StuckList({ items }: { items: StuckItem[] }) {
       </div>
       <GlassPanel className="flex flex-col divide-y divide-white/8 p-2">
         {items.map((item) => (
-          <StuckRow key={item.id} item={item} />
+          <StuckRow key={item.id} item={item} heading={heading} />
         ))}
       </GlassPanel>
     </section>
@@ -69,15 +75,23 @@ export function StuckList({ items }: { items: StuckItem[] }) {
 
 const PRIMARY: Partial<Record<StuckAction, true>> = { accept: true, retry: true, replace: true };
 
-function StuckRow({ item }: { item: StuckItem }) {
+function StuckRow({
+  item,
+  heading,
+}: {
+  item: StuckItem;
+  heading: RefObject<HTMLHeadingElement | null>;
+}) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [changed, setChanged] = useState(false);
   const act = useMutation({
     mutationFn: (action: StuckAction) => api.stuckAction(item.id, action),
-    onSuccess: (r) => {
+    onSuccess: async (r) => {
       setChanged(r.result === 'changed');
-      void client.invalidateQueries({ queryKey: STATUS_QUERY_KEY });
+      await client.invalidateQueries({ queryKey: STATUS_QUERY_KEY });
+      // The button that had the focus is gone with its row.
+      if (r.result !== 'changed') heading.current?.focus();
     },
   });
   const offer = item.offer;
@@ -130,11 +144,11 @@ function StuckRow({ item }: { item: StuckItem }) {
       </div>
       <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
         {item.actions.map((action) => (
-          <Button
+          <BusyButton
             key={action}
             size="sm"
             variant={PRIMARY[action] ? 'primary' : 'default'}
-            disabled={act.isPending}
+            busy={act.isPending}
             onClick={() => act.mutate(action)}
           >
             {t(
@@ -145,7 +159,7 @@ function StuckRow({ item }: { item: StuckItem }) {
                 : `stuck.${item.kind}.action`,
               vars,
             )}
-          </Button>
+          </BusyButton>
         ))}
       </div>
     </div>

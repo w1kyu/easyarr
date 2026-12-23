@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CircleCheckBig, KeyRound, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyButton } from '~/components/busy-button';
 import { Field } from '~/components/field';
 import { PasswordStrengthMeter } from '~/components/password-strength';
 import {
@@ -13,7 +14,6 @@ import {
 } from '~/features/wizard/wizard-api';
 import { api, ApiError } from '~/lib/api';
 import { ErrorAlert, WarningAlert } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 
 const SERVICES = ['jellyfin', 'easyarr', 'jellyseerr'] as const;
 
@@ -133,16 +133,16 @@ export function ChangePassword({ username, pending }: { username: string; pendin
         <ErrorAlert description={errorText(change.error)} />
       )}
       <div role="status">{change.data && <Result result={change.data} />}</div>
-      <Button
+      <BusyButton
         type="submit"
         variant="primary"
         size="md"
-        disabled={change.isPending}
+        busy={change.isPending}
         className="w-full sm:ml-auto sm:w-auto"
       >
         <KeyRound className="size-3.5" aria-hidden />
         {t(change.isPending ? 'settings.account.changing' : 'settings.account.change')}
-      </Button>
+      </BusyButton>
     </form>
   );
 }

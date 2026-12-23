@@ -1,5 +1,5 @@
 import { SERVICES, type WizardView } from '@easyarr/shared';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
@@ -61,6 +61,7 @@ export function FinishStep({ formId, view, onSaved }: StepFormProps) {
   const run = useWiringRun();
   const current = usePhase();
   const [confirmAnyway, setConfirmAnyway] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   // A fresh visit always starts at the summary.
   useEffect(() => {
     setPhase('idle');
@@ -79,7 +80,9 @@ export function FinishStep({ formId, view, onSaved }: StepFormProps) {
     <>
       <form
         id={formId}
-        className="flex flex-col gap-5"
+        ref={form}
+        tabIndex={-1}
+        className="flex flex-col gap-5 outline-hidden"
         onSubmit={(e) => {
           e.preventDefault();
           if (current === 'running') return;
@@ -106,7 +109,15 @@ export function FinishStep({ formId, view, onSaved }: StepFormProps) {
                 : t('finish.failed')}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" onClick={() => void start()}>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  void start();
+                  // This button goes away while it runs.
+                  form.current?.focus();
+                }}
+              >
                 <RotateCcw className="size-3.5" aria-hidden /> {t('finish.retry')}
               </Button>
               <AiHelpButton context={{ area: 'finish' }} error={failedText(run.rows, t)} />

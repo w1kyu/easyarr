@@ -4,6 +4,7 @@ import { Download, FolderOpen, History, Lock, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { BusyButton } from '~/components/busy-button';
 import { Field } from '~/components/field';
 import { SelectField } from '~/components/select-field';
 import { WhatsThis } from '~/features/docs/whats-this';
@@ -176,10 +177,10 @@ function DownloadBackup() {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="primary" size="md" disabled={download.isPending}>
+        <BusyButton type="submit" variant="primary" size="md" busy={download.isPending}>
           <Download className="size-3.5" aria-hidden />
           {t(download.isPending ? 'backup.download.working' : 'backup.download.button')}
-        </Button>
+        </BusyButton>
         <div role="status">
           {download.isPending && (
             <span className="text-12 text-white/50">{t('backup.download.slow')}</span>
@@ -208,19 +209,18 @@ function AutomaticBackups({ view }: { view: BackupSettingsView }) {
   const client = useQueryClient();
   const heading = useRef<HTMLHeadingElement>(null);
   const save = useMutation({
-    mutationFn: backupApi.saveSettings,
+    mutationFn: (patch: Partial<Omit<BackupSettings, 'timeZone'>>) => {
+      const { enabled, hour, minute, keep } =
+        client.getQueryData<BackupSettingsView>(BACKUP_KEY) ?? view;
+      // The time means "your" 04:00: the browser's time zone is saved with every change.
+      const timeZone = browserTimeZone();
+      return backupApi.saveSettings({ enabled, hour, minute, keep, ...patch, timeZone });
+    },
+    // One after the other, each on top of the last answer: the controls stay usable while it saves,
+    // or they would lose the focus.
+    scope: { id: 'backup-settings' },
     onSuccess: (data) => client.setQueryData(BACKUP_KEY, data),
   });
-  const update = (patch: Partial<Omit<BackupSettings, 'timeZone'>>) =>
-    save.mutate({
-      enabled: view.enabled,
-      hour: view.hour,
-      minute: view.minute,
-      keep: view.keep,
-      ...patch,
-      // The time means "your" 04:00: the browser's time zone is saved with every change.
-      timeZone: browserTimeZone(),
-    });
   const time = (h: number, m: number) =>
     new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(
       new Date(2000, 0, 1, h, m),
@@ -234,8 +234,7 @@ function AutomaticBackups({ view }: { view: BackupSettingsView }) {
         <span className="text-14 font-medium">{t('backup.auto.enabled')}</span>
         <Switch
           checked={view.enabled}
-          disabled={save.isPending}
-          onCheckedChange={(enabled) => update({ enabled })}
+          onCheckedChange={(enabled) => save.mutate({ enabled })}
           aria-label={t('backup.auto.enabled')}
         />
       </label>
@@ -244,8 +243,7 @@ function AutomaticBackups({ view }: { view: BackupSettingsView }) {
           <SelectField
             label={t('backup.auto.time')}
             value={view.hour}
-            disabled={save.isPending}
-            onChange={(e) => update({ hour: Number(e.target.value), minute: 0 })}
+            onChange={(e) => save.mutate({ hour: Number(e.target.value), minute: 0 })}
             hint={t('backup.auto.timeZone', { zone: view.timeZone })}
           >
             {Array.from({ length: 24 }, (_, h) => (
@@ -257,8 +255,7 @@ function AutomaticBackups({ view }: { view: BackupSettingsView }) {
           <SelectField
             label={t('backup.auto.keep')}
             value={view.keep}
-            disabled={save.isPending}
-            onChange={(e) => update({ keep: Number(e.target.value) })}
+            onChange={(e) => save.mutate({ keep: Number(e.target.value) })}
           >
             {[...new Set([...KEEP_CHOICES, view.keep])]
               .sort((a, b) => a - b)

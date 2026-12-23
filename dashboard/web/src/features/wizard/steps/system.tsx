@@ -3,9 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck, CircleX, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyButton } from '~/components/busy-button';
 import { HelpErrorAlert } from '~/features/support/ai-help';
 import { api, ApiError } from '~/lib/api';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Loading } from '@/components/ui/loading';
 import { cn } from '@/lib/utils';
@@ -105,15 +105,15 @@ export function SystemStep({ formId, view, onSaved }: StepFormProps) {
           </ul>
         </>
       )}
-      <Button
+      <BusyButton
         size="sm"
         className="self-start"
         onClick={() => void check.refetch()}
-        disabled={check.isFetching}
+        busy={check.isFetching}
       >
         <RefreshCw className={cn('size-3', check.isFetching && 'animate-spin')} aria-hidden />
         {t('system.recheck')}
-      </Button>
+      </BusyButton>
       {hasProblem && (
         <div className="flex flex-col gap-1">
           <label className="flex items-start gap-2.5 text-14 text-white/80">

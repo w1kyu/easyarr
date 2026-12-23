@@ -19,8 +19,9 @@ import {
   Server,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyButton } from '~/components/busy-button';
 import { Field } from '~/components/field';
 import { SelectField } from '~/components/select-field';
 import { api, ApiError } from '~/lib/api';
@@ -126,6 +127,9 @@ export function UsenetStep({ formId, view, onSaved }: StepFormProps) {
     saved?.indexers.map((x) => ({ ...x, apiKey: '' })) ?? [emptyIndexer()],
   );
   const { formRef, errors, setErrors, fixing } = useFieldErrors();
+  // Removing a card also removes its button: the focus goes to the heading above.
+  const serversHeading = useRef<HTMLHeadingElement>(null);
+  const indexersHeading = useRef<HTMLHeadingElement>(null);
 
   const toErrors = (issues: { path: string; message: string }[]) => {
     const out: FieldErrors = {};
@@ -188,7 +192,12 @@ export function UsenetStep({ formId, view, onSaved }: StepFormProps) {
       </div>
 
       <section aria-labelledby="usenet-servers" className="flex flex-col gap-3">
-        <h3 id="usenet-servers" className="text-17 font-semibold -tracking-2">
+        <h3
+          id="usenet-servers"
+          ref={serversHeading}
+          tabIndex={-1}
+          className="text-17 font-semibold -tracking-2 outline-hidden"
+        >
           {t('usenet.servers.title')}
         </h3>
         <p className="text-13 leading-relaxed text-white/60">{t('usenet.servers.intro')}</p>
@@ -205,7 +214,10 @@ export function UsenetStep({ formId, view, onSaved }: StepFormProps) {
             }}
             onRemove={
               servers.length > 1
-                ? () => setServers((list) => list.filter((x) => x.id !== s.id))
+                ? () => {
+                    setServers((list) => list.filter((x) => x.id !== s.id));
+                    serversHeading.current?.focus();
+                  }
                 : undefined
             }
           />
@@ -223,7 +235,12 @@ export function UsenetStep({ formId, view, onSaved }: StepFormProps) {
       </section>
 
       <section aria-labelledby="usenet-indexers" className="flex flex-col gap-3">
-        <h3 id="usenet-indexers" className="text-17 font-semibold -tracking-2">
+        <h3
+          id="usenet-indexers"
+          ref={indexersHeading}
+          tabIndex={-1}
+          className="text-17 font-semibold -tracking-2 outline-hidden"
+        >
           {t('usenet.indexers.title')}
         </h3>
         <p className="text-13 leading-relaxed text-white/60">{t('usenet.indexers.intro')}</p>
@@ -240,7 +257,10 @@ export function UsenetStep({ formId, view, onSaved }: StepFormProps) {
             }}
             onRemove={
               indexers.length > 1
-                ? () => setIndexers((list) => list.filter((y) => y.id !== x.id))
+                ? () => {
+                    setIndexers((list) => list.filter((y) => y.id !== x.id));
+                    indexersHeading.current?.focus();
+                  }
                 : undefined
             }
           />
@@ -563,10 +583,10 @@ function TestRow({
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-      <Button type="button" size="sm" disabled={pending} onClick={onTest} className="shrink-0">
+      <BusyButton type="button" size="sm" busy={pending} onClick={onTest} className="shrink-0">
         <PlugZap className="size-3.5" aria-hidden />
         {pending ? t('usenet.test.testing') : label}
-      </Button>
+      </BusyButton>
       {!pending && (result || failed) && (
         <div
           role="status"

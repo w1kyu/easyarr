@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BookOpen, ExternalLink, FileUp, Plug } from 'lucide-react';
 import { lazy, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyButton } from '~/components/busy-button';
 import { Field } from '~/components/field';
 import { useVpnConfig, VPN_CONFIG_KEY } from './vpn-api';
 import { LazyBoundary } from '~/components/lazy-boundary';
@@ -90,6 +91,7 @@ export function VpnSetup({
   if (!current || picking) {
     return (
       <ProviderPicker
+        focusOnOpen={picking}
         onPick={(p) => {
           setProvider(p);
           setPicking(false);
@@ -131,6 +133,7 @@ function ProviderSetup({
   const [form, setForm] = useState<FormState>(() => initialForm(provider, saved));
   const { formRef, errors, setErrors, fixing } = useFieldErrors();
   const heading = useRef<HTMLHeadingElement>(null);
+  const progress = useRef<HTMLDivElement>(null);
   // The list the user scrolled through is gone: start at the top of the provider they picked.
   useEffect(() => {
     if (picked) heading.current?.focus();
@@ -270,6 +273,8 @@ function ProviderSetup({
           client.removeQueries({ queryKey: VPN_STATUS_KEY });
           setStartedAt(Date.now());
           setPhase('connecting');
+          // This button goes away; the progress and the new result come in the same place.
+          progress.current?.focus();
         }}
       >
         {t('vpn.testAgain')}
@@ -442,20 +447,20 @@ function ProviderSetup({
 
           {errors['form'] && <ErrorAlert description={errors['form']} />}
 
-          <Button
+          <BusyButton
             type="submit"
             variant="primary"
             size="md"
-            disabled={busy && !canRetry}
+            busy={busy && !canRetry}
             className="self-start"
           >
             <Plug className="size-3.5" aria-hidden />
             {save.isPending ? t('wizard.saving') : t('vpn.connect')}
-          </Button>
+          </BusyButton>
         </form>
       </div>
 
-      <div>
+      <div ref={progress} tabIndex={-1} className="outline-hidden">
         <div aria-live="polite">
           {phase === 'connecting' && !test.isPending && (
             <VpnConnecting status={status.data} seconds={seconds} />

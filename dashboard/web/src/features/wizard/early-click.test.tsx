@@ -65,20 +65,21 @@ function renderAt(path: string, completed: string[]) {
   );
 }
 
+const off = (b: HTMLButtonElement) => b.disabled || b.ariaDisabled === 'true';
 const button = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name });
 
 it('the main button waits for the form of its step, or an early click would be lost', async () => {
   renderAt('/setup/account', ['welcome', 'system']);
-  expect((await button('Next')).disabled).toBe(true);
+  expect(off(await button('Next'))).toBe(true);
   await act(async () => code.account.arrive());
-  await waitFor(async () => expect((await button('Next')).disabled).toBe(false));
+  await waitFor(async () => expect(off(await button('Next'))).toBe(false));
   expect((await button('Next')).form).not.toBeNull();
 });
 
 it('Settings: "Save" waits for the form too', async () => {
   renderAt('/settings/vpn', ['welcome', 'system', 'account', 'download']);
-  expect((await button('Save')).disabled).toBe(true);
+  expect(off(await button('Save'))).toBe(true);
   await act(async () => code.vpn.arrive());
-  await waitFor(async () => expect((await button('Save')).disabled).toBe(false));
+  await waitFor(async () => expect(off(await button('Save'))).toBe(false));
   expect((await button('Save')).form).not.toBeNull();
 });

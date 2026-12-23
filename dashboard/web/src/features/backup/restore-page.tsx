@@ -23,6 +23,7 @@ import {
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
+import { BusyButton } from '~/components/busy-button';
 import { Field } from '~/components/field';
 import { GlassPanel } from '~/components/glass-panel';
 import { ServiceIcon } from '~/components/service-icon';
@@ -92,6 +93,9 @@ export function RestorePage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [result, setResult] = useState<boolean | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // Gets the focus when the button or field that had it is gone.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
 
   // An automatic backup picked in Settings: read it right away.
   const picked = useQuery({
@@ -126,6 +130,7 @@ export function RestorePage() {
     setBusy(true);
     try {
       setSummary(await backupApi.inspect(source, password));
+      heading.current?.focus();
     } catch (err) {
       setError(errorCode(err));
     } finally {
@@ -191,7 +196,9 @@ export function RestorePage() {
       </div>
       <GlassPanel className="flex flex-col gap-5" data-testid="restore-page">
         <header className="flex flex-col gap-1.5">
-          <h1 className="text-24 font-bold -tracking-3">{t('backup.restore.title')}</h1>
+          <h1 ref={heading} tabIndex={-1} className="text-24 font-bold -tracking-3 outline-hidden">
+            {t('backup.restore.title')}
+          </h1>
           <p className="max-w-2xl text-14 leading-relaxed text-white/65">
             {t('backup.restore.pageIntro')} <WhatsThis slug="backup-restore" />
           </p>
@@ -214,15 +221,15 @@ export function RestorePage() {
                     e.target.value = '';
                   }}
                 />
-                <Button
+                <BusyButton
                   size="md"
                   className="self-start"
-                  disabled={busy}
+                  busy={busy}
                   onClick={() => input.current?.click()}
                 >
                   <FileUp className="size-3.5" aria-hidden />
                   {t(summary ? 'backup.restore.chooseOther' : 'backup.restore.choose')}
-                </Button>
+                </BusyButton>
                 <p className="text-12 text-white/50">{t('backup.restore.chooseHint')}</p>
               </div>
             )}
@@ -247,9 +254,15 @@ export function RestorePage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
-                <Button type="submit" variant="primary" size="md" disabled={busy || !password}>
+                <BusyButton
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  busy={busy}
+                  disabled={!password}
+                >
                   {t('backup.restore.unlock')}
-                </Button>
+                </BusyButton>
               </form>
             )}
 
@@ -310,11 +323,17 @@ export function RestorePage() {
                 <WarningAlert icon={TriangleAlert} description={t('backup.restore.replaces')} />
                 <AlertDialog open={confirm} onOpenChange={setConfirm}>
                   <AlertDialogTrigger asChild>
-                    <Button variant="primary" size="md" className="self-start">
+                    <Button ref={startButton} variant="primary" size="md" className="self-start">
                       {t('backup.restore.start')}
                     </Button>
                   </AlertDialogTrigger>
-                  <AlertDialogContent>
+                  <AlertDialogContent
+                    onCloseAutoFocus={(e) => {
+                      if (startButton.current) return;
+                      e.preventDefault();
+                      heading.current?.focus();
+                    }}
+                  >
                     <AlertDialogHeader>
                       <AlertDialogTitle>{t('backup.restore.confirmTitle')}</AlertDialogTitle>
                       <AlertDialogDescription>

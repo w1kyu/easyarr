@@ -1,6 +1,6 @@
 import { VPN_PROVIDERS, providerProtocols, type VpnGroup, type VpnProvider } from '@easyarr/shared';
 import { ArrowRightLeft, ChevronRight, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -8,8 +8,19 @@ import { cn } from '@/lib/utils';
 const GROUPS: readonly VpnGroup[] = ['recommended', 'works', 'custom'];
 
 /** Searchable, grouped list of every provider EasyArr supports (SPEC §9.1 step 1). */
-export function ProviderPicker({ onPick }: { onPick: (provider: VpnProvider) => void }) {
+export function ProviderPicker({
+  onPick,
+  focusOnOpen,
+}: {
+  onPick: (provider: VpnProvider) => void;
+  /** The list takes the place of the button that opened it. */
+  focusOnOpen: boolean;
+}) {
   const { t } = useTranslation();
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusOnOpen) list.current?.focus();
+  }, [focusOnOpen]);
   const [query, setQuery] = useState('');
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -22,7 +33,7 @@ export function ProviderPicker({ onPick }: { onPick: (provider: VpnProvider) => 
   }, [query]);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={list} tabIndex={-1} className="flex flex-col gap-4 outline-hidden">
       <div className="relative">
         <Search
           className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-white/40"

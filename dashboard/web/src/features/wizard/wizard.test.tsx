@@ -365,13 +365,14 @@ describe('setup wizard', () => {
     expect(liveRegions(await screen.findByTestId('vpn-connecting'))).toHaveLength(1);
     // Not read again every second.
     expect(screen.getByText(/^\(\d+ s\)$/).getAttribute('aria-hidden')).toBe('true');
-    expect(connect.disabled).toBe(true);
+    expect(connect.getAttribute('aria-disabled')).toBe('true');
+    expect(connect.disabled).toBe(false); // or the browser takes the focus away
     expect(screen.queryByTestId('vpn-key-hint')).toBeNull();
 
     server.db.vpnRunningFor = 31;
     await screen.findByTestId('vpn-key-hint', {}, { timeout: 5000 });
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(connect.disabled).toBe(false);
+    expect(connect.getAttribute('aria-disabled')).toBeNull();
 
     server.db.vpnRunningFor = 1;
     fireEvent.change(key, { target: { value: 'yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=' } });
@@ -636,6 +637,52 @@ describe('setup wizard', () => {
       quality: 'small',
     });
   });
+
+  it('What do you want?: the focus stays on the page when languages move or go', async () => {
+    doneUntil('library', 'torrents');
+    server.db.completed.push('indexers');
+    renderAt('/setup/library');
+    const press = (name: string) => {
+      const button = screen.getByRole<HTMLButtonElement>('button', { name });
+      button.focus();
+      fireEvent.click(button);
+      return button;
+    };
+    const audio = await screen.findByRole('list', { name: 'Audio languages, best first' });
+    const order = () =>
+      [...audio.querySelectorAll('li')].map((li) => li.getAttribute('data-language'));
+    expect(order()).toEqual(['original', 'en']);
+    const up = press('Move Original language up');
+    expect(order()).toEqual(['original', 'en']);
+    expect(up.disabled).toBe(false); // or the browser takes the focus away
+    press('Move Original language down');
+    expect(order()).toEqual(['en', 'original']);
+    press('Remove Original language');
+    expect(document.activeElement?.id).toBe('library-audio');
+  });
+
+  it('VPN step: "Test again" goes away, the focus goes to the progress in its place', async () => {
+    server.db.completed = ['welcome', 'system', 'account', 'download'];
+    server.db.answers = { download: { method: 'torrents' } } as WizardAnswers;
+    renderAt('/setup/vpn');
+    fireEvent.click(await screen.findByTestId('vpn-provider-protonvpn'));
+    fireEvent.change(await screen.findByLabelText('WireGuard private key'), {
+      target: { value: 'wOEI9rqqbDwnN8/Bpp22sVz48T71vJ4fYmFWujulwUU=' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    const again = await screen.findByRole('button', { name: /Test again/ }, { timeout: 5000 });
+    again.focus();
+    fireEvent.click(again);
+    expect(again.isConnected).toBe(false);
+    const place = document.activeElement as HTMLElement;
+    expect(place).not.toBe(document.body);
+    const next = await within(place).findByRole(
+      'button',
+      { name: /Test again/ },
+      { timeout: 5000 },
+    );
+    expect(place.contains(next)).toBe(true);
+  }, 15_000);
 
   const finishedSteps = () => {
     doneUntil('library', 'torrents');

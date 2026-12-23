@@ -27,9 +27,10 @@ import {
   Archive,
   TriangleAlert,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router';
+import { BusyButton } from '~/components/busy-button';
 import { GlassPanel } from '~/components/glass-panel';
 import { LazyBoundary } from '~/components/lazy-boundary';
 import { BackupSettings } from '~/features/backup/backup-settings';
@@ -191,13 +192,19 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
   const finish = useSaveStep('finish');
   const [phase, setPhase] = useState<Phase>('edit');
   const [ready, setReady] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The form and the checklist take each other's place, with the button that was pressed.
+  const show = (next: Phase) => {
+    setPhase(next);
+    heading.current?.focus();
+  };
 
   const apply = async (next: WizardView) => {
     if (next.next && next.next !== 'finish') {
       void navigate(`/setup/${next.next}`);
       return;
     }
-    setPhase('applying');
+    show('applying');
     const end = await run.start('run');
     const ok = end?.ok === true;
     // A run happened either way; "problems" keeps the dashboard's warning until a repair works.
@@ -214,7 +221,9 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
   return (
     <GlassPanel className="flex flex-col gap-5" data-testid={`settings-${step}`}>
       <header className="flex flex-col gap-1.5">
-        <h2 className="text-20 font-bold -tracking-3">{t(ui.title)}</h2>
+        <h2 ref={heading} tabIndex={-1} className="text-20 font-bold -tracking-3 outline-hidden">
+          {t(ui.title)}
+        </h2>
         <p className="max-w-2xl text-14 leading-relaxed text-white/65">{t(ui.intro)}</p>
         {ui.doc && <WhatsThis slug={ui.doc} className="self-start" />}
       </header>
@@ -226,17 +235,17 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
             <Form formId={FORM_ID} view={view} onSaved={(next) => void apply(next)} inSettings />
           </LazyBoundary>
           <footer className="flex border-t border-white/8 pt-5">
-            <Button
+            <BusyButton
               type="submit"
               form={FORM_ID}
               variant="primary"
               size="md"
-              disabled={saving || !ready}
+              busy={saving || !ready}
               className="w-full sm:ml-auto sm:w-auto"
             >
               <Save className="size-3.5" aria-hidden />
               {saving ? t('wizard.saving') : t('settings.save')}
-            </Button>
+            </BusyButton>
           </footer>
         </>
       ) : (
@@ -257,7 +266,7 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
           )}
           {phase !== 'applying' && (
             <div className="flex flex-wrap gap-2">
-              <Button size="md" onClick={() => setPhase('edit')}>
+              <Button size="md" onClick={() => show('edit')}>
                 {t('settings.apply.again')}
               </Button>
               <Link to="/" className={cn(buttonVariants({ size: 'md' }))}>
@@ -312,14 +321,14 @@ function Advanced() {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button size="md" disabled={run.busy} onClick={() => void start('run')}>
+        <BusyButton size="md" busy={run.busy} onClick={() => void start('run')}>
           <RotateCcw className="size-3.5" aria-hidden />
           {t('settings.advanced.rerun')}
-        </Button>
-        <Button size="md" disabled={run.busy} onClick={() => void start('repair')}>
+        </BusyButton>
+        <BusyButton size="md" busy={run.busy} onClick={() => void start('repair')}>
           <Wrench className="size-3.5" aria-hidden />
           {t('settings.advanced.repair')}
-        </Button>
+        </BusyButton>
       </div>
       <p className="text-12 text-white/60">{t('settings.advanced.repairHint')}</p>
       {run.error && (
@@ -346,6 +355,8 @@ function AutoAcceptSetting() {
   const current = useQuery({ queryKey: ['auto-accept'], queryFn: api.autoAccept });
   const save = useMutation({
     mutationFn: (enabled: boolean) => api.setAutoAccept(enabled),
+    // One after the other: the control stays usable while it saves, or it would lose the focus.
+    scope: { id: 'auto-accept' },
     onSuccess: (data) => client.setQueryData(['auto-accept'], data),
   });
   return (
@@ -354,7 +365,7 @@ function AutoAcceptSetting() {
         <span className="text-14 font-medium">{t('settings.autoAccept.label')}</span>
         <Switch
           checked={current.data?.enabled ?? false}
-          disabled={current.isPending || save.isPending}
+          disabled={current.isPending}
           onCheckedChange={(v) => save.mutate(v)}
           aria-label={t('settings.autoAccept.label')}
         />
@@ -375,6 +386,8 @@ function RecheckSetting() {
   const current = useQuery({ queryKey: ['recheck'], queryFn: api.recheck });
   const save = useMutation({
     mutationFn: (hours: number) => api.setRecheck(hours),
+    // One after the other: the control stays usable while it saves, or it would lose the focus.
+    scope: { id: 'recheck' },
     onSuccess: (data) => client.setQueryData(['recheck'], data),
   });
   return (
@@ -382,7 +395,7 @@ function RecheckSetting() {
       <SelectField
         label={t('settings.recheck.label')}
         value={String(current.data?.hours ?? RECHECK_DEFAULT_HOURS)}
-        disabled={current.isPending || save.isPending}
+        disabled={current.isPending}
         className="md:max-w-sm"
         onChange={(e) => save.mutate(Number(e.target.value))}
         hint={t('settings.recheck.hint')}

@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { BookOpen, CircleCheck, ExternalLink, RefreshCw, TriangleAlert } from 'lucide-react';
 import { lazy, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -47,9 +47,6 @@ export function IndexersStep({ formId, onSaved, inSettings = false }: StepFormPr
   // The wizard's own button opens this question, so the dialog can't know it as its trigger.
   const opener = useRef<HTMLElement | null>(null);
   const status = useProwlarrIndexers();
-  const check = useMutation({
-    mutationFn: async () => (await status.refetch()).data,
-  });
   const count = status.data?.count ?? 0;
   const issue =
     save.error instanceof ApiError && save.error.issues[0]
@@ -144,10 +141,14 @@ export function IndexersStep({ formId, onSaved, inSettings = false }: StepFormPr
                 type="button"
                 size="sm"
                 className="self-start"
-                disabled={check.isPending || status.isFetching}
-                onClick={() => check.mutate()}
+                // Not disabled while it asks: the check every 10 s would take the focus away.
+                onClick={() => void status.refetch()}
               >
-                <RefreshCw className="size-3.5" aria-hidden /> {t('indexers.checkAgain')}
+                <RefreshCw
+                  className={cn('size-3.5', status.isFetching && 'motion-safe:animate-spin')}
+                  aria-hidden
+                />{' '}
+                {t('indexers.checkAgain')}
               </Button>
             </div>
           )}

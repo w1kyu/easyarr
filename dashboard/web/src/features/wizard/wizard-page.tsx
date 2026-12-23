@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, History, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { BusyButton } from '~/components/busy-button';
 import { GlassPanel } from '~/components/glass-panel';
 import { LazyBoundary } from '~/components/lazy-boundary';
 import { Stepper } from '~/components/stepper';
@@ -131,7 +132,7 @@ export function WizardPage() {
               {t('wizard.welcome.restore')}
             </Link>
           )}
-          <Button
+          <BusyButton
             // A new button per step: a closing "Later?" dialog must not give the focus back to the
             // button of the next step, which opened that step at its bottom.
             key={stepId}
@@ -139,7 +140,7 @@ export function WizardPage() {
             form={FORM_ID}
             variant="primary"
             size="md"
-            disabled={saving || readyStep !== stepId}
+            busy={saving || readyStep !== stepId}
             className="w-full sm:ml-auto sm:w-auto"
           >
             {saving ? (
@@ -150,7 +151,7 @@ export function WizardPage() {
               t(ui.nextLabel ?? 'wizard.next')
             )}
             {!saving && <ArrowRight className="size-3.5" aria-hidden />}
-          </Button>
+          </BusyButton>
         </footer>
       </GlassPanel>
     </div>

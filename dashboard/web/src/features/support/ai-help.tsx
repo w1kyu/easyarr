@@ -9,6 +9,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Check, Copy, Download, ExternalLink, MessageCircleQuestion } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BusyButton } from '~/components/busy-button';
 import { WhatsThis } from '~/features/docs/whats-this';
 import { ApiError, supportApi } from '~/lib/api';
 import { ErrorAlert, InfoAlert } from '@/components/ui/alert';
@@ -263,16 +264,16 @@ export function DownloadDiagnosticsButton({
   const failedCode = download.error instanceof ApiError ? download.error.code : null;
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <Button
+      <BusyButton
         type="button"
         size="sm"
-        disabled={download.isPending}
+        busy={download.isPending}
         onClick={() => download.mutate()}
         data-testid="download-diagnostics"
       >
         <Download className="size-3.5" aria-hidden />
         {download.isPending ? t('support.diagnostics.preparing') : t('support.diagnostics.button')}
-      </Button>
+      </BusyButton>
       {download.isError && (
         <ErrorAlert
           description={t(

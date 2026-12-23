@@ -125,7 +125,11 @@ export function LibraryStep({ formId, view, onSaved }: StepFormProps) {
       </section>
 
       <section aria-labelledby="library-audio" className="flex flex-col gap-3">
-        <h3 id="library-audio" className="text-17 font-semibold -tracking-2">
+        <h3
+          id="library-audio"
+          tabIndex={-1}
+          className="text-17 font-semibold -tracking-2 outline-hidden"
+        >
           {t('library.audio.title')}
         </h3>
         <p className="max-w-2xl text-13 leading-relaxed text-white/60">
@@ -145,7 +149,11 @@ export function LibraryStep({ formId, view, onSaved }: StepFormProps) {
       </section>
 
       <section aria-labelledby="library-subtitles" className="flex flex-col gap-3">
-        <h3 id="library-subtitles" className="text-17 font-semibold -tracking-2">
+        <h3
+          id="library-subtitles"
+          tabIndex={-1}
+          className="text-17 font-semibold -tracking-2 outline-hidden"
+        >
           {t('library.subtitles.title')}
         </h3>
         <p className="max-w-2xl text-13 leading-relaxed text-white/60">
@@ -265,7 +273,10 @@ function LanguageRanking<C extends string>({
   onChange: (next: { code: C; required: boolean }[]) => void;
 }) {
   const { t } = useTranslation();
+  // The pressed button or list is gone after this: go to the heading above.
+  const focusHeading = () => document.getElementById(`library-${listId}`)?.focus();
   const move = (i: number, by: -1 | 1) => {
+    if (!value[i + by]) return;
     const next = [...value];
     const [item] = next.splice(i, 1);
     if (item === undefined) return;
@@ -274,7 +285,7 @@ function LanguageRanking<C extends string>({
   };
   const left = options.filter((o) => !value.some((v) => v.code === o));
   const iconButton =
-    'grid size-10 shrink-0 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-25';
+    'grid size-10 shrink-0 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-25 aria-disabled:pointer-events-none aria-disabled:opacity-25';
   return (
     <div className="flex flex-col gap-2 md:max-w-xl">
       {value.length === 0 ? (
@@ -314,7 +325,8 @@ function LanguageRanking<C extends string>({
                 <button
                   type="button"
                   className={iconButton}
-                  disabled={i === 0}
+                  // Not disabled: the button that moved the row to the end would lose the focus.
+                  aria-disabled={i === 0 || undefined}
                   onClick={() => move(i, -1)}
                   aria-label={t('library.language.up', { name: name(code) })}
                 >
@@ -323,7 +335,7 @@ function LanguageRanking<C extends string>({
                 <button
                   type="button"
                   className={iconButton}
-                  disabled={i === value.length - 1}
+                  aria-disabled={i === value.length - 1 || undefined}
                   onClick={() => move(i, 1)}
                   aria-label={t('library.language.down', { name: name(code) })}
                 >
@@ -333,7 +345,10 @@ function LanguageRanking<C extends string>({
                   type="button"
                   className={iconButton}
                   disabled={value.length <= min}
-                  onClick={() => onChange(value.filter((c) => c.code !== code))}
+                  onClick={() => {
+                    onChange(value.filter((c) => c.code !== code));
+                    focusHeading();
+                  }}
                   aria-label={t('library.language.remove', { name: name(code) })}
                 >
                   <X className="size-4" aria-hidden />
@@ -349,8 +364,9 @@ function LanguageRanking<C extends string>({
           label={t(`library.${listId}.add`)}
           value=""
           onChange={(e) => {
-            if (e.target.value)
-              onChange([...value, { code: e.target.value as C, required: false }]);
+            if (!e.target.value) return;
+            onChange([...value, { code: e.target.value as C, required: false }]);
+            if (value.length + 1 >= MAX_MEDIA_LANGUAGES) focusHeading();
           }}
         >
           <option value="">{t('library.language.addPlaceholder')}</option>
