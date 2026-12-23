@@ -295,6 +295,7 @@ test('on a small phone with text at 200 %, no page scrolls sideways', async ({ p
   const pages = {
     '/': 'vpn-details',
     '/settings/library': 'settings-library',
+    '/settings/backups': 'backup-auto',
     '/help': 'docs-search',
     '/help/usenet-101': 'doc-view',
     '/help/vpn/protonvpn': 'doc-view',

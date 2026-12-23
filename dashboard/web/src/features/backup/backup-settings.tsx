@@ -157,7 +157,7 @@ function DownloadBackup() {
         {t(encrypt ? 'backup.download.encryptHint' : 'backup.download.plainHint')}
       </p>
       {encrypt && (
-        <div className="grid gap-3 md:max-w-xl md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:max-w-xl md:grid-cols-2">
           <Field
             label={t('backup.download.password')}
             type="password"
@@ -239,7 +239,7 @@ function AutomaticBackups({ view }: { view: BackupSettingsView }) {
         />
       </label>
       {view.enabled && (
-        <div className="grid gap-3 md:max-w-xl md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:max-w-xl md:grid-cols-2">
           <SelectField
             label={t('backup.auto.time')}
             value={view.hour}
