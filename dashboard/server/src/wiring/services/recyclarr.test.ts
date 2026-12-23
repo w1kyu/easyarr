@@ -169,7 +169,11 @@ describe('RecyclarrFiles (D-101)', () => {
     };
     const ours = syncWith(dir, 1);
     let polls = 0;
-    const sleep = () => [late, async () => undefined, ours.sleep][Math.min(polls++, 2)]!();
+    const sleep = async () => {
+      polls += 1;
+      if (polls === 1) await late();
+      if (polls > 2) await ours.sleep();
+    };
     await files.writeConfig('a: 2\n');
     await expect(files.sync({ ...ours, sleep })).rejects.toThrow('sync failed (exit 1)');
     expect(await files.writeConfig('a: 2\n')).toBe(true);
