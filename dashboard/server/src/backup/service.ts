@@ -20,6 +20,7 @@ import {
   type VpnConfigInput,
 } from '@easyarr/shared';
 import type { Logger } from 'pino';
+import { writeFileAtomic } from '../fs-util.js';
 import { ApiError } from '../http-errors.js';
 import { registerSecrets } from '../logger.js';
 import { secretValues, usedServices } from '../status/service.js';
@@ -330,16 +331,7 @@ export class BackupService {
     let result: { ok: boolean; error: string | null };
     try {
       const { name, data } = await this.create('automatic');
-      await fs.mkdir(this.opts.backupsDir, { recursive: true });
-      // Binary-safe atomic write: temp file + rename (writeFileAtomic is text-only).
-      const tmp = path.join(this.opts.backupsDir, `.${name}.tmp`);
-      try {
-        await fs.writeFile(tmp, data, { mode: 0o600 });
-        await fs.rename(tmp, path.join(this.opts.backupsDir, name));
-      } catch (writeErr) {
-        await fs.rm(tmp, { force: true }).catch(() => undefined);
-        throw writeErr;
-      }
+      await writeFileAtomic(path.join(this.opts.backupsDir, name), data);
       await this.prune();
       result = { ok: true, error: null };
     } catch (err) {
@@ -417,14 +409,7 @@ export class BackupService {
     const manifest = this.manifestOf(data);
     const file = this.uploadPath();
     await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
-    const tmp = `${file}.${process.pid}.tmp`;
-    try {
-      await fs.writeFile(tmp, data, { mode: 0o600 });
-      await fs.rename(tmp, file);
-    } catch (err) {
-      await fs.rm(tmp, { force: true }).catch(() => undefined);
-      throw err;
-    }
+    await writeFileAtomic(file, data);
     // Nothing to unlock without a password: show what's inside right away.
     return manifest.encrypted ? this.summaryFrom(manifest, null) : this.inspect({ kind: 'upload' });
   }
