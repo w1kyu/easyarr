@@ -7,6 +7,7 @@ import { Field } from '~/components/field';
 import { PasswordStrengthMeter } from '~/components/password-strength';
 import {
   issuesToFieldErrors,
+  useFocusFirstError,
   useIssueText,
   WIZARD_QUERY_KEY,
   type FieldErrors,
@@ -26,6 +27,7 @@ export function ChangePassword({ username, pending }: { username: string; pendin
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
+  const formRef = useFocusFirstError(errors);
   const change = useMutation({
     mutationFn: api.changePassword,
     onSuccess: (result) => {
@@ -67,6 +69,7 @@ export function ChangePassword({ username, pending }: { username: string; pendin
 
   return (
     <form
+      ref={formRef}
       className="flex flex-col gap-4 border-t border-white/8 pt-4"
       noValidate
       aria-labelledby="change-password-title"

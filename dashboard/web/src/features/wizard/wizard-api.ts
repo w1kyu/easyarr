@@ -1,5 +1,6 @@
 import type { WizardStepId, WizardView } from '@easyarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, type ApiIssue } from '~/lib/api';
 
@@ -22,6 +23,18 @@ export function useSaveStep(step: WizardStepId) {
 
 /** Field errors keyed by field name, translated. Unknown messages fall back to a generic text. */
 export type FieldErrors = Partial<Record<string, string>>;
+
+/**
+ * A ref for the form: when a submit finds errors, the focus goes to the first wrong field. On a
+ * phone that field is often far above the button, so the button seemed to do nothing.
+ */
+export function useFocusFirstError(errors: FieldErrors) {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors]);
+  return form;
+}
 
 export function useIssueText() {
   const { t, i18n } = useTranslation();

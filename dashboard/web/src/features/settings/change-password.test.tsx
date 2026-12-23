@@ -35,6 +35,7 @@ describe('Settings → Account: change password', () => {
     const fetchMock = setup(200, {});
     submit('Password123!', 'other', '');
     expect(screen.getByText('Enter your current password.')).toBeTruthy();
+    expect(document.activeElement).toBe(field('Current password'));
     expect(screen.getByText(/too easy to guess/)).toBeTruthy();
     submit(NEW, 'other');
     expect(screen.getByText("The passwords don't match.")).toBeTruthy();

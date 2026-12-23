@@ -425,6 +425,7 @@ describe('setup wizard', () => {
     fireEvent.change(screen.getByLabelText('Repeat password'), { target: { value: 'other' } });
     next();
     await screen.findByText(/Use 2–32 letters/);
+    expect(document.activeElement).toBe(screen.getByLabelText('Username'));
     expect(screen.getByText(/too easy to guess/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'summer-rain7' } });
     next();
@@ -499,6 +500,7 @@ describe('setup wizard', () => {
     expect((await screen.findByTestId('usenet-explainer')).textContent).toContain('Provider');
     next();
     expect(await screen.findByText('Enter the server address from your provider.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText('Server address'));
     expect(screen.getByText("Enter the API key from the indexer's website.")).toBeTruthy();
     expect(server.posts.map((p) => p.step)).not.toContain('usenet');
 

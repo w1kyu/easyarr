@@ -10,6 +10,7 @@ import { ApiError } from '~/lib/api';
 import {
   issuesToFieldErrors,
   useIssueText,
+  useFocusFirstError,
   useSaveErrorText,
   useSaveStep,
   type FieldErrors,
@@ -31,6 +32,7 @@ export function AccountStep({ formId, view, onSaved }: StepFormProps) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
+  const formRef = useFocusFirstError(errors);
 
   const submit = () => {
     const keepPassword = hasPassword && password === '' && confirm === '';
@@ -61,6 +63,7 @@ export function AccountStep({ formId, view, onSaved }: StepFormProps) {
 
   return (
     <form
+      ref={formRef}
       id={formId}
       className="flex flex-col gap-4"
       noValidate
