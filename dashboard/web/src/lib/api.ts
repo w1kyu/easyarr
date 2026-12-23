@@ -6,6 +6,8 @@ import type {
   RestoreSource,
   RestoreSummary,
   LogSource,
+  PasswordChangeInput,
+  PasswordChangeResult,
   StuckAction,
   LogView,
   StatusView,
@@ -260,6 +262,8 @@ export const api = {
   wizard: () => request<WizardView>('/api/wizard'),
   saveWizardStep: (step: WizardStepId, body: unknown) =>
     post<WizardView>(`/api/wizard/${step}`, body),
+  changePassword: (body: PasswordChangeInput) =>
+    post<PasswordChangeResult>('/api/account/password', body),
   vpnConfig: () => request<{ config: VpnConfigView | null }>('/api/vpn/config'),
   saveVpnConfig: (body: Partial<VpnConfigInput>) =>
     post<{ config: VpnConfigView }>('/api/vpn/config', body),

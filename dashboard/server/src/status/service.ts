@@ -134,6 +134,7 @@ export function secretValues(s: Secrets): string[] {
   return [
     ...Object.values(s.apiKeys),
     ...(s.account ? [s.account.password] : []),
+    ...(s.account?.pending !== undefined ? [s.account.pending] : []),
     ...Object.values(s.vpn?.fields ?? {}),
     ...Object.values(s.usenet?.servers ?? {}),
     ...Object.values(s.usenet?.indexers ?? {}),

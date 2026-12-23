@@ -52,6 +52,8 @@ guide section.
 - [ ] It appears in **Jellyfin** (port 39096) with a poster, and plays.
 - [ ] Subtitles: Bazarr finds one in your language (or says why it couldn't).
 - [ ] **Settings → Backups → Download backup** (with a password) saves a `.easyarr` file.
+- [ ] **Settings → Account → Change password**: a wrong current password is refused. With the right
+      one, Jellyfin and the request page take the new password and refuse the old one.
 
 ## 4. Kill switch (leak test)
 

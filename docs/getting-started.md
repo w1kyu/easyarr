@@ -39,8 +39,7 @@ open source, so anyone can read its code on [GitHub](https://github.com/w1kyu/ea
 
 The setup asks a few questions, one per page. Every page has a **What's this?** link if you want to
 know more. You can go back at any time. You can change most answers later in **Settings**. Your
-account (username and password) is the exception: change the password in Jellyfin, see
-[Change a password](family-accounts.md#change-a-password).
+username is the exception: it stays as you choose it here.
 
 ![The first page of the EasyArr setup](images/setup-welcome.jpg)
 

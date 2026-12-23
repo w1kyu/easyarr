@@ -35,6 +35,7 @@ import { BackupSettings } from '~/features/backup/backup-settings';
 import { WhatsThis } from '~/features/docs/whats-this';
 import { useWiringRun, WiringChecklist } from '~/features/wiring/checklist';
 import { STEP_UI } from '~/features/wizard/steps';
+import { ChangePassword } from './change-password';
 import { SAVE_MUTATION_KEY, useSaveStep, useWizard } from '~/features/wizard/wizard-api';
 import { api } from '~/lib/api';
 import { ErrorAlert } from '@/components/ui/alert';
@@ -259,10 +260,7 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
   );
 }
 
-/**
- * Read-only for now: Jellyfin and the request page only take the account on the first run, so a
- * new password here would not reach them (D-060).
- */
+/** The username is read-only: a new one would not reach Jellyfin (D-060, D-112). */
 function AccountInfo({ view }: { view: WizardView }) {
   const { t } = useTranslation();
   return (
@@ -273,6 +271,12 @@ function AccountInfo({ view }: { view: WizardView }) {
       </p>
       <p className="text-14 leading-relaxed text-white/65">{t('settings.account.body')}</p>
       <WhatsThis slug="family-accounts" className="self-start" />
+      {view.account && (
+        <ChangePassword
+          username={view.account.username}
+          pending={view.account.passwordPending ?? false}
+        />
+      )}
     </div>
   );
 }

@@ -101,6 +101,7 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-11-09 — The compose restart policy isn't involved in restores: Servarr restarts in a new process, Jellyfin in-process → `restart: on-failure` stays (SPEC §11 [VERIFY]). (D-071)
 - 2026-12-23 — umbrelOS 2.0 sets `options timeout:2` for the host (`10-cloudflaredns.conf`) and Docker copies it into containers. Gluetun v3.41.3's startup check has a limit of 6 s and uses the options of `/etc/resolv.conf`; WireGuard repeats a handshake packet after 5 s; `HEALTH_VPN_DURATION_INITIAL` is obsolete (D-111). — https://github.com/getumbrel/umbrel/blob/d6fc036223c499763b2e0b3963be49bedf3e7466/packages/os/overlay/etc/NetworkManager/conf.d/10-cloudflaredns.conf + https://github.com/qdm12/gluetun/blob/v3.41.3/internal/healthcheck/checker.go
 - 2026-12-22 — Seerr v3.5.1 requests carry no failure reason; `GET /api/v1/settings/logs` (admin key) does: "… marking status as FAILED" has `data.requestId`, the error line before it has `data.errorMessage` and `data.response` (Radarr's/Sonarr's reply with the .NET exception) (D-105). — https://github.com/seerr-team/seerr/blob/v3.5.1/server/subscriber/MediaRequestSubscriber.ts , `server/routes/settings/index.ts`, `server/api/servarr/radarr.ts`
+- 2026-12-23 — Jellyfin 12.4 `POST /Users/Password?userId=` with an API key and only `NewPw` → 204; it ends all sessions of the user and keeps API keys. Seerr v3.5.1 stores no password; its sessions survive, and it has no API to end them (D-112). — pinned images in throwaway containers, `docs/dev/research/jellyfin-seerr.md` §6
 
 - 2026-11-27 — umbrelOS app update = stop → copy only `docker-compose.yml`, `*.template`, `exports.sh`, `torrc`, `hooks` (then `umbrel-app.yml`) → pull → start; `data/` is never copied on update → D-083 upgrade test. — https://github.com/getumbrel/umbrel/blob/1cd9cd68ca46854fbeb5fbe02d89edba984c3fa4/packages/umbreld/source/modules/apps/legacy-compat/app-script#L866-L904
 - 2026-11-27 — Gallery entries of community-store apps are used as given (only the official store prefixes `umbrel-apps-gallery`) → full https URLs in `gallery:`. — https://github.com/getumbrel/umbrel/blob/1cd9cd68ca46854fbeb5fbe02d89edba984c3fa4/packages/umbreld/source/modules/apps/app-repository.ts#L189-L192
@@ -140,17 +141,29 @@ Open bugs and gaps that need code live in GitHub issues (milestones `v1.1` and `
 
 ## Ideas / later
 Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
-- v1.1: [#1](https://github.com/w1kyu/easyarr/issues/1) change the password everywhere (D-060),
-  [#2](https://github.com/w1kyu/easyarr/issues/2) Settings → Search sites,
+- v1.1: [#2](https://github.com/w1kyu/easyarr/issues/2) Settings → Search sites,
   [#3](https://github.com/w1kyu/easyarr/issues/3) "Both": prefer Usenet? (delay profiles),
   [#8](https://github.com/w1kyu/easyarr/issues/8) safe settings (TZ) in Umbrel's app settings.
 - v2: [#10](https://github.com/w1kyu/easyarr/issues/10) media on an external drive/NAS (`folderAccess`),
   [#11](https://github.com/w1kyu/easyarr/issues/11) music requests (waits for Seerr; **check at the
   start of each phase:** `gh api repos/seerr-team/seerr/compare/develop...music` + release notes).
-- Done since: indexer health on the dashboard (D-062). Owner check, not code: how the store name
+- Done since: indexer health on the dashboard (D-062), change the password (#1, D-112; the username is
+  still fixed). Owner check, not code: how the store name
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — v1.1: change the password in Settings → Account (#1) (Claude Code on oni)
+- New form and `POST /api/account/password` (D-112): Jellyfin, EasyArr and the request page, with the
+  result of each. A stop half way is finished by the same form or by the next wiring run.
+- Run against the pinned Jellyfin 12.4 and Seerr v3.5.1 images in throwaway containers: normal change,
+  wrong current password, Seerr down + retry, lost answer, Jellyfin down, bad API key.
+- Not tested on the owner's Umbrel.
+- Owner test:
+  1. Settings → Account: type a wrong current password. It is refused and nothing changes.
+  2. Change the password. All three lines say it worked; the TV and phone apps ask for it again.
+  3. Sign in to the request page in a private window with the new password.
+  4. Settings → Advanced → Repair connections: everything stays green.
+
 ### 2026-12-23 — VPN connects slowly (#12) and a review of PR #19 (Claude Code on oni)
 - **#12 (D-111):** umbrelOS's `timeout:2` cut Gluetun's startup check to 4 s, less than WireGuard's
   5 s repeat. The wrapper now drops that option. Reproduced and checked with a local WireGuard server;

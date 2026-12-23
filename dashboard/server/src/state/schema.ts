@@ -160,8 +160,11 @@ export const SECRETS_SCHEMA_VERSION = 4;
 export const secretsSchema = z.object({
   schemaVersion: z.literal(SECRETS_SCHEMA_VERSION),
   apiKeys: z.record(z.string(), z.string()),
-  /** Plaintext account password (v2), needed to set up Jellyfin. */
-  account: z.object({ password: z.string() }).nullable(),
+  /**
+   * Plaintext account password (v2), needed to set up Jellyfin. `pending`: the new password of a
+   * change that hasn't ended yet (D-112).
+   */
+  account: z.object({ password: z.string(), pending: z.string().optional() }).nullable(),
   /** Secret VPN field values (v3): keys, usernames, passwords, certificates, config files. */
   vpn: z.object({ fields: z.record(z.string(), z.string()) }).nullable(),
   /** Usenet passwords and indexer API keys (v4), keyed by the wizard entry's id. */

@@ -13,6 +13,8 @@ const FAKE_USENET_HOST = 'news.example.com';
 const FAKE_USENET_PASSWORD = 'usenet-password-1';
 const FAKE_INDEXER_KEY = 'indexer-key-0123456789';
 const PROWLARR_KEY = 'p'.repeat(32);
+const PASSWORD = 'purple-train-river-7';
+const NEW_PASSWORD = 'orange-boat-harbor-4';
 
 type Method = 'torrents' | 'usenet' | 'both';
 const methodOf = (info: { project: { metadata: Record<string, unknown> } }) =>
@@ -30,8 +32,8 @@ test('steps 1–5: welcome, system check, account, download method, VPN', async 
   await next(page);
 
   await page.getByLabel('Username').fill('beginner');
-  await page.getByLabel('Password', { exact: true }).fill('purple-train-river-7');
-  await page.getByLabel('Repeat password').fill('purple-train-river-7');
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByLabel('Repeat password').fill(PASSWORD);
   await next(page);
 
   const label = { torrents: 'Torrents', usenet: 'Usenet', both: 'Both' }[method];
@@ -315,11 +317,29 @@ test('settings: a change is saved and applied with the live checklist', async ({
   }
 });
 
+test('settings: change the account password; a wrong current one is refused', async ({ page }) => {
+  await page.goto('/settings/account');
+  const change = async (current: string) => {
+    await page.getByLabel('Current password').fill(current);
+    await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD);
+    await page.getByLabel('Repeat new password').fill(NEW_PASSWORD);
+    await page.getByRole('button', { name: 'Change password' }).click();
+  };
+  await change('not-my-password');
+  await expect(page.getByRole('alert')).toContainText("Jellyfin didn't accept this password");
+  await change(PASSWORD);
+  for (const service of ['jellyfin', 'easyarr', 'jellyseerr'])
+    await expect(page.locator(`[data-service="${service}"]`)).toHaveAttribute('data-state', 'done');
+  await expect(page.getByLabel('Current password')).toHaveValue('');
+  const shots = process.env['E2E_SHOTS'];
+  if (shots) await page.screenshot({ path: `${shots}/settings-account.png`, fullPage: true });
+});
+
 test('help: the AI prompt and the diagnostics zip contain none of the secrets typed in', async ({
   page,
 }, info) => {
   const method = methodOf(info);
-  const typed = ['purple-train-river-7', 'correct-horse-vpn-9', 'p1234567', PROWLARR_KEY];
+  const typed = [PASSWORD, NEW_PASSWORD, 'correct-horse-vpn-9', 'p1234567', PROWLARR_KEY];
   if (method !== 'torrents') {
     typed.push(FAKE_USENET_PASSWORD, FAKE_INDEXER_KEY, FAKE_USENET_HOST, 'me@example.com');
   }

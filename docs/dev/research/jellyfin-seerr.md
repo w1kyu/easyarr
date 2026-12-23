@@ -265,8 +265,8 @@ How the fields are used:
 - `POST /Users/Password?userId=<guid>` (current route) or legacy `POST /Users/{userId}/Password`, both `[Authorize]`. Returns 204, or 403/404 on failure: https://github.com/jellyfin/jellyfin/blob/83d0d0e7f76e23e2e085c8ff67d28b772d35967d/Jellyfin.Api/Controllers/UserController.cs#L270-L341
 - Body `{"CurrentPw":"…","NewPw":"…","ResetPassword":false}`: https://github.com/jellyfin/jellyfin/blob/83d0d0e7f76e23e2e085c8ff67d28b772d35967d/Jellyfin.Api/Models/UserDtos/UpdateUserPassword.cs#L11-L26
 - An admin changing **another** user's password needs no `CurrentPw`. Changing your **own** password, or calling as a non-admin, requires a correct `CurrentPw` (`#L297-L311`).
-- An API key is admin and has no user id, so `POST /Users/Password?userId=<adminId>` with the API key should skip `CurrentPw`. Unconfirmed, see Doubts.
-- Afterwards, **all other tokens of that user are revoked** (`#L313-L315`). This includes Seerr's stored `jellyfinAuthToken`; Seerr itself uses its API key for background jobs.
+- An API key is admin and has no user id, so `POST /Users/Password?userId=<adminId>` with the API key skips `CurrentPw`. Confirmed on the pinned 12.4 image (2026-12-23): 204. Unknown user → 404; bad key → 401; key without `userId` → 400.
+- Afterwards, **all other tokens of that user are revoked** (`#L313-L315`), also when the new password equals the old one. API keys stay valid. This includes Seerr's stored `jellyfinAuthToken`; Seerr itself uses its API key for background jobs. Checked on Seerr v3.5.1: its own sessions stay signed in, the old password gets 401 `INVALID_CREDENTIALS`, the new one works, and there is no API to end sessions.
 - The user id is `AuthenticationResult.User.Id`, or `GET /Users/Me` with a user token.
 
 ---
@@ -490,7 +490,7 @@ Not an issue for EasyArr: Seerr gets its own published port 39055 at `/`.
    - `av1`/`vp9` decode support varies by generation. Enabling codecs the GPU lacks can break transcodes.
    - Detecting the GPU generation (e.g. `vainfo` in the Jellyfin container: `/usr/lib/jellyfin-ffmpeg/vainfo --display drm --device /dev/dri/renderD128`) would let EasyArr set `HardwareDecodingCodecs` from the actual capabilities.
 6. **LSIO device permissions.** LSIO's group handling (`ATTACHED_DEVICES_PERMS`) should make `/dev/dri/renderD128` accessible to `abc` without `group_add`. Not verified on Umbrel.
-7. **Password change with an API key.** With an API key, `User.GetUserId()` is empty, so `POST /Users/Password?userId=<adminId>` should skip the `CurrentPw` check (admin role, and userId ≠ caller). Inferred from `UserController.cs#L297-L311`; not run.
+7. **Password change with an API key.** With an API key, `User.GetUserId()` is empty, so `POST /Users/Password?userId=<adminId>` should skip the `CurrentPw` check (admin role, and userId ≠ caller). Inferred from `UserController.cs#L297-L311`. **Confirmed 2026-12-23**, see §6.
 8. **`/Startup/User` race.** If something else (a human in the browser) calls `GET /Startup/User` first, nothing breaks. But if a human finishes the wizard first, EasyArr gets 401/403 and must ask the user for credentials.
 9. **Seerr `X-Api-Key` and the OpenAPI validator.** The global `security` (cookieAuth OR apiKey) in `seerr-api.yml` could make `express-openapi-validator` 5.6.2 reject requests lacking both, on routes without `security: []`. The validator's `validateSecurity` default wasn't checked in node_modules. EasyArr always sends one of them, so this shouldn't matter.
 10. **Library id mapping.** Seerr library ids equal Jellyfin `/Library/MediaFolders` item Ids. That they also equal `VirtualFolderInfo.ItemId` is likely but not verified.

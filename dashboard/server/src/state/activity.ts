@@ -1,5 +1,5 @@
-/** The long jobs that change the services and must never overlap (D-098). */
-export type Activity = 'wiring' | 'backup' | 'restore';
+/** The jobs that change the services and must never overlap (D-098, D-112). */
+export type Activity = 'wiring' | 'backup' | 'restore' | 'password';
 
 /** Another activity holds the gate. `code` is the API error code ("restore_running", …). */
 export class BusyError extends Error {
