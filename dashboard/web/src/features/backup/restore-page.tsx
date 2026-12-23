@@ -139,8 +139,12 @@ export function RestorePage() {
     setError(null);
     setRows([]);
     setResult(null);
+    let started = false;
     const onEvent = (e: RestoreEvent | { type: 'error'; error: string }) => {
-      if (e.type === 'start') setRows(e.steps.map((id) => ({ id, state: 'pending' })));
+      if (e.type === 'start') {
+        started = true;
+        setRows(e.steps.map((id) => ({ id, state: 'pending' })));
+      }
       if (e.type === 'step') {
         setRows((r) =>
           (r ?? []).map((row) =>
@@ -161,8 +165,9 @@ export function RestorePage() {
     try {
       await runRestore({ source, ...(password ? { password } : {}) }, onEvent);
     } catch (err) {
-      setRows(null);
-      setError(errorCode(err));
+      // The restore goes on without this page: keep its steps instead of offering a new start.
+      if (!started) setRows(null);
+      setError(started ? 'interrupted' : errorCode(err));
     } finally {
       // Everything changed (wizard, status, settings): drop the cached answers, so the next page
       // doesn't act on the old ones (e.g. send a finished setup back to the wizard).

@@ -832,6 +832,7 @@
   "backup.progress.repair": "Open Settings → Advanced",
   "backup.error.generic": "Something went wrong. Try again.",
   "backup.error.network": "EasyArr didn't answer. Check that it's running and try again.",
+  "backup.error.interrupted": "The connection to EasyArr was lost. The restore continues on your Umbrel. Wait a few minutes, then open the home screen.",
   "backup.error.not_a_backup": "This isn't an EasyArr backup. Choose a file ending in .easyarr.",
   "backup.error.corrupted": "This backup file is damaged and can't be restored. Try another copy.",
   "backup.error.password_required": "This backup is protected. Enter its password.",
