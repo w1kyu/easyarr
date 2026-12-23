@@ -35,6 +35,14 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
   const last = tested === undefined ? (config.data?.config?.lastTest ?? null) : tested;
   const passed = last?.ok === true;
 
+  const submit = async () => {
+    // Right after a reload the saved test is not there yet: wait, or a working VPN gets "Skip?".
+    const early = tested === undefined && !config.data;
+    if (early ? (await config.refetch()).data?.config?.lastTest?.ok : passed) {
+      save.mutate({ mode: 'configured' }, { onSuccess: onSaved });
+    } else setConfirmSkip(true);
+  };
+
   return (
     <>
       <VpnSetup onTested={setTested} retestOnOpen={inSettings} />
@@ -42,11 +50,8 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
         id={formId}
         onSubmit={(e) => {
           e.preventDefault();
-          if (passed) save.mutate({ mode: 'configured' }, { onSuccess: onSaved });
-          else {
-            opener.current = (e.nativeEvent as SubmitEvent).submitter;
-            setConfirmSkip(true);
-          }
+          opener.current = (e.nativeEvent as SubmitEvent).submitter;
+          void submit();
         }}
         className="flex flex-col gap-3"
       >

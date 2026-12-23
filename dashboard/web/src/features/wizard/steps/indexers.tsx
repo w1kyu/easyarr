@@ -53,6 +53,13 @@ export function IndexersStep({ formId, onSaved, inSettings = false }: StepFormPr
       ? issueText(save.error.issues[0].message)
       : null;
 
+  const submit = async () => {
+    // Right after a reload the count is not there yet: wait for it before asking "later?".
+    const found = status.data ?? (await status.refetch()).data;
+    if (found?.count) save.mutate({ mode: 'added' }, { onSuccess: onSaved });
+    else setConfirmLater(true);
+  };
+
   return (
     <>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -84,11 +91,8 @@ export function IndexersStep({ formId, onSaved, inSettings = false }: StepFormPr
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (count > 0) save.mutate({ mode: 'added' }, { onSuccess: onSaved });
-            else {
-              opener.current = (e.nativeEvent as SubmitEvent).submitter;
-              setConfirmLater(true);
-            }
+            opener.current = (e.nativeEvent as SubmitEvent).submitter;
+            void submit();
           }}
         >
           <ol className="flex flex-col gap-3 text-14 leading-relaxed text-white/80">

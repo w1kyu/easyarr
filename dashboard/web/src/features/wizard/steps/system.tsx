@@ -62,6 +62,27 @@ export function SystemStep({ formId, view, onSaved }: StepFormProps) {
   const formRef = useFocusFirstError(errors);
   const hasProblem = check.data?.overall === 'error';
 
+  const submit = async () => {
+    // A click before the check is there counts too: it waits for the check (or tries it again).
+    const result = check.data ?? (await check.refetch()).data;
+    if (!result) return;
+    const problem = result.overall === 'error';
+    if (problem && !acknowledged) {
+      setErrors({ acknowledgedProblems: t('wizard.error.acknowledgeRequired') });
+      return;
+    }
+    setErrors({});
+    save.mutate(
+      { acknowledgedProblems: problem && acknowledged },
+      {
+        onSuccess: onSaved,
+        onError: (err) => {
+          if (err instanceof ApiError) setErrors(issuesToFieldErrors(err.issues, issueText));
+        },
+      },
+    );
+  };
+
   return (
     <form
       id={formId}
@@ -69,21 +90,7 @@ export function SystemStep({ formId, view, onSaved }: StepFormProps) {
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!check.data) return;
-        if (hasProblem && !acknowledged) {
-          setErrors({ acknowledgedProblems: t('wizard.error.acknowledgeRequired') });
-          return;
-        }
-        setErrors({});
-        save.mutate(
-          { acknowledgedProblems: hasProblem && acknowledged },
-          {
-            onSuccess: onSaved,
-            onError: (err) => {
-              if (err instanceof ApiError) setErrors(issuesToFieldErrors(err.issues, issueText));
-            },
-          },
-        );
+        void submit();
       }}
     >
       {check.isPending && <Loading>{t('system.checking')}</Loading>}

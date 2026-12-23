@@ -30,6 +30,8 @@ function fakeServer(info: SystemInfo) {
     vpnRunningFor: 5,
     settingsLost: false,
     diskFull: false,
+    /** The system check, the VPN configuration and the search sites wait for this. */
+    reading: Promise.resolve(),
     /** Saving a VPN configuration waits for this. */
     vpnSaving: Promise.resolve(),
     vpnTest: 'ok' as 'ok' | 'unreachable' | 'http500',
@@ -54,6 +56,9 @@ function fakeServer(info: SystemInfo) {
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (/^\/api\/(system-check|vpn\/config|prowlarr\/indexers)$/.test(url) && !init?.method) {
+      await db.reading;
+    }
     if (url === '/api/system-check') return json(evaluateSystem(info));
     if (url === '/api/wizard') return json(view());
     if (url === '/api/prowlarr/indexers')
@@ -460,6 +465,25 @@ describe('setup wizard', () => {
     await waitFor(() =>
       expect(server.posts).toEqual([{ step: 'account', body: { username: 'kevin' } }]),
     );
+  });
+
+  it.each([
+    ['system', 'Next', { acknowledgedProblems: false }],
+    ['vpn', 'Skip for now', { mode: 'configured' }],
+    ['indexers', 'Do this later', { mode: 'added' }],
+  ] as const)('%s: a click before the state has loaded waits for it', async (step, name, body) => {
+    doneUntil(step, 'torrents');
+    server.db.vpn = { provider: 'pia', lastTest: { ok: true } };
+    server.db.prowlarrCount = 1;
+    let loaded = () => {};
+    server.db.reading = new Promise((resolve) => (loaded = resolve));
+    renderAt(`/setup/${step}`);
+    const button = await screen.findByRole('button', { name });
+    await waitFor(() => expect(button.getAttribute('aria-disabled')).toBeNull());
+    fireEvent.click(button);
+    loaded();
+    await waitFor(() => expect(server.posts).toEqual([{ step, body }]));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('a ❌ in the system check needs "continue anyway"', async () => {
