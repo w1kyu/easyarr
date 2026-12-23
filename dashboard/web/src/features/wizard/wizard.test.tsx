@@ -629,6 +629,17 @@ describe('setup wizard', () => {
     expect(server.posts.at(-1)).toEqual({ step: 'indexers', body: { mode: 'added' } });
   });
 
+  it('Indexers step: a failed question to Prowlarr is not "no search sites"', async () => {
+    doneUntil('indexers', 'torrents');
+    server.db.reading = Promise.reject(new Error('connection lost'));
+    server.db.reading.catch(() => {});
+    renderAt('/setup/indexers');
+    expect(await screen.findByText(/Prowlarr isn't answering right now/)).toBeTruthy();
+    server.db.reading = Promise.resolve();
+    fireEvent.click(screen.getByRole('button', { name: /Check again/ }));
+    expect(await screen.findByText('No search sites in Prowlarr yet.')).toBeTruthy();
+  });
+
   it('What do you want?: at least one library, language and quality are saved', async () => {
     doneUntil('library', 'torrents');
     server.db.completed.push('indexers');

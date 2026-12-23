@@ -128,7 +128,7 @@ export function IndexersStep({ formId, onSaved, inSettings = false }: StepFormPr
             >
               {status.isPending ? (
                 <p className="text-13 text-white/60">{t('indexers.checking')}</p>
-              ) : status.data && !status.data.reachable ? (
+              ) : !status.data?.reachable ? (
                 <p className="flex items-start gap-2 text-13 text-amber-200">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                   {t('indexers.unreachable')}
