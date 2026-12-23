@@ -44,7 +44,7 @@ export class CleanuparrApi {
 
   async ready(): Promise<void> {
     const res = await this.http.raw('/health');
-    const body = (await res.text()).trim().toLowerCase();
+    const body = (await this.http.network('GET /health', () => res.text())).trim().toLowerCase();
     if (!res.ok || body !== 'healthy')
       throw new ServiceError('cleanuparr', 'starting', `/health → ${res.status} ${body}`);
   }

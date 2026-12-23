@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HttpClient, ServiceError } from './http.js';
+import { CleanuparrApi } from './services/cleanuparr.js';
+import { JellyfinClient } from './services/jellyfin.js';
 
 describe('HttpClient errors', () => {
   it('tells a slow answer (timeout) from a service that is not there (unreachable)', async () => {
@@ -50,6 +52,24 @@ describe('HttpClient errors', () => {
     expect(await cut(new DOMException('too slow', 'TimeoutError'))).toMatchObject({
       name: 'ServiceError',
       code: 'timeout',
+    });
+  });
+
+  it.each([
+    ['jellyfin', JellyfinClient],
+    ['cleanuparr', CleanuparrApi],
+  ])('%s: a /health answer that breaks off is a ServiceError', async (_name, Client) => {
+    const cut = async () =>
+      new Response(
+        new ReadableStream({
+          pull(c) {
+            c.error(new TypeError('terminated'));
+          },
+        }),
+      );
+    await expect(new Client('http://service', cut).ready()).rejects.toMatchObject({
+      name: 'ServiceError',
+      code: 'unreachable',
     });
   });
 });
