@@ -151,22 +151,24 @@ const PEM_BLOCK = /-----BEGIN [A-Z0-9 ]+-----[\s\S]*?-----END [A-Z0-9 ]+-----/g;
 const OVPN_BLOCK =
   /<(key|cert|ca|tls-auth|tls-crypt|tls-crypt-v2|secret|pkcs12|auth-user-pass)>[\s\S]*?<\/\1>/gi;
 
-/** `scheme://user:password@` and `scheme://user@`. */
-const URL_CREDENTIALS = /\b([a-z][a-z0-9+.-]*:\/\/)([^\s/:@?#'"<>]+)(?::([^\s/@?#'"<>]*))?@/gi;
+/**
+ * `scheme://user:password@` and `scheme://user@`. The scheme is a lookbehind, read only once a `://`
+ * is found: as part of the match, a long run like `a.a.a.` takes minutes.
+ */
+const URL_CREDENTIALS = /(?<=\b[a-z][a-z0-9+.-]*):\/\/([^\s/:@?#'"<>]+)(?::([^\s/@?#'"<>]*))?@/gi;
 
 /** `Authorization: Bearer xyz`, `Authorization: Basic xyz`, `X-Api-Key: xyz` headers. */
 const AUTH_HEADER =
   /\b((?:proxy-)?authorization)(["']?\s*[:=]\s*["']?)(?:(bearer|basic|digest|token|mediabrowser)\s+)?([^\s"',;]+)/gi;
 
 /**
- * `name=value`, `name: value`, `"name":"value"` for sensitive names, optionally prefixed
+ * `name=value`, `name: value`, `"name":"value"` for sensitive names, whatever is before them
  * (`WIREGUARD_PRIVATE_KEY=`, `x-api-key:`, `email_pwd =`, `plexToken:`) or URL-encoded
  * (`%26apikey%3D`). A quoted value is masked up to its closing quote, or to the end of a line
  * that was cut off: passwords have spaces and commas.
  */
 const KEY_VALUE = new RegExp(
-  String.raw`(["']?(?:\b|%[0-9a-f]{2})(?:[A-Za-z0-9]+[_-])*[A-Za-z0-9]*?` +
-    String.raw`(password|passwd|passphrase|pwd|pass|passkey|api[_-]?key|apikey|(?:nzb|rss|auth)[_-]?key|` +
+  String.raw`((password|passwd|passphrase|pwd|pass|passkey|api[_-]?key|apikey|(?:nzb|rss|auth)[_-]?key|` +
     String.raw`access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|private[_-]?key|` +
     String.raw`preshared[_-]?key|session[_-]?id|client[ _-]identifier|cookie|username|user|email)\b["']?)` +
     String.raw`(\s*[=:]\s*|%3[AD])(["']?)(?!\[REDACTED)` +
@@ -205,10 +207,11 @@ const ANNOUNCE_KEY =
 /**
  * Notification services put their secrets in the address: Apprise URLs (Bazarr, Cleanuparr:
  * `tgram://bot-token/chat`, `mailto://user:pass@host`), webhook paths and Telegram bot tokens.
- * Any scheme that isn't a plain network or file address is masked whole, typos included.
+ * Any scheme that isn't a plain network or file address is masked whole, typos included. The scheme is
+ * a lookbehind for the same reason as in URL_CREDENTIALS.
  */
 const OTHER_URL =
-  /\b(?!(?:https?|wss?|ftps?|nntps?|udp|tcp|tls|socks\w*|file):\/\/)([a-z][a-z0-9+.-]*:\/\/)[^\s"'<>]+/gi;
+  /(?<=\b(?!(?:https?|wss?|ftps?|nntps?|udp|tcp|tls|socks\w*|file):\/\/)[a-z][a-z0-9+.-]*):\/\/[^\s"'<>]+/gi;
 const WEBHOOK_PATH =
   /(\/api\/webhooks\/|hooks\.slack\.com\/services\/|\/passthrough\/|\/notify\/|(?<![\w.-])ntfy\.sh\/)[^\s"'<>?#)]+/gi;
 const TELEGRAM_TOKEN = /\b(bot)?\d{6,12}:[A-Za-z0-9_-]{30,}/g;
@@ -300,17 +303,17 @@ export function redactText(text: string, opts: RedactOptions = {}): string {
   out = out.replace(PEM_BLOCK, redacted('key'));
   out = out.replace(OVPN_BLOCK, (_m, tag: string) => `<${tag}>${redacted('key')}</${tag}>`);
   if (opts.known?.length) out = maskKnown(out, opts.known);
-  out = out.replace(OTHER_URL, `$1${redacted('secret')}`);
+  out = out.replace(OTHER_URL, `://${redacted('secret')}`);
   out = out.replace(WEBHOOK_PATH, `$1${redacted('secret')}`);
   out = out.replace(TELEGRAM_TOKEN, `$1${redacted('token')}`);
   out = out.replace(ENCODED_URL, `$1${redacted('secret')}`);
   for (const re of NOTIFY_TARGETS) out = out.replace(re, `$1${redacted('secret')}`);
   for (const re of USER_PHRASES) out = out.replace(re, `$1${redacted('username')}`);
   out = out.replace(COOKIE_HEADER, `$1${redacted('token')}`);
-  out = out.replace(URL_CREDENTIALS, (_m, scheme: string, _user: string, pass?: string) =>
+  out = out.replace(URL_CREDENTIALS, (_m, _user: string, pass?: string) =>
     pass === undefined
-      ? `${scheme}${redacted('username')}@`
-      : `${scheme}${redacted('username')}:${redacted('password')}@`,
+      ? `://${redacted('username')}@`
+      : `://${redacted('username')}:${redacted('password')}@`,
   );
   out = out.replace(
     AUTH_HEADER,
