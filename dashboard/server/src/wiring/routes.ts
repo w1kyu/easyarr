@@ -101,7 +101,8 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
       } else {
         request.log.error({ err }, 'wiring run failed');
         if (!res.writableEnded) {
-          res.write(`event: error\ndata: ${JSON.stringify({ error: 'internal' })}\n\n`);
+          const error = (err as NodeJS.ErrnoException).code === 'ENOSPC' ? 'disk_full' : 'internal';
+          res.write(`event: error\ndata: ${JSON.stringify({ error })}\n\n`);
         }
       }
     } finally {

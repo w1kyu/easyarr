@@ -96,7 +96,7 @@ export class WizardService {
         }
         case 'account': {
           const input = parseOrThrow(accountInputSchema, body);
-          if (input.password === undefined && !state.account) {
+          if (input.password === undefined && !state.account?.passwordHash) {
             throw new WizardError(400, 'invalid', [
               { path: 'password', message: 'wizard.error.passwordRequired' },
             ]);

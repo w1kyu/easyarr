@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { Field } from '~/components/field';
 import { SelectField } from '~/components/select-field';
 import { WhatsThis } from '~/features/docs/whats-this';
+import { useSaveErrorText } from '~/features/wizard/wizard-api';
 import { ApiError, backupApi } from '~/lib/api';
 import { ErrorAlert, InfoAlert } from '@/components/ui/alert';
 import {
@@ -199,6 +200,7 @@ const errorCode = (err: unknown) => (err instanceof ApiError ? err.code : 'gener
 
 function AutomaticBackups({ view }: { view: BackupSettingsView }) {
   const { t, i18n } = useTranslation();
+  const errorText = useSaveErrorText();
   const client = useQueryClient();
   const heading = useRef<HTMLHeadingElement>(null);
   const save = useMutation({
@@ -277,7 +279,7 @@ function AutomaticBackups({ view }: { view: BackupSettingsView }) {
           })}
         />
       )}
-      {save.isError && <ErrorAlert description={t('backup.auto.saveFailed')} />}
+      {save.isError && <ErrorAlert description={errorText(save.error)} />}
       <FileList files={view.files} heading={heading} />
     </div>
   );

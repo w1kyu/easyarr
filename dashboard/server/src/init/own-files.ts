@@ -64,12 +64,12 @@ export async function loadOwnFiles(opts: {
     recovered: { at: new Date().toISOString(), backup: backup?.createdAt ?? null },
   };
   if (newState.account && !newSecrets.account) {
-    // The password is gone: ask for it again. The other answers stay.
+    // The passwords are gone: ask for them again. The other answers stay.
     newState.account = { ...newState.account, passwordHash: '' };
     newState.wizard = {
       ...newState.wizard,
       completedSteps: newState.wizard.completedSteps.filter(
-        (s) => s !== 'account' && s !== 'finish',
+        (s) => s !== 'account' && s !== 'usenet' && s !== 'finish',
       ),
     };
   }
