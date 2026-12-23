@@ -75,6 +75,17 @@ function setup(world = new World()) {
 }
 
 describe('wiring steps', () => {
+  it("gets Cleanuparr's key back after EasyArr lost its key and password (D-123)", async () => {
+    const { world: w, run } = setup();
+    await run();
+    delete w.keys['cleanuparr'];
+    delete w.keys['cleanuparr-password'];
+    expect((await run()).failed).toEqual([]);
+    expect(w.keys['cleanuparr']).toBe('cu-key');
+    // Not a new random password, which Cleanuparr would never accept.
+    expect(w.keys['cleanuparr-password']).toBeUndefined();
+  });
+
   it('connects everything on a fresh install', async () => {
     const { world: w, run } = setup();
     const r = await run();

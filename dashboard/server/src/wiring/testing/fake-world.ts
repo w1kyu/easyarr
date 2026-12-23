@@ -1102,7 +1102,12 @@ export class World {
     }
     if (!this.cu.setup) return [403, { error: 'Setup required' }];
     if (p === '/api/account/api-key')
-      return h.get('authorization') === 'Bearer jwt'
+      // Without credentials the address decides: every client here is a private address, like the
+      // dashboard (TrustedNetworkAuthenticationHandler).
+      return h.get('authorization') === 'Bearer jwt' ||
+        (!h.has('authorization') &&
+          !h.has('x-api-key') &&
+          (this.cu.general['auth'] as Json)['disableAuthForLocalAddresses'] === true)
         ? [200, { apiKey: this.cu.apiKey }]
         : [401, ''];
     if (h.get('x-api-key') !== this.cu.apiKey) return [401, ''];

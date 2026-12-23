@@ -70,6 +70,17 @@ export class CleanuparrApi {
     return this.apiKeyByLogin(username, password);
   }
 
+  /** Without a login: works once trustLocalAddresses() has run, unless the user turned that off. */
+  async apiKeyAsTrusted(): Promise<string | null> {
+    try {
+      return (await this.http.json('/api/account/api-key', z.object({ apiKey: z.string() })))
+        .apiKey;
+    } catch (err) {
+      if (err instanceof ServiceError && err.code === 'auth') return null;
+      throw err;
+    }
+  }
+
   async apiKeyByLogin(username: string, password: string): Promise<string> {
     const login = await this.http.json(
       '/api/auth/login',
