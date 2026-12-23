@@ -92,7 +92,7 @@ export function Dashboard() {
           size="lg"
           variant="primary"
           className="h-11 p-1 text-14"
-          tabClassName="min-w-28 px-5 font-medium"
+          tabClassName="min-w-28 px-5 font-medium focus-visible:ring-2 focus-visible:ring-white/50"
           tabs={[
             { id: 'simple', label: t('dash.mode.simple') },
             { id: 'advanced', label: t('dash.mode.advanced') },
