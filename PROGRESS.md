@@ -154,6 +154,24 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — Update from v0.1.0 (Claude Code on oni)
+- v0.1.0 with its released images, set up to Finish twice (Usenet only; Usenet and torrents), with
+  requests, changed settings, a family account and backups. Then new images and the new compose file on
+  the same data, as umbrelOS does it. Test lab with a local VPN, news server and indexer.
+- Kept: accounts, passwords, API keys, libraries, watched state, requests, own settings, search sites, VPN,
+  backups, languages. The first start changes nothing, except: Bazarr's subtitle languages now follow a
+  later language change in the wizard (D-107).
+- No fault found: normal run, Repair, restart, new requests up to the import, restore of a v0.1.0 backup on
+  the updated install and on a new install, 7 power cuts (`docker kill`) in the first start, back to v0.1.0
+  and forward again.
+- Fixed: Repair could give a search site the address of another site (D-129). A restore reset the owner's
+  settings in qBittorrent and Cleanuparr (D-130).
+- Known, not fixed: a restore on a new install resets changed scores in the "EasyArr (…)" quality profiles,
+  because the first sync writes the guide's values (D-048). v0.1.0 does the same. Now in the backup guide.
+- Not checked: the real umbrelOS updater, a real loss of power (disk cache), real VPN, indexers and news
+  servers, arm64.
+- No owner test needed.
+
 ### 2026-12-23 — The whole product against the real services (Claude Code on oni)
 - `dev/stack.sh` with the real images and a local test lab (WireGuard server, news server, indexer, one
   public-domain film). No owner accounts, no real indexers.
