@@ -188,6 +188,22 @@ describe('wiring steps', () => {
     expect(Object.values(w.cu.seekerInstances).every((i) => i['enabled'] === true)).toBe(true);
   });
 
+  it('finishes a FlareSolverr proxy that an earlier run left without its tag', async () => {
+    const { world: w, run } = setup();
+    const proxies = w.arr.prowlarr.coll('indexerproxy');
+    w.timeoutAfter = 'POST prowlarr/apps/prowlarr/api/v1/indexerproxy';
+    expect((await run()).ok).toBe(false);
+    expect(proxies.items).toMatchObject([{ tags: [] }]); // no search site can use it
+    expect((await run()).failed).toEqual([]);
+    expect(proxies.items).toMatchObject([{ name: 'EasyArr – FlareSolverr', tags: [1] }]);
+    // The user's own proxy stays as it is.
+    const other = setup();
+    const own = other.world.arr.prowlarr.coll('indexerproxy');
+    own.add({ name: 'Mine', implementation: 'FlareSolverr', fields: [], tags: [] });
+    expect((await other.run()).failed).toEqual([]);
+    expect(own.items).toMatchObject([{ name: 'Mine', tags: [] }]);
+  });
+
   it('signs in to Seerr again while it refuses the first sessions', async () => {
     const world = new World();
     world.seerr.refuseSessions = 3;
