@@ -304,7 +304,7 @@ describe('setup wizard', () => {
     });
     expect(screen.queryByTestId('vpn-provider-mullvad')).toBeNull();
     fireEvent.click(screen.getByTestId('vpn-provider-protonvpn'));
-    await screen.findByTestId('vpn-provider-name');
+    expect(document.activeElement).toBe(await screen.findByTestId('vpn-provider-name'));
     // WireGuard is pre-selected; Proton only needs the key.
     fireEvent.change(screen.getByLabelText('WireGuard private key'), {
       target: { value: 'wOEI9rqqbDwnN8/Bpp22sVz48T71vJ4fYmFWujulwUU=' },

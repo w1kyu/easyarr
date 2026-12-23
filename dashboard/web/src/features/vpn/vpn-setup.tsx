@@ -104,6 +104,7 @@ export function VpnSetup({
       key={current.id}
       provider={current}
       saved={saved}
+      picked={provider !== null}
       onChangeProvider={() => setPicking(true)}
       retestOnOpen={retestOnOpen && saved?.provider === current.id && saved.lastTest !== null}
       {...(onTested ? { onTested } : {})}
@@ -114,12 +115,14 @@ export function VpnSetup({
 function ProviderSetup({
   provider,
   saved,
+  picked,
   onChangeProvider,
   onTested,
   retestOnOpen,
 }: {
   provider: VpnProvider;
   saved: VpnConfigView | null;
+  picked: boolean;
   onChangeProvider: () => void;
   onTested?: (result: VpnTestView | null) => void;
   retestOnOpen: boolean;
@@ -129,6 +132,11 @@ function ProviderSetup({
   const [form, setForm] = useState<FormState>(() => initialForm(provider, saved));
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
   const formRef = useFocusFirstError(errors);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The list the user scrolled through is gone: start at the top of the provider they picked.
+  useEffect(() => {
+    if (picked) heading.current?.focus();
+  }, [picked]);
   const [phase, setPhase] = useState<'edit' | 'connecting' | 'done'>(
     retestOnOpen ? 'connecting' : 'edit',
   );
@@ -278,7 +286,12 @@ function ProviderSetup({
           <ArrowLeft className="size-4" aria-hidden />
           {t('vpn.changeProvider')}
         </button>
-        <h3 className="text-17 font-semibold -tracking-2" data-testid="vpn-provider-name">
+        <h3
+          ref={heading}
+          tabIndex={-1}
+          className="text-17 font-semibold -tracking-2 outline-hidden"
+          data-testid="vpn-provider-name"
+        >
           {provider.name}
         </h3>
         {provider.signupUrl && (
