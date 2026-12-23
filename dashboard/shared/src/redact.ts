@@ -172,9 +172,9 @@ const KEY_VALUE = new RegExp(
   String.raw`((password|passwd|passphrase|pwd|pass|passkey|api[_-]?key|apikey|(?:nzb|rss|auth)[_-]?key|` +
     String.raw`access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|private[_-]?key|` +
     String.raw`preshared[_-]?key|session[_-]?id|client[ _-]identifier|cookie|username|user|email)\b\\*["']?)` +
-    String.raw`(\s*[=:]\s*|%3[AD])(\\+["']|["']?)(?!\[REDACTED|\\+["'])` +
+    String.raw`(\s*[=:]\s*|%3[AD])(\\+["']|["']?)(?!\[REDACTED)` +
     String.raw`((?<=\\")(?:\\\\\\?.|\\?[^"\\\n])+|(?<=\\')(?:\\\\\\?.|\\?[^'\\\n])+|` +
-    String.raw`(?<=")(?:\\.|[^"\\\n])+|(?<=')(?:\\.|[^'\\\n])+|[^\s"'&,;<>{}\[\]]+)`,
+    String.raw`(?<=(?<!\\)")(?:\\.|[^"\\\n])+|(?<=(?<!\\)')(?:\\.|[^'\\\n])+|(?!\\+["'])[^\s"'&,;<>{}\[\]]+)`,
   'gi',
 );
 

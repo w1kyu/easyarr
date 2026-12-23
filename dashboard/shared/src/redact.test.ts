@@ -507,6 +507,18 @@ describe('values with separators and camelCase names', () => {
       String.raw`{"body":"{\"password\":\"a's, b\\\"c\",\"port\":1}"}`,
       String.raw`{"body":"{\"password\":\"${R('password')}\",\"port\":1}"}`,
     ],
+    // The value itself starts with a quote or a backslash.
+    [String.raw`{"password":"\"ab","a":1}`, `{"password":"${R('password')}","a":1}`],
+    [String.raw`{"password":"\\","a":1}`, `{"password":"${R('password')}","a":1}`],
+    [String.raw`{'password':'\'ab','a':1}`, `{'password':'${R('password')}','a':1}`],
+    [
+      String.raw`{"body":"{\"password\":\"\\\"ab\",\"a\":1}"}`,
+      String.raw`{"body":"{\"password\":\"${R('password')}\",\"a\":1}"}`,
+    ],
+    [
+      String.raw`{"body":"{\"password\":\"\\\\\",\"a\":1}"}`,
+      String.raw`{"body":"{\"password\":\"${R('password')}\",\"a\":1}"}`,
+    ],
     [String.raw`{\"X-Api-Key\": \"short-1\"}`, String.raw`{\"X-Api-Key\": \"${R('apikey')}\"}`],
     [String.raw`{\"password\":\"\",\"a\":\"b\"}`, String.raw`{\"password\":\"\",\"a\":\"b\"}`],
     // No closing quote (a cut-off line): the rest of that line, and only of that line.
