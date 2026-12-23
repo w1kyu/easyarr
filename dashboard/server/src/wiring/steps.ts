@@ -159,10 +159,6 @@ export function buildSteps(deps: StepDeps): {
     enabled: (p) => p.torrents,
     async run(ctx) {
       const q = qbit();
-      await ctx.once('qbittorrent.preferences', async () => {
-        await q.setPreferences(QBITTORRENT_DEFAULTS);
-        return true;
-      });
       // Categories first: the *arr apps would otherwise create them without a folder.
       for (const l of libsFor(ctx.plan)) {
         await ctx.resource({
@@ -177,6 +173,11 @@ export function buildSteps(deps: StepDeps): {
           },
         });
       }
+      await ctx.keepAfterLoss('qbittorrent.category.', 'qbittorrent.preferences');
+      await ctx.once('qbittorrent.preferences', async () => {
+        await q.setPreferences(QBITTORRENT_DEFAULTS);
+        return true;
+      });
     },
   };
 
@@ -369,6 +370,12 @@ export function buildSteps(deps: StepDeps): {
 
       // Hardlinks (instant moves, no double disk space) and completed download handling: on by
       // default, made sure of once; afterwards they're the user's.
+      await ctx.keepAfterLoss(
+        `${app}.rootfolder`,
+        `${app}.hardlinks`,
+        `${app}.rename`,
+        `${app}.completedDownloadHandling`,
+      );
       await ctx.once(`${app}.hardlinks`, () =>
         a.updateConfig('mediamanagement', (c) => {
           if (c['copyUsingHardlinks'] === true) return false;
@@ -772,6 +779,7 @@ export function buildSteps(deps: StepDeps): {
       // Installs wired before D-100 set the defaults with the old 'bazarr.connect' key when a
       // profile existed then; only a profile EasyArr creates now sets them again.
       const legacy = ctx.applied('bazarr.connect');
+      await ctx.keepAfterLoss('bazarr.languageprofile', 'bazarr.defaultProfile');
       if (!ctx.applied('bazarr.defaultProfile') && (created || !legacy)) {
         const profileId = (await b.languageProfiles())[0]?.profileId;
         if (profileId !== undefined) {
@@ -918,6 +926,7 @@ export function buildSteps(deps: StepDeps): {
         );
         return changed;
       });
+      await ctx.keepAfterLoss('jellyfin.library.', 'jellyfin.loginHint');
       // A hint under Jellyfin's sign-in form: the login is the account from the setup, not the
       // app's name (owner test 2026-12-06: "EasyArr" was typed as the username). Public page, so
       // no username in it. Set once; a text the user wrote stays.
@@ -928,6 +937,7 @@ export function buildSteps(deps: StepDeps): {
         return true;
       });
       if (ctx.plan.gpu) {
+        await ctx.keepAfterLoss('jellyfin.library.', 'jellyfin.hardwareAcceleration');
         await ctx.once('jellyfin.hardwareAcceleration', async () => {
           const gpu = await deps.gpu();
           if (!gpu) return false;
@@ -1075,9 +1085,19 @@ export function buildSteps(deps: StepDeps): {
       const s = seerr();
       await repairSeerrJellyfin(ctx, apiKey);
       // Movies + shows libraries: enabled once each; a library the user switches off stays off.
+      const setUpBefore =
+        ctx.historyLost &&
+        !ctx.applied('jellyseerr.initialize') &&
+        (await s.publicSettings()).initialized;
       for (const lib of await s.syncLibraries(apiKey)) {
         await ctx.once(`jellyseerr.library.${lib.id}`, async () => {
           if (lib.enabled) return false;
+          // After a loss of the ledger only a library that this run made is new (D-124).
+          const isNew = libsFor(ctx.plan).some((l) => {
+            const made = ctx.entry(`jellyfin.library.${l.category}`);
+            return made?.id === lib.id && !made.adopted;
+          });
+          if (setUpBefore && !isNew) return false;
           await s.enableLibrary(apiKey, lib.id);
           return true;
         });
@@ -1198,7 +1218,6 @@ export function buildSteps(deps: StepDeps): {
         ctx.changed();
       }
       c.useKey(apiKey);
-      await ctx.once('cleanuparr.trustLocal', () => c.trustLocalAddresses());
       const version: Record<Arr, number> = { sonarr: 4, radarr: 6, lidarr: 3 };
       for (const l of libsFor(ctx.plan)) {
         const type = l.app as CleanuparrArr;
@@ -1221,6 +1240,8 @@ export function buildSteps(deps: StepDeps): {
             }),
         });
       }
+      await ctx.keepAfterLoss('cleanuparr.', 'cleanuparr.trustLocal');
+      await ctx.once('cleanuparr.trustLocal', () => c.trustLocalAddresses());
       if (ctx.plan.torrents) {
         await ctx.resource({
           key: 'cleanuparr.downloadclient.qbittorrent',
@@ -1248,6 +1269,7 @@ export function buildSteps(deps: StepDeps): {
         // "downloading metadata", stalled without peers or errored earns a strike; at the limit
         // Cleanuparr removes it through Sonarr/Radarr with a blocklist entry and its Seeker
         // searches for another release. Only public torrents — private trackers have own rules.
+        await ctx.keepAfterLoss('cleanuparr.downloadclient.', 'cleanuparr.queueCleaner');
         await ctx.once('cleanuparr.queueCleaner', async () => {
           const qc = await c.queueCleaner();
           if (qc.enabled) return false;
@@ -1291,6 +1313,8 @@ export function buildSteps(deps: StepDeps): {
       if (!ctx.applied('cleanuparr.seeker')) {
         const sk = await c.seeker();
         if (sk.instances.length > 0) {
+          await ctx.keepAfterLoss('cleanuparr.sonarr', 'cleanuparr.seeker');
+          await ctx.keepAfterLoss('cleanuparr.radarr', 'cleanuparr.seeker');
           await ctx.once('cleanuparr.seeker', async () => {
             if (sk.proactiveSearchEnabled) return false;
             await c.setSeeker({

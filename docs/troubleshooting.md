@@ -66,7 +66,8 @@ automatic backup. Your movies, shows and apps are still there.
 2. You don't need to close the message: it goes away after a week.
 
 If the setup opens instead and says that EasyArr lost some of its own settings, there was no
-automatic backup. Answer the questions again, with the same username and password as before.
+automatic backup. Answer the questions again, with the same username and password as before. What you
+changed in the apps themselves stays.
 
 ### "Update EasyArr to continue"
 

@@ -383,6 +383,14 @@ describe('init', () => {
       );
       expect(kept).toHaveLength(1);
       expect(await read(`easyarr/${kept[0]}`)).toBe('[]');
+
+      // The wiring must know that its empty ledger is not a new install (D-124).
+      expect(state.wiring.historyLost).toBeUndefined();
+      await fs.writeFile(easyarr('state.json'), '');
+      await runInit(cfg, log);
+      expect(JSON.parse(await read('easyarr/state.json'))).toMatchObject({
+        wiring: { ledger: [], applied: [], historyLost: true },
+      });
     });
 
     it('a missing file comes back too, but a new install gets no old settings', async () => {

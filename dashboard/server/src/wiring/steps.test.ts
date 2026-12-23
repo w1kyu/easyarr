@@ -15,8 +15,9 @@ class MemoryLedger implements LedgerStore {
   ledger: LedgerEntry[] = [];
   applied: string[] = [];
   runs: WiringRunSummary[] = [];
+  historyLost = false;
   async read() {
-    return { ledger: [...this.ledger], applied: [...this.applied] };
+    return { ledger: [...this.ledger], applied: [...this.applied], historyLost: this.historyLost };
   }
   async upsert(e: LedgerEntry) {
     this.ledger = [...this.ledger.filter((x) => x.key !== e.key), e];
@@ -84,6 +85,69 @@ describe('wiring steps', () => {
     expect(w.keys['cleanuparr']).toBe('cu-key');
     // Not a new random password, which Cleanuparr would never accept.
     expect(w.keys['cleanuparr-password']).toBeUndefined();
+  });
+
+  describe('after EasyArr lost its settings without a backup (D-124)', () => {
+    const lose = (store: MemoryLedger) =>
+      Object.assign(store, { ledger: [], applied: [], historyLost: true });
+
+    it('keeps what the user changed in the apps', async () => {
+      const { world: w, store, run } = setup();
+      await run();
+      w.qbt.prefs['max_ratio_act'] = 3;
+      for (const [app, rename] of [
+        ['sonarr', 'renameEpisodes'],
+        ['radarr', 'renameMovies'],
+        ['lidarr', 'renameTracks'],
+      ] as const) {
+        Object.assign(w.arr[app].config['mediamanagement'] as Json, { copyUsingHardlinks: false });
+        Object.assign(w.arr[app].config['naming'] as Json, { [rename]: false });
+        Object.assign(w.arr[app].config['downloadclient'] as Json, {
+          enableCompletedDownloadHandling: false,
+        });
+      }
+      w.bz.settings['settings-general-serie_default_enabled'] = 'false';
+      w.jf.branding['LoginDisclaimer'] = '';
+      w.jf.encoding['HardwareAccelerationType'] = 'none';
+      (w.seerr.libs[0] as Json)['enabled'] = false;
+      (w.cu.general['auth'] as Json)['disableAuthForLocalAddresses'] = false;
+      w.cu.queueCleaner['enabled'] = false;
+      w.cu.seeker['proactiveSearchEnabled'] = false;
+      const apps = () =>
+        structuredClone([
+          w.qbt.prefs,
+          w.arr.sonarr.config,
+          w.arr.radarr.config,
+          w.arr.lidarr.config,
+          w.bz.settings,
+          w.jf.branding,
+          w.jf.encoding,
+          w.seerr.libs,
+          w.cu.general,
+          w.cu.queueCleaner,
+          w.cu.seeker,
+        ]);
+      const before = apps();
+      lose(store);
+      expect((await run()).failed).toEqual([]);
+      expect(apps()).toEqual(before);
+      expect((await run()).changes).toBe(0);
+      expect(apps()).toEqual(before);
+    });
+
+    it('still sets up what was not set up before', async () => {
+      const { world: w, store, run } = setup();
+      const libraries = { movies: false, tv: true, music: false };
+      await run('run', { ...everything, torrents: false, libraries });
+      lose(store);
+      w.seerr.libs.push({ id: 'lib-Movies', name: 'Movies', enabled: false, type: 'movie' });
+      expect((await run()).failed).toEqual([]);
+      expect(w.qbt.prefs).toMatchObject({ max_ratio_act: 0 });
+      expect(w.arr.radarr.config['naming']).toMatchObject({ renameMovies: true });
+      expect(w.bz.settings).toMatchObject({ 'settings-general-use_radarr': 'true' });
+      expect(w.seerr.libs[1]).toMatchObject({ enabled: true });
+      expect(w.cu.queueCleaner).toMatchObject({ enabled: true });
+    });
   });
 
   it('connects everything on a fresh install', async () => {
