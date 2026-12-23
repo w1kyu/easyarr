@@ -595,3 +595,14 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** Issue #1. Jellyfin is the only place that knows the truth, also after a change by hand there. With both passwords on disk before the call, no crash can leave EasyArr with neither. Checked against the pinned Jellyfin 12.4 and Seerr v3.5.1 images: the change ends all Jellyfin sessions and keeps the API keys.
 **Alternatives:** Compare the current password with EasyArr's copy (wrong after a change by hand). Save in EasyArr first and roll back on an error (a timeout is not an error: the change may have worked).
 **Trade-off:** Sessions on the request page stay signed in (up to 30 days): Seerr has no API to end them. The count of wrong passwords is in memory and starts again after a restart of EasyArr. A restore of an older backup brings back the password of that time.
+
+### D-114 — The time zone is a setting in Umbrel, for every service except `vpn` (2026-12-23)
+**Decision:** `umbrel-app.yml` offers `TZ` as free text under `environment:`. It goes to all services that have `TZ` in the compose file, also to the dashboard, but never to `vpn`. The compose file keeps `Etc/UTC` as the default. The dashboard reads Bazarr's log times as local time and turns Cleanuparr's times into UTC. A unit test compares the service list with the compose file.
+**Why:** Issue #8. Umbrel hides the whole setting without a message if one service name is wrong, and its linter does not check this. Bazarr writes log times without an offset, so the dashboard must know Bazarr's zone. Cleanuparr sends its offset, and the AI prompt sorts log lines as text. Nothing else in the dashboard depends on `TZ`: automatic backups keep their own zone (D-094).
+**Invalid values:** Checked with the pinned versions of all 14 services: with `TZ=Berlin` or an empty `TZ`, every container starts, stays healthy and uses UTC. So there is no extra protection.
+**Alternatives:** A list to choose from (`options`) — rejected, because about 400 names would have to be kept up to date. No `TZ` for the dashboard — rejected, because it would then have to guess Bazarr's zone.
+**Trade-off:** Umbrel does not report a typo; the apps just stay on UTC. The VPN log stays in UTC inside the container; the log viewer shows the browser's time for all sources. With short names such as `CET`, Node uses UTC and Bazarr does not, so Bazarr's lines in the log viewer are off by the offset. The setting needs umbrelOS 2.0; older versions ignore it.
+
+### D-115 — Media on an external drive waits for v2 (2026-12-23)
+**Decision:** Issue #10 (`folderAccess`) is not part of v1.1. A first version would support only ext4 drives on USB.
+**Why:** All 11 `/data` mounts must share one slot, or hardlinks between downloads and media break. Ownership and hardlinks on exFAT, NTFS and SMB are not proven. If the drive is missing at start, the whole app stays down. Users would have to move their existing media by hand.
