@@ -6,7 +6,11 @@ import path from 'node:path';
  * Write a file atomically: temp file in the same directory → fsync → rename → fsync dir.
  * A crash leaves either the old or the new content, never a half-written file.
  */
-export async function writeFileAtomic(file: string, data: string, mode = 0o600): Promise<void> {
+export async function writeFileAtomic(
+  file: string,
+  data: string | Uint8Array,
+  mode = 0o600,
+): Promise<void> {
   const dir = path.dirname(file);
   await fs.mkdir(dir, { recursive: true });
   const tmp = path.join(

@@ -7,7 +7,7 @@ import type {
   SystemInfo,
   VpnConfigInput,
 } from '@easyarr/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../http-errors.js';
 import { ActivityGate, type GateTicket } from '../state/activity.js';
 import { Mutex } from '../state/mutex.js';
@@ -223,6 +223,32 @@ describe('creating backups', () => {
     const { manifest } = await svc.create('manual');
     expect(manifest.parts).toEqual(['easyarr']);
     expect(native.created).toEqual([]);
+  });
+
+  it('flushes a backup file and an upload to the disk before they get their name', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    const { svc } = service(a);
+    const probe = await fs.open(path.join(a, 'probe'), 'w');
+    const proto = Object.getPrototypeOf(probe) as fs.FileHandle;
+    await probe.close();
+    const flushed = new Set<number>();
+    const sync = proto.sync;
+    const spy = vi.spyOn(proto, 'sync').mockImplementation(async function (this: fs.FileHandle) {
+      flushed.add((await this.stat()).ino);
+      return sync.call(this);
+    });
+    try {
+      await svc.runAutomatic();
+      const [file] = (await svc.view()).files;
+      const backup = path.join(a, 'backups', file!.name);
+      expect(flushed).toContain((await fs.stat(backup)).ino);
+      flushed.clear();
+      await svc.saveUpload(await fs.readFile(backup));
+      expect(flushed.size).toBeGreaterThan(0);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('runs the automatic backup once a day at the chosen local time and keeps the newest N', async () => {
