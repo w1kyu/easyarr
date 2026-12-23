@@ -1181,14 +1181,19 @@ export function buildSteps(deps: StepDeps): {
       const keys = await deps.keys();
       let apiKey = keys['cleanuparr'];
       if (!apiKey || !(await c.keyWorks(apiKey))) {
-        let password = keys['cleanuparr-password'];
-        if (!password) {
-          password = randomBytes(18).toString('base64url');
-          await deps.saveKey('cleanuparr-password', password);
+        const done = await c.setupCompleted();
+        // EasyArr may have lost its key and password (D-120).
+        apiKey = (done && (await c.apiKeyAsTrusted())) || undefined;
+        if (!apiKey) {
+          let password = keys['cleanuparr-password'];
+          if (!password) {
+            password = randomBytes(18).toString('base64url');
+            await deps.saveKey('cleanuparr-password', password);
+          }
+          apiKey = done
+            ? await c.apiKeyByLogin('easyarr', password)
+            : await c.completeSetup('easyarr', password);
         }
-        apiKey = (await c.setupCompleted())
-          ? await c.apiKeyByLogin('easyarr', password)
-          : await c.completeSetup('easyarr', password);
         await deps.saveKey('cleanuparr', apiKey);
         ctx.changed();
       }

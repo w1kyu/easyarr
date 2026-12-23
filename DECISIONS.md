@@ -646,3 +646,8 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 ### D-122 — A missing or damaged `vpn.env` is written again at start (2026-12-23)
 **Decision:** When the dashboard starts, it checks `vpn.env`. If the file is missing, empty, cut off or has NUL bytes, and `state.json` has VPN settings, the dashboard saves those settings again (`VpnService.save()`). If that is not possible, the VPN status is an error (`invalidSettings`) and no longer "connecting" for ever; saving the VPN form writes the file too.
 **Why:** The wrapper keeps all traffic blocked without the file (D-040), but it can't make the file. The dashboard has everything it needs.
+
+### D-123 — EasyArr gets a lost Cleanuparr key back without a login (2026-12-23)
+**Decision:** If Cleanuparr is set up but EasyArr has no working key, `cleanuparr.setup` first asks for the key without credentials (`GET /api/account/api-key`). Only if Cleanuparr refuses that, it logs in with the saved password.
+**Why:** Only EasyArr knows the random Cleanuparr password. When it was lost with `secrets.json`, the step made a new one, which Cleanuparr never accepted, and failed in every run. Cleanuparr already trusts the dashboard's private address (`disableAuthForLocalAddresses`, set by EasyArr), also for this route (`TrustedNetworkAuthenticationHandler.cs`, `AccountController.cs`, v2.10.12).
+**Trade-off:** It doesn't help a user who turned that trust off in Cleanuparr and also lost the password.
