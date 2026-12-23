@@ -99,6 +99,7 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-11-15 — Umbrel's Tailscale app runs with `network_mode: host` (tailscale0 on the host), so published ports (39096, 39055, Umbrel UI) answer on the Tailscale IP. — https://github.com/getumbrel/umbrel-apps/blob/f4c4f96a2498035f5778d29cba0a2a83be8c531b/tailscale/docker-compose.yml
 - 2026-11-15 — Servarr `AnalyticsEnabled` defaults to true and isn't written to config.xml until changed (D-081). — https://github.com/Sonarr/Sonarr/blob/cab419ade8ac7fcab5bf80394ee492abd35d5f5a/src/NzbDrone.Core/Configuration/ConfigFileProvider.cs#L227
 - 2026-11-09 — The compose restart policy isn't involved in restores: Servarr restarts in a new process, Jellyfin in-process → `restart: on-failure` stays (SPEC §11 [VERIFY]). (D-071)
+- 2026-12-23 — umbrelOS 2.0 sets `options timeout:2` for the host (`10-cloudflaredns.conf`) and Docker copies it into containers. Gluetun v3.41.3's startup check has a limit of 6 s and uses the options of `/etc/resolv.conf`; WireGuard repeats a handshake packet after 5 s; `HEALTH_VPN_DURATION_INITIAL` is obsolete (D-111). — https://github.com/getumbrel/umbrel/blob/d6fc036223c499763b2e0b3963be49bedf3e7466/packages/os/overlay/etc/NetworkManager/conf.d/10-cloudflaredns.conf + https://github.com/qdm12/gluetun/blob/v3.41.3/internal/healthcheck/checker.go
 - 2026-12-22 — Seerr v3.5.1 requests carry no failure reason; `GET /api/v1/settings/logs` (admin key) does: "… marking status as FAILED" has `data.requestId`, the error line before it has `data.errorMessage` and `data.response` (Radarr's/Sonarr's reply with the .NET exception) (D-105). — https://github.com/seerr-team/seerr/blob/v3.5.1/server/subscriber/MediaRequestSubscriber.ts , `server/routes/settings/index.ts`, `server/api/servarr/radarr.ts`
 
 - 2026-11-27 — umbrelOS app update = stop → copy only `docker-compose.yml`, `*.template`, `exports.sh`, `torrc`, `hooks` (then `umbrel-app.yml`) → pull → start; `data/` is never copied on update → D-083 upgrade test. — https://github.com/getumbrel/umbrel/blob/1cd9cd68ca46854fbeb5fbe02d89edba984c3fa4/packages/umbreld/source/modules/apps/legacy-compat/app-script#L866-L904
@@ -150,6 +151,18 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — VPN connects slowly (#12) and a review of PR #19 (Claude Code on oni)
+- **#12 (D-111):** umbrelOS's `timeout:2` cut Gluetun's startup check to 4 s, less than WireGuard's
+  5 s repeat. The wrapper now drops that option. Reproduced and checked with a local WireGuard server;
+  not checked on a real Umbrel, and why the first packets got no answer there is still open.
+- If it happens again, run this in the VPN container during the loop: `wg show` (handshake, transfer)
+  and a capture of UDP port 51820 on `eth0`. They show if the first packet leaves, if an answer comes
+  back, and if the repeat after 5 s is answered.
+- **Redaction:** a quoted password with a space, comma, `&` or `;` was masked only up to that
+  character, and names like `plexToken` or `authPass` not at all. Both are masked now.
+- Local branch only: no CI run, no pushed image. The VPN image needs a new pin in `umbrel/`.
+- Owner test: after the update, restart EasyArr. The VPN is connected within about a minute.
+
 ### 2026-12-22 — v1.1: logs for Bazarr, Jellyseerr and Cleanuparr (#6) (Claude Code on oni)
 - Advanced → Logs and the diagnostics zip include the three apps (D-109). Redaction also covers
   notification addresses and targets, user names in sentences and host names without a port.
