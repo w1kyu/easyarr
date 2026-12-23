@@ -43,6 +43,8 @@ test('steps 1–5: welcome, system check, account, download method, VPN', async 
   await expect(page).toHaveURL(/\/setup\/vpn$/);
   await page.getByLabel('Search VPN providers').fill('private internet');
   await page.getByTestId('vpn-provider-pia').click();
+  await expect(page.getByTestId('vpn-provider-name')).toBeFocused();
+  await expect(page.getByTestId('vpn-provider-name')).toBeInViewport();
   await page.getByLabel('VPN username').fill('p1234567');
   await page.getByLabel('VPN password').fill('correct-horse-vpn-9');
   await page.getByRole('button', { name: 'Connect' }).click();
