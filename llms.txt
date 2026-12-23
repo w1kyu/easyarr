@@ -1815,6 +1815,9 @@ time and how many to keep in **Settings → Backups**, or turn them off. The fir
 comes on the day after you install EasyArr or restore a backup onto a new install. Automatic
 backups from an earlier install of EasyArr stay in the folder until you delete them.
 
+If a power cut damages EasyArr's own settings file, EasyArr goes back to the newest automatic backup
+by itself at the next start and tells you on the home screen.
+
 Automatic backups stay on your Umbrel, without a password, in **Files → Home → EasyArr → backups**. That
 protects you from mistakes and broken apps, but not from a broken Umbrel. To keep a copy somewhere
 else:
@@ -1941,6 +1944,17 @@ VPN server is blocked by that site.
 2. If it stays: pick another VPN country in **Settings** → **VPN**.
 3. **Settings** → **Search sites** shows which site fails and since when. Some sites block VPNs or
    bots: remove that site there and add another one (see [Search sites](https://github.com/w1kyu/easyarr/blob/main/docs/indexers.md)).
+
+### "EasyArr went back to a backup of its settings"
+
+A file with EasyArr's settings was damaged, for example by a power cut. EasyArr used its newest
+automatic backup. Your movies, shows and apps are still there.
+
+1. Look through **Settings**. If you changed something after the date in the message, change it again.
+2. You don't need to close the message: it goes away after a week.
+
+If the setup opens instead and says that EasyArr lost some of its own settings, there was no
+automatic backup. Answer the questions again, with the same username and password as before.
 
 ### "Storage is almost full"
 

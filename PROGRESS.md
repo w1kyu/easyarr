@@ -154,6 +154,16 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — Damaged state files (Claude Code on the MacBook)
+- A damaged or missing `state.json` or `secrets.json` no longer stops EasyArr. It comes back from the
+  newest automatic backup, or the setup asks again. The damaged file is kept (D-120).
+- Init makes both files readable for the dashboard again if their permissions are wrong.
+- A full disk is named as the reason when saving fails. The old file stays whole (tried on a full volume).
+- Known, not fixed: a file from a newer EasyArr still stops the start without a message in the browser.
+  A damaged `vpn.env` needs a new save in Settings → VPN. Without a backup, Cleanuparr's password is lost
+  and its setup step keeps failing.
+- No owner test needed.
+
 ### 2026-12-23 — Leftovers 3: cut-off config files, backups, redaction, service errors (Claude Code on oni)
 - A cut-off `qBittorrent.conf` or `sabnzbd.ini` is found and repaired; the damaged file is kept (D-118).
 - Automatic and uploaded backup files are flushed to the disk, like `state.json`.
