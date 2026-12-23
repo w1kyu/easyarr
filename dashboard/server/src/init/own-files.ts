@@ -25,11 +25,11 @@ export async function loadOwnFiles(opts: {
   gluetunKey: string | undefined;
   changes: string[];
 }): Promise<Secrets> {
-  const { changes, gluetunKey } = opts;
+  const { changes } = opts;
   const states = stateStore(opts.stateDir);
   const secrets = secretsStore(opts.stateDir);
 
-  const read = async <T>(store: JsonStore<T>): Promise<T | undefined> => {
+  const read = async <T>(store: JsonStore<T>, gluetunKey?: string): Promise<T | undefined> => {
     const name = `easyarr/${path.basename(store.file)}`;
     // Init is root and could read the file anyway, but the dashboard could not.
     await fs.chmod(store.file, 0o600).catch((err: NodeJS.ErrnoException) => {
@@ -50,8 +50,10 @@ export async function loadOwnFiles(opts: {
       return undefined;
     }
   };
-  const state = await read(states);
-  const secret = await read(secrets);
+  const secret = await read(secrets, opts.gluetunKey);
+  // secrets.json first: Gluetun's file can be damaged too, and then holds no key or a random one.
+  const gluetunKey = secret?.apiKeys['gluetun'] ?? opts.gluetunKey;
+  const state = await read(states, gluetunKey);
   if (state && secret) return secret;
 
   if (!state) await setAside(states.file, changes);

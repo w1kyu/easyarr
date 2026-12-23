@@ -154,6 +154,16 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — Damaged state files, leftovers (Claude Code on the MacBook)
+- Settings from a newer EasyArr: every page says that the update is needed, and nothing is written (D-121).
+- A missing or damaged `vpn.env` is written again at start (D-122). The kill switch is unchanged.
+- The Cleanuparr key comes back after its password was lost (D-123).
+- After a loss without a backup, the user's changes in the apps stay (D-124).
+- The home screen names Usenet entries whose password is missing.
+- The backup is found when Gluetun's key file is damaged too (D-125).
+- Open: `*.broken` files with secrets are never removed (owner decision). D-123 and D-124 are tested
+  against the fakes only, not against the real apps.
+
 ### 2026-12-23 — Damaged state files (Claude Code on the MacBook)
 - A damaged or missing `state.json` or `secrets.json` no longer stops EasyArr. It comes back from the
   newest automatic backup, or the setup asks again. The damaged file is kept (D-120).
