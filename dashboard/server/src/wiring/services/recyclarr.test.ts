@@ -137,6 +137,7 @@ describe('RecyclarrFiles (D-101)', () => {
     pollMs: 0,
     sleep: async () => {
       runs += 1;
+      await fs.rm(path.join(dir, '.easyarr', 'sync-request'), { force: true });
       const at = new Date(Date.UTC(2026, 11, 8, 4, 0, runs)).toISOString();
       await fs.writeFile(
         path.join(dir, '.easyarr', 'last-sync.json'),
@@ -155,6 +156,22 @@ describe('RecyclarrFiles (D-101)', () => {
     expect(await files.writeConfig('a: 1\n')).toBe(true);
     await files.sync(syncWith(dir, 0));
     expect(await files.writeConfig('a: 1\n')).toBe(false);
+    expect(await files.writeConfig('a: 2\n')).toBe(true);
+  });
+
+  it('does not take the late result of an earlier sync for its own', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'recyclarr-'));
+    const files = new RecyclarrFiles(dir);
+    const late = async () => {
+      // An earlier sync ends: the runner writes its result, our request still waits.
+      const result = JSON.stringify({ exit: 0, at: '2026-12-08T03:00:00+00:00' });
+      await fs.writeFile(path.join(dir, '.easyarr', 'last-sync.json'), result);
+    };
+    const ours = syncWith(dir, 1);
+    let polls = 0;
+    const sleep = () => [late, async () => undefined, ours.sleep][Math.min(polls++, 2)]!();
+    await files.writeConfig('a: 2\n');
+    await expect(files.sync({ ...ours, sleep })).rejects.toThrow('sync failed (exit 1)');
     expect(await files.writeConfig('a: 2\n')).toBe(true);
   });
 

@@ -234,19 +234,21 @@ export class RecyclarrFiles {
   async sync(
     opts: { timeoutMs?: number; pollMs?: number; sleep?: (ms: number) => Promise<void> } = {},
   ) {
-    const before = (await this.lastResult())?.at ?? null;
-    await fs.mkdir(path.join(this.dir, '.easyarr'), { recursive: true });
-    await writeFileAtomic(
-      path.join(this.dir, '.easyarr', 'sync-request'),
-      `${new Date().toISOString()}\n`,
-      0o644,
-    );
+    let before = (await this.lastResult())?.at ?? null;
+    const request = path.join(this.dir, '.easyarr', 'sync-request');
+    await fs.mkdir(path.dirname(request), { recursive: true });
+    await writeFileAtomic(request, `${new Date().toISOString()}\n`, 0o644);
     const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     const deadline = Date.now() + (opts.timeoutMs ?? 10 * 60_000);
     while (Date.now() < deadline) {
-      await sleep(opts.pollMs ?? 3000);
+      // Well below the 3 s the runner waits between a result and the next request (see below).
+      await sleep(opts.pollMs ?? 1000);
       const r = await this.lastResult();
-      if (r && r.at !== before) {
+      if ((await readFileIfExists(request)) !== undefined) {
+        // The runner removes the request before it syncs. Until then, a new result belongs to an
+        // earlier sync that took longer than we waited: it doesn't know the current config.
+        before = r?.at ?? null;
+      } else if (r && r.at !== before) {
         if (r.exit === 0) {
           await fs.rm(this.pendingFile, { force: true });
           return;
