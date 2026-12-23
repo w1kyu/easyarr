@@ -474,7 +474,7 @@ test('backup: download an encrypted backup, change a setting, restore it', async
   await page.getByRole('link', { name: 'Restore from a backup' }).click();
   await expect(page).toHaveURL(/\/restore$/);
   // Only the button is a tab stop, not the hidden file field behind it.
-  await expect(page.getByTestId('restore-file')).toBeHidden();
+  await expect(page.getByTestId('restore-file')).toHaveCSS('display', 'none');
   await page.getByTestId('restore-file').setInputFiles(saved);
   await expect(page.getByText('This backup is protected with a password.')).toBeVisible();
   await page.getByLabel('Backup password', { exact: true }).fill('not-the-password');

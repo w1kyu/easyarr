@@ -169,6 +169,16 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
 - Not checked: a real VPN provider, real indexers and news servers, arm64, a wrong system clock.
 - No owner test needed.
 
+### 2026-12-23 — The web pages on a phone, by keyboard and with a screen reader (Claude Code on oni)
+- Walked every setup step and page with the e2e fakes in Chromium, Firefox and WebKit (360 and 390 px,
+  zoom 200 %). Fixed: a lost connection during a restore or repair, focus on the first wrong field, the
+  step after "Do this later", cut names, silent progress and results, the jump after picking a VPN
+  provider, invisible keyboard focus, grey and red text below WCAG AA.
+- Open, small: a Usenet field stays red after it is corrected, until Next; `document.title` is the same
+  on every page; at 180 CSS px (360 px at zoom 200 %) some settings pages scroll sideways.
+- Owner decision: white text on the brand purple has 4.3:1 (WCAG AA wants 4.5:1).
+- Not checked: a real screen reader, a real phone, a real Umbrel.
+
 ### 2026-12-23 — Damaged state files, leftovers (Claude Code on the MacBook)
 - Settings from a newer EasyArr: every page says that the update is needed, and nothing is written (D-121).
 - A missing or damaged `vpn.env` is written again at start (D-122). The kill switch is unchanged.

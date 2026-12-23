@@ -122,7 +122,7 @@ export function SystemStep({ formId, view, onSaved }: StepFormProps) {
             {t('system.acknowledge')}
           </label>
           {errors['acknowledgedProblems'] && (
-            <p role="alert" className="text-13 text-destructive2-lightest">
+            <p role="alert" className="text-13 text-red-300">
               {errors['acknowledgedProblems']}
             </p>
           )}

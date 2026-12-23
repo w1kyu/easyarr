@@ -320,7 +320,7 @@ function Advanced() {
           {t('settings.advanced.repair')}
         </Button>
       </div>
-      <p className="text-12 text-white/45">{t('settings.advanced.repairHint')}</p>
+      <p className="text-12 text-white/60">{t('settings.advanced.repairHint')}</p>
       {run.error && (
         <ErrorAlert
           description={t(`wiring.error.${run.error}`, { defaultValue: t('wiring.error.generic') })}
@@ -437,7 +437,7 @@ function About() {
           </li>
         ))}
       </ul>
-      <p className="text-12 text-white/45">{t('footer.notAffiliated')}</p>
+      <p className="text-12 text-white/60">{t('footer.notAffiliated')}</p>
     </div>
   );
 }

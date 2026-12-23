@@ -114,7 +114,7 @@ export function DocsNav({ current, className }: { current?: string; className?: 
     >
       {DOC_SECTIONS.map((section) => (
         <div key={section.id} className="flex flex-col gap-1">
-          <h3 className="px-2 text-12 font-semibold tracking-wide text-white/45 uppercase">
+          <h3 className="px-2 text-12 font-semibold tracking-wide text-white/60 uppercase">
             {t(`docs.section.${section.id}`)}
           </h3>
           <ul className="flex flex-col">

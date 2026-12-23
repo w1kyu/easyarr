@@ -377,7 +377,7 @@ export function RestorePage() {
                       </p>
                     )}
                     {row.error && (
-                      <details className="ps-9 text-12 text-white/45">
+                      <details className="ps-9 text-12 text-white/60">
                         <summary className="cursor-pointer select-none">
                           {t('wiring.details')}
                         </summary>

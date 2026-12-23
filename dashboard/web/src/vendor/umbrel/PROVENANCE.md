@@ -19,7 +19,7 @@ Every file in this folder must be listed below — CI enforces it (`scripts/chec
 | `components/app-icon.tsx` | `packages/ui/src/components/app-icon.tsx` | yes — inlined a neutral placeholder instead of importing Umbrel's desktop app-icon module and asset |
 | `components/fade-scroller.tsx` | `packages/ui/src/components/fade-scroller.tsx` | no |
 | `components/ui/alert-dialog.tsx` | `packages/ui/src/components/ui/alert-dialog.tsx` | no |
-| `components/ui/alert.tsx` | `packages/ui/src/components/ui/alert.tsx` | yes — `ErrorAlert` has `role='alert'` so screen readers announce it |
+| `components/ui/alert.tsx` | `packages/ui/src/components/ui/alert.tsx` | yes — `ErrorAlert` has `role='alert'` so screen readers announce it, and a lighter red text (3.7:1 → WCAG AA) |
 | `components/ui/badge.tsx` | `packages/ui/src/components/ui/badge.tsx` | no |
 | `components/ui/button.tsx` | `packages/ui/src/components/ui/button.tsx` | no |
 | `components/ui/card.tsx` | `packages/ui/src/components/ui/card.tsx` | no |

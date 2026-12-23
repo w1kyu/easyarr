@@ -29,7 +29,7 @@ export function Stepper({
           />
         ))}
       </div>
-      <p className="text-12 text-white/50">{t('stepper.step', { current, total })}</p>
+      <p className="text-12 text-white/60">{t('stepper.step', { current, total })}</p>
     </div>
   );
 }
