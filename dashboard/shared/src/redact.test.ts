@@ -354,6 +354,19 @@ describe('redactText: patterns from real service logs', () => {
       'Unable to send test message to quokka-topic',
       `Unable to send test message to ${R('secret')}`,
     ],
+    // Prowlarr's CleanseLogMessageFixture (values made up).
+    [
+      'https://iptorrents.com/torrents/rss?u=1234567;tp=mySecret;l5;download',
+      `https://${R('host')}/torrents/rss?u=1234567;tp=${R('token')};l5;download`,
+    ],
+    [
+      'https://rss.omgwtfnzbs.org/rss-search.php?catid=19,20&api=mySecret&eng=1',
+      `https://${R('host')}/rss-search.php?catid=19,20&api=${R('token')}&eng=1`,
+    ],
+    [
+      'https://t.example/feeds.php?feed=torrents_tv&amp;auth=mySecret&amp;pid=mySecret',
+      `https://${R('host')}/feeds.php?feed=torrents_tv&amp;auth=${R('token')}&amp;pid=${R('token')}`,
+    ],
     ['see https://docs.ntfy.sh/publish/', `see https://${R('host')}/publish/`],
   ])('keys in links, sessions and topics: %s', (line, safe) => {
     expect(red(line)).toBe(safe);
@@ -404,6 +417,11 @@ describe('redactText: patterns from real service logs', () => {
       'TLS: Initial packet from [AF_INET]10.2.0.1:1194, sid=0f1c2d3e 4a5b6c7d',
       'inside=0123456789abc r=0123456789abc',
       'GET /avatar/quokka?d=mm&r=g&s=200 200',
+      // Process ids, ciphers and Synology's API names are not tracker keys.
+      'Started unrar pid=1234567 auth=password-file api=enabled-for-all tp=0123456789',
+      '[openvpn] cipher=AES-256-GCM;auth=SHA256;pid=4194304',
+      '[GET] at [http://nas:5000/webapi/entry.cgi?api=SYNO.DownloadStation2.Task&version=2]',
+      'GET /x?auth=true&api=3&pid=42&tp=1 200',
       'Failed to decrypt API key: InvalidToken',
       'Invalid API key: You must be granted a valid key.',
       'API Key missing, please enter the api key from Config->General into your 3rd party program: 127.0.0.1',

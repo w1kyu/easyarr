@@ -190,6 +190,13 @@ const API_KEY_PHRASE =
 const SHORT_NAME =
   /((?:[?&;]|\\u0026|%26)r(?:=|%3D)|(?<![A-Za-z0-9])sid(?:_\d+)?=)(?!\[REDACTED)[^\s"'&;,<>{}[\]\\]{10,}/gi;
 
+/**
+ * Tracker keys in a link: `?auth=`, `&api=`, `&pid=`, `;tp=` (Prowlarr's log filter has the same names).
+ * Outside a link these are process ids and ciphers. Synology's `api=SYNO.…` is a harmless name.
+ */
+const LINK_KEY =
+  /((?:[?&;]|\\u0026|%26)(?:auth|api|pid|tp)(?:=|%3D))(?!\[REDACTED|SYNO\.)[^\s"'&;,<>{}[\]\\]{8,}/gi;
+
 /** Tracker passkeys in the path: `/<key>/announce`, `/announce/<key>` (same rule as Prowlarr's log filter). */
 const ANNOUNCE_KEY =
   /(?<=[^/]\/|%2f)[a-z0-9]{16,}(?=(?:\/|%2f)announce)|(?<=announce(?:\.php)?(?:\/|%2f))[a-z0-9]{16,}/gi;
@@ -318,6 +325,7 @@ export function redactText(text: string, opts: RedactOptions = {}): string {
   );
   out = out.replace(API_KEY_PHRASE, `$1${redacted('apikey')}`);
   out = out.replace(SHORT_NAME, `$1${redacted('token')}`);
+  out = out.replace(LINK_KEY, `$1${redacted('token')}`);
   out = out.replace(ANNOUNCE_KEY, redacted('token'));
   out = out.replace(QBT_KEY, redacted('apikey'));
   out = out.replace(JWT, redacted('token'));
