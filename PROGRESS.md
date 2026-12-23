@@ -133,8 +133,8 @@ Open bugs and gaps that need code live in GitHub issues (milestones `v1.1` and `
 - NordVPN key on every server: not confirmed with a real account ([#9](https://github.com/w1kyu/easyarr/issues/9)).
 - AirVPN only hands out reserved ports ≥ 2048; EasyArr accepts 1024–65535 (the guide says so).
 - Releases without a must-have audio language are refused; "Needs your OK" offers them (D-068).
-- "Needs your OK" is only proven against fakes; the real interactive-search/grab path needs an owner
-  test (request something only available in another language).
+- "Needs your OK" works with a real Radarr and a test indexer (search, offer, grab, import; 2026-12-23).
+  Still open: an owner test with real indexers (request something only available in another language).
 - Usenet servers/indexers that v0.1.0 created stay in SABnzbd/Prowlarr when they are removed in the
   wizard. Delete them there by hand (D-106).
 - After a language change, titles already in Jellyfin keep their old texts until a manual metadata
@@ -154,6 +154,21 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — The whole product against the real services (Claude Code on oni)
+- `dev/stack.sh` with the real images and a local test lab (WireGuard server, news server, indexer, one
+  public-domain film). No owner accounts, no real indexers.
+- Fixed: SABnzbd's own `tv` and `movies` categories had no folder. A missing quality profile was
+  "something unexpected". Repair gave the other apps an old API key after a reset (D-126). Jellyfin did
+  not show the first film of an empty library (D-127). Seerr refused a session that was used too early (D-128).
+- D-123 and D-124 hold against the real apps: both files destroyed, no backup, setup again → the changes
+  made by hand stay, also after Repair, and the Cleanuparr key comes back.
+- No fault found: setup with and without a VPN, second run (0 changes), Repair, restart, automatic backup,
+  restore into a fresh stack, damaged files, password change, family account, diagnostics, time zone.
+- Known, not fixed: installs from v0.1.0 keep the two SABnzbd categories without a folder. In an existing
+  install, a library that is still empty needs one library scan after its first film.
+- Not checked: a real VPN provider, real indexers and news servers, arm64, a wrong system clock.
+- No owner test needed.
+
 ### 2026-12-23 — Damaged state files, leftovers (Claude Code on the MacBook)
 - Settings from a newer EasyArr: every page says that the update is needed, and nothing is written (D-121).
 - A missing or damaged `vpn.env` is written again at start (D-122). The kill switch is unchanged.
@@ -161,8 +176,7 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
 - After a loss without a backup, the user's changes in the apps stay (D-124).
 - The home screen names Usenet entries whose password is missing.
 - The backup is found when Gluetun's key file is damaged too (D-125).
-- Open: `*.broken` files with secrets are never removed (owner decision). D-123 and D-124 are tested
-  against the fakes only, not against the real apps.
+- Open: `*.broken` files with secrets are never removed (owner decision).
 
 ### 2026-12-23 — Damaged state files (Claude Code on the MacBook)
 - A damaged or missing `state.json` or `secrets.json` no longer stops EasyArr. It comes back from the
