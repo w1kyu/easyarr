@@ -31,6 +31,10 @@ export async function loadOwnFiles(opts: {
 
   const read = async <T>(store: JsonStore<T>): Promise<T | undefined> => {
     const name = `easyarr/${path.basename(store.file)}`;
+    // Init is root and could read the file anyway, but the dashboard could not.
+    await fs.chmod(store.file, 0o600).catch((err: NodeJS.ErrnoException) => {
+      if (err.code !== 'ENOENT') throw err;
+    });
     if (gluetunKey && (await readFileIfExists(store.file)) === undefined) {
       changes.push(`${name} was missing`);
       return undefined;
