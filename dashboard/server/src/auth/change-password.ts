@@ -7,6 +7,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import { ApiError, useApiErrorHandler } from '../http-errors.js';
+import { registerSecrets } from '../logger.js';
 import { BusyError, type ActivityGate } from '../state/activity.js';
 import { secretsStore, stateStore } from '../state/index.js';
 import type { Mutex } from '../state/mutex.js';
@@ -48,6 +49,8 @@ async function settle(stateDir: string, lock: Mutex, password: string): Promise<
     const { value: st } = await state.load();
     const { value: s } = await secrets.load();
     if (!st.account || !s.account) return;
+    // One of the two leaves secrets.json below, but older log lines may still show it.
+    registerSecrets([s.account.password, s.account.pending ?? '']);
     const updatedAt = new Date().toISOString();
     await state.save({ ...st, account: { ...st.account, passwordHash, updatedAt } });
     // Last: `pending` may only go once everything else is on disk.
@@ -112,6 +115,8 @@ export class AccountPassword {
       );
     }
     const { current, password } = parsed.data;
+    // Not `current` yet: until Jellyfin accepts it, it can be any word, and that would be masked too.
+    registerSecrets([stored, pending ?? '', password]);
 
     this.wrong = this.wrong.filter((t) => now() - t < WRONG_WINDOW_MS);
     if (this.wrong.length >= MAX_WRONG) throw new ApiError(429, 'too_many_tries');
