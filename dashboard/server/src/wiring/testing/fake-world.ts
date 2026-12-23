@@ -433,13 +433,9 @@ export class FakeServarr {
       if (res === 'downloadclient' && b['implementation'] === this.reject) {
         return [400, [{ propertyName: 'TvCategory', errorMessage: 'Category does not exist' }]];
       }
-      if (
-        res === 'indexerproxy' &&
-        Array.isArray(b['tags']) &&
-        b['tags'].length > 0 &&
-        q.get('forceSave') !== 'true'
-      ) {
-        return [400, [{ propertyName: 'Host', errorMessage: 'Unable to reach the internet' }]];
+      if (res === 'indexerproxy' && Array.isArray(b['tags']) && b['tags'].length > 0) {
+        // Prowlarr 2.7.0 tests a new proxy with a tag even with forceSave=true.
+        return [400, [{ propertyName: 'Host', errorMessage: 'Unable to connect to proxy' }]];
       }
       if (res === 'customformat') {
         if (col.items.some((f) => f['name'] === b['name']))

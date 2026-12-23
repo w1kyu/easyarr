@@ -529,6 +529,12 @@ export function buildSteps(deps: StepDeps): {
         configContract: 'FlareSolverrSettings',
         fields,
       };
+      const addTag = async (proxy: { id: number }) => {
+        const tags = [await p.tag('flaresolverr')];
+        await p.put(`/indexerproxy/${proxy.id}`, { ...proxy, tags }, undefined, {
+          forceSave: true,
+        });
+      };
       await ctx.resource({
         key: 'prowlarr.indexerproxy.flaresolverr',
         kind: 'indexerproxy',
@@ -538,17 +544,17 @@ export function buildSteps(deps: StepDeps): {
           const found = (await p.providers('indexerproxy')).find(
             (x) => x.implementation === 'FlareSolverr',
           );
-          return found ? String(found.id) : null;
+          if (!found) return null;
+          // Ours without a tag: an earlier run stopped between the two calls of create().
+          if (found.name === base.name && !found.tags?.length) await addTag(found);
+          return String(found.id);
         },
         create: async () => {
           // A proxy only works for indexers with its tag. Saving it with a tag makes Prowlarr test
           // it through the internet, which fails while the VPN is down — so save it untagged
           // (no test), then add the tag without the test (research: servarr.md §6.3).
-          const tag = await p.tag('flaresolverr');
           const id = await p.createProvider('indexerproxy', { ...base, tags: [] });
-          await p.put(`/indexerproxy/${id}`, { ...base, id: Number(id), tags: [tag] }, undefined, {
-            forceSave: true,
-          });
+          await addTag({ ...base, id: Number(id) });
           return id;
         },
       });
