@@ -303,12 +303,12 @@ function Card({
       data-testid={testId}
     >
       <div className="flex items-center gap-2">
-        <p className="text-14 font-semibold text-white/85">{title}</p>
+        <p className="min-w-0 text-14 font-semibold break-words text-white/85">{title}</p>
         {onRemove && (
           <button
             type="button"
             onClick={onRemove}
-            className="ml-auto inline-flex items-center gap-1 text-13 text-white/55 hover:text-white"
+            className="ml-auto inline-flex shrink-0 items-center gap-1 text-13 text-white/55 hover:text-white"
           >
             <Trash2 className="size-3.5" aria-hidden /> {removeLabel}
           </button>

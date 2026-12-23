@@ -70,6 +70,11 @@ test('step 6 (Usenet): provider and indexer, both tested', async ({ page }, info
   await expect(server.getByTestId('usenet-test-result')).toHaveAttribute('data-ok', 'true');
 
   const indexer = page.getByTestId('usenet-indexer-0');
+  // A long name wraps on a phone, the page does not scroll sideways.
+  await page.setViewportSize({ width: 360, height: 640 });
+  await indexer.getByLabel('Name').fill('Donaudampfschifffahrtsgesellschaftskapitänsmütze Indexer');
+  expect(await page.evaluate('document.documentElement.scrollWidth')).toBe(360);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await indexer.getByLabel('Indexer', { exact: true }).selectOption({ label: 'NZBgeek' });
   await expect(indexer.getByLabel('Address')).toHaveValue('https://api.nzbgeek.info');
   await indexer.getByLabel('API key').fill(FAKE_INDEXER_KEY);
@@ -137,6 +142,11 @@ test('step 8: what to collect, language, quality', async ({ page }, info) => {
   await subs.getByRole('button', { name: 'Move German up' }).click();
   await subs.getByRole('switch', { name: 'German is a must-have' }).click();
   await expect(subs.locator('[data-language]')).toHaveText([/German/, /English/]);
+  // On a phone the names are complete.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const name of await page.getByText(/^(German|English|Original language)$/).all())
+    expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
   if (info.project.name.endsWith('torrents') && process.env['E2E_SHOTS'])
     await page.screenshot({ path: `${process.env['E2E_SHOTS']}/languages.png`, fullPage: true });
   await page.getByRole('radio', { name: 'Best quality' }).click();
