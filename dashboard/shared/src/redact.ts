@@ -73,6 +73,23 @@ export function typeForKey(key: string): RedactionType | null {
   return 'secret';
 }
 
+/**
+ * Servarr marks secret fields, also those with a harmless name (`pid`, `pin`). The name goes first:
+ * tracker passwords in Prowlarr are marked "normal".
+ */
+const PRIVACY: Record<string, RedactionType> = {
+  apiKey: 'apikey',
+  password: 'password',
+  userName: 'username',
+};
+
+/** The marker type for `{"name":"apiKey","value":"…","privacy":"apiKey"}`, or null. */
+function typeForField(name: unknown, privacy: unknown): RedactionType | null {
+  // `info_password` and the like are Prowlarr's help texts.
+  if (typeof name !== 'string' || !/^(?!info_)[\w.-]+$/.test(name)) return null;
+  return typeForKey(name) ?? (typeof privacy === 'string' ? (PRIVACY[privacy] ?? null) : null);
+}
+
 // --- hosts that may stay visible ------------------------------------------------------------------
 
 /**
@@ -161,6 +178,11 @@ const URL_CREDENTIALS = /(?<=\b[a-z][a-z0-9+.-]*):\/\/([^\s/:@?#'"<>]+)(?::([^\s
 const AUTH_HEADER =
   /\b((?:proxy-)?authorization)(["']?\s*[:=]\s*["']?)(?:(bearer|basic|digest|token|mediabrowser)\s+)?([^\s"',;]+)/gi;
 
+/** A value up to its closing quote (see KEY_VALUE); the quote before it is matched already. */
+const VALUE =
+  String.raw`((?<=\\")(?:\\\\\\?.|\\?[^"\\\n])+|(?<=\\')(?:\\\\\\?.|\\?[^'\\\n])+|` +
+  String.raw`(?<=(?<!\\)")(?:\\.|[^"\\\n])+|(?<=(?<!\\)')(?:\\.|[^'\\\n])+|(?!\\+["'])[^\s"'&,;<>{}\[\]]+)`;
+
 /**
  * `name=value`, `name: value`, `"name":"value"` for sensitive names, whatever is before them
  * (`WIREGUARD_PRIVATE_KEY=`, `x-api-key:`, `email_pwd =`, `plexToken:`) or URL-encoded
@@ -173,9 +195,21 @@ const KEY_VALUE = new RegExp(
     String.raw`access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|private[_-]?key|` +
     String.raw`preshared[_-]?key|session[_-]?id|client[ _-]identifier|cookie|username|user|email)\b\\*["']?)` +
     String.raw`(\s*[=:]\s*|%3[AD])(\\+["']|["']?)(?!\[REDACTED)` +
-    String.raw`((?<=\\")(?:\\\\\\?.|\\?[^"\\\n])+|(?<=\\')(?:\\\\\\?.|\\?[^'\\\n])+|` +
-    String.raw`(?<=(?<!\\)")(?:\\.|[^"\\\n])+|(?<=(?<!\\)')(?:\\.|[^'\\\n])+|(?!\\+["'])[^\s"'&,;<>{}\[\]]+)`,
+    VALUE,
   'gi',
+);
+
+/**
+ * A setting of a Servarr app: `{"name":"apiKey","label":"…","value":"…","type":"…","privacy":"…"}`.
+ * The name is itself a value here. Checked against the schemas of Prowlarr 2.7.0 and Sonarr 4.0.20.
+ */
+const NAMED_VALUE = new RegExp(
+  String.raw`((\\*")name\2\s*:\s*\2([\w.-]+)\2[^{}]{0,1000}?\2value\2\s*:\s*\2)` +
+    String.raw`(?!\2|\[REDACTED:[a-z-]+\]\2)` +
+    // JSON two or more levels deep: up to the same quote. VALUE would take the rest of the line.
+    String.raw`(?:(?<=\\\\\\")(?:(?!(?<!\\)\2)[^\n])+|${VALUE})` +
+    String.raw`(?=(?:[^{}]{0,500}?\2privacy\2\s*:\s*\2(\w+))?)`,
+  'g',
 );
 
 /** `Cookie: a=1; b=2`: every pair of the header, not only the first. */
@@ -326,6 +360,13 @@ export function redactText(text: string, opts: RedactOptions = {}): string {
         : `${name}${sep}${scheme ? `${scheme} ` : ''}${redacted('token')}`,
   );
   out = out.replace(
+    NAMED_VALUE,
+    (m, before: string, _q: string, name: string, _v: string, privacy?: string) => {
+      const type = typeForField(name, privacy);
+      return type ? `${before}${redacted(type)}` : m;
+    },
+  );
+  out = out.replace(
     KEY_VALUE,
     (_m, name: string, core: string, sep: string, quote: string) =>
       `${name}${sep}${quote}${redacted(typeForKey(core) ?? 'secret')}`,
@@ -372,8 +413,7 @@ export function redactText(text: string, opts: RedactOptions = {}): string {
  */
 export function redactValue<T>(value: T, opts: RedactOptions = {}): T {
   const seen = new WeakMap<object, unknown>();
-  const walk = (v: unknown, key?: string): unknown => {
-    const type = key === undefined ? null : typeForKey(key);
+  const walk = (v: unknown, type: RedactionType | null = null): unknown => {
     if (type && v !== null && v !== undefined && v !== '' && typeof v !== 'boolean') {
       if (typeof v === 'object') return walkObject(v);
       // A username/email field holding an already-safe or non-string value (counts, flags) stays.
@@ -403,7 +443,10 @@ export function redactValue<T>(value: T, opts: RedactOptions = {}): T {
     }
     const out: Record<string, unknown> = {};
     seen.set(obj, out);
-    for (const [k, v] of Object.entries(obj)) out[k] = walk(v, k);
+    const { name, privacy } = obj as Record<string, unknown>;
+    for (const [k, v] of Object.entries(obj)) {
+      out[k] = walk(v, typeForKey(k) ?? (k === 'value' ? typeForField(name, privacy) : null));
+    }
     return out;
   };
   return walk(value) as T;

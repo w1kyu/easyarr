@@ -536,6 +536,67 @@ describe('values with separators and camelCase names', () => {
   });
 });
 
+describe("Servarr's settings lists", () => {
+  // Shape and names from GET /indexer/schema of Prowlarr 2.7.0.
+  const field = (name: string, value: unknown, privacy: string) => ({
+    order: 1,
+    name,
+    label: 'A label',
+    helpText: 'Some help, with a comma',
+    value,
+    type: 'textbox',
+    advanced: false,
+    privacy,
+    isFloat: false,
+  });
+  const fields = [
+    field('baseUrl', '/nzb', 'normal'),
+    field('apiKey', 'Zq9 "x, y\\', 'apiKey'),
+    field('pid', 'w7Kp2', 'password'),
+    field('aPIUser', 'maria', 'userName'),
+    field('minimumSeeders', 1, 'normal'),
+    field('password', 'x7', 'normal'),
+    field('info_password', 'Same as on the site', 'normal'),
+  ];
+  const masked = [
+    '/nzb',
+    '[REDACTED:apikey]',
+    '[REDACTED:password]',
+    '[REDACTED:username]',
+    1,
+    '[REDACTED:password]',
+    'Same as on the site',
+  ];
+
+  it('masks the value of a secret setting, also in text', () => {
+    const values = (v: { value?: unknown }[]) => v.map((f) => f.value);
+    expect(values(redactValue(fields))).toEqual(masked);
+    const once = JSON.stringify({ fields });
+    expect(values(JSON.parse(redactText(once)).fields)).toEqual(masked);
+    expect(values(JSON.parse(redactText(JSON.stringify({ fields }, null, 2))).fields)).toEqual(
+      masked,
+    );
+    // The body of a request inside a JSON log line, and one level deeper.
+    const twice = redactText(JSON.stringify({ body: once }));
+    expect(values(JSON.parse(JSON.parse(twice).body).fields)).toEqual(masked);
+    // (There, a value that ends in a backslash takes the rest of the line with it.)
+    const inner = once.replace('y\\\\"', 'y"');
+    const thrice = redactText(JSON.stringify({ m: JSON.stringify({ body: inner }) }));
+    expect(values(JSON.parse(JSON.parse(JSON.parse(thrice).m).body).fields)).toEqual(masked);
+  });
+
+  it('keeps settings without a value, and other names', () => {
+    for (const text of [
+      '[{"name":"apiKey","label":"API Key"},{"name":"baseUrl","value":"/nzb"}]',
+      '{"name":"apiKey","value":null}',
+      '{"name":"Clean up old tokens","value":"weekly"}',
+    ]) {
+      expect(redactText(text)).toBe(text);
+      expect(redactValue(JSON.parse(text))).toEqual(JSON.parse(text));
+    }
+  });
+});
+
 describe('key classification', () => {
   it('recognises sensitive keys', () => {
     for (const k of [
