@@ -107,6 +107,7 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-11-27 — Gallery entries of community-store apps are used as given (only the official store prefixes `umbrel-apps-gallery`) → full https URLs in `gallery:`. — https://github.com/getumbrel/umbrel/blob/1cd9cd68ca46854fbeb5fbe02d89edba984c3fa4/packages/umbreld/source/modules/apps/app-repository.ts#L189-L192
 - 2026-11-27 — Seerr music: `music` branch 1 ahead / 193 behind `develop`; v3.5.2 (2026-11-12) has no music/Lidarr notes → still waiting. — https://github.com/seerr-team/seerr/releases/tag/v3.5.2
 - 2026-12-07 — Servarr restart after a restore is unsafe. Prowlarr 2.7.0 (and Radarr/Lidarr) restart inside the same process (`Bootstrap.RunHostUntilShutdown`) and call `SQLiteConnection.ClearAllPools()` only when the process ends; `DatabaseRestorationService` deletes the DB and moves the restored one in, so pooled connections keep writing to the deleted file. Sonarr 4.0.20 instead spawns a new process (`AppLifetime`) while s6 starts one too ("address already in use"). linuxserver's `svc-<app>` is a longrun without a `finish` script, so s6 starts the app again after `/system/shutdown` → EasyArr shuts down instead (D-093). — https://github.com/Prowlarr/Prowlarr/blob/0dc20d8495bad9951c3fafe53f32b6e1c70fcf3b/src/NzbDrone.Host/Bootstrap.cs#L123-L143, https://github.com/Sonarr/Sonarr/blob/cab419ade8ac7fcab5bf80394ee492abd35d5f5a/src/NzbDrone.Host/AppLifetime.cs#L72-L77, https://github.com/linuxserver/docker-prowlarr/tree/94f137feda36c01e4df6eec49e1ba350b2474d6a/root/etc/s6-overlay/s6-rc.d/svc-prowlarr
+- 2026-12-23 — umbrelOS 2.1.1 `environment:` in `umbrel-app.yml`: `{name, services[], default?, options?[], note?}`. `default` is only a placeholder. A bad entry or one unknown service hides the whole entry without a message. Saved values go into an extra compose file for the listed services; an empty field removes the value (D-114). — https://github.com/getumbrel/umbrel/blob/c5b9bffdeccebb0bdce6d3bf13310aa55738e585/packages/umbreld/source/modules/apps/app.ts#L1871
 
 ## Open [VERIFY] items
 Copy from SPEC as they get resolved. Highest priority first:
@@ -142,9 +143,8 @@ Open bugs and gaps that need code live in GitHub issues (milestones `v1.1` and `
 ## Ideas / later
 Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
 - v1.1: [#2](https://github.com/w1kyu/easyarr/issues/2) Settings → Search sites,
-  [#3](https://github.com/w1kyu/easyarr/issues/3) "Both": prefer Usenet? (delay profiles),
-  [#8](https://github.com/w1kyu/easyarr/issues/8) safe settings (TZ) in Umbrel's app settings.
-- v2: [#10](https://github.com/w1kyu/easyarr/issues/10) media on an external drive/NAS (`folderAccess`),
+  [#3](https://github.com/w1kyu/easyarr/issues/3) "Both": prefer Usenet? (delay profiles).
+- v2: [#10](https://github.com/w1kyu/easyarr/issues/10) media on an external drive/NAS (`folderAccess`, D-115),
   [#11](https://github.com/w1kyu/easyarr/issues/11) music requests (waits for Seerr; **check at the
   start of each phase:** `gh api repos/seerr-team/seerr/compare/develop...music` + release notes).
 - Done since: indexer health on the dashboard (D-062), change the password (#1, D-112; the username is
@@ -152,6 +152,19 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — v1.1: time zone in Umbrel's app settings (#8) (Claude Code on the Mac)
+- `TZ` in `umbrel-app.yml` for every service except `vpn` (D-114). A unit test compares the list with
+  the compose file. Log times of Bazarr and Cleanuparr are right in any zone. FAQ entry added.
+- All 14 services ran in throwaway containers with `Europe/Berlin`, `Berlin` (invalid) and an empty
+  value: all healthy, the last two on UTC. #10 is recorded as v2 (D-115).
+- Release: pin a dashboard build with this change before the next store sync.
+- Not tested on a real Umbrel.
+- Owner test (after the release):
+  1. Right-click EasyArr → Settings → Advanced → Environment variables: `TZ` is listed.
+  2. Enter `Europe/Berlin` and apply. EasyArr restarts and the VPN connects again.
+  3. The log viewer shows Bazarr's newest lines with the right time.
+  4. Empty the field and apply: everything still works.
+
 ### 2026-12-23 — v1.1: change the password in Settings → Account (#1) (Claude Code on oni)
 - New form and `POST /api/account/password` (D-112): Jellyfin, EasyArr and the request page, with the
   result of each. A stop half way is finished by the same form or by the next wiring run.

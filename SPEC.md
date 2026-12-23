@@ -604,6 +604,7 @@ Checks: markdownlint + offline link/anchor/image check in `pnpm lint`; external 
   `DEVICE_DOMAIN_NAME` (verified, see PROGRESS.md); `restart: on-failure`; healthchecks; `depends_on`
   with conditions.
 - `storage: dataRoot: data` + `permissions: [GPU]` in the manifest (D-023, D-027).
+- `environment:` offers `TZ` for every service except `vpn` in Umbrel's app settings (D-114).
 - Umbrel's official linter (`getumbrel/umbrel-apps/.tools/lint-apps.mjs --check-images`) runs in CI.
 
 ---
