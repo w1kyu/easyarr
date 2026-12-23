@@ -360,6 +360,13 @@ describe('redactText: patterns from real service logs', () => {
     expect(red(safe)).toBe(safe);
   });
 
+  it('stays fast on a long line without spaces (an embedded image)', () => {
+    const line = `data:image/png;base64,${'aGVsbG8gd29ybGQ'.repeat(8000)}`;
+    const start = performance.now();
+    expect(red(line)).toBe(line);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it('e-mail addresses and IPv6', () => {
     expect(red('mail from Jane.Doe+arr@proton.me')).toBe(`mail from ${R('email')}`);
     expect(red('connect to 2a02:810d:4b3f:1200::1 failed')).toBe(`connect to ${R('ip')} failed`);

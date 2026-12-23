@@ -157,6 +157,7 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   next to `/announce`, session ids (`sid=`), "API Key: …" and ntfy topics (D-116). Line shapes come from the
   source of SABnzbd, qBittorrent, Servarr, Bazarr and Apprise.
 - After a password change, the old password stays masked in older log lines until EasyArr restarts.
+- A line of 60 KB without spaces blocked the redactor for 4 s (the e-mail pattern); now a few ms.
 - No owner test needed.
 
 ### 2026-12-23 — v1.1: Settings → Search sites (#2) (Claude Code on the MacBook)
