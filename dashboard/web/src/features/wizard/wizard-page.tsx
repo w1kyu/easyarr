@@ -1,6 +1,6 @@
 import { canOpenWizardStep, isWizardStepId, type WizardView } from '@easyarr/shared';
 import { useIsMutating } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, History } from 'lucide-react';
+import { ArrowLeft, ArrowRight, History, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
@@ -76,6 +76,22 @@ export function WizardPage() {
   return (
     <div className={cn('mx-auto flex w-full flex-col gap-4', ui.wide ? 'max-w-6xl' : 'max-w-3xl')}>
       <Stepper current={index + 1} total={view.steps.length} />
+      {view.settingsLost && (
+        <GlassPanel
+          role="alert"
+          className="flex flex-col gap-3 sm:flex-row sm:items-center"
+          data-testid="settings-lost"
+        >
+          <TriangleAlert className="size-5 shrink-0 text-amber-300" aria-hidden />
+          <div className="flex-1">
+            <p className="text-14 font-semibold">{t('wizard.settingsLost.title')}</p>
+            <p className="text-13 leading-relaxed text-white/75">{t('wizard.settingsLost.body')}</p>
+          </div>
+          <Link to="/restore" className={cn(buttonVariants({ size: 'md' }))}>
+            {t('wizard.welcome.restore')}
+          </Link>
+        </GlassPanel>
+      )}
       <GlassPanel className="flex flex-col gap-5">
         <header className="flex flex-col gap-1.5">
           <h2

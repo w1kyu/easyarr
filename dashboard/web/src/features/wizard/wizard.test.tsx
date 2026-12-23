@@ -28,6 +28,7 @@ function fakeServer(info: SystemInfo) {
     vpn: null as null | Record<string, unknown>,
     vpnConnection: 'connected' as string,
     vpnRunningFor: 5,
+    settingsLost: false,
     /** Saving a VPN configuration waits for this. */
     vpnSaving: Promise.resolve(),
     vpnTest: 'ok' as 'ok' | 'unreachable' | 'http500',
@@ -47,6 +48,7 @@ function fakeServer(info: SystemInfo) {
     answers: db.answers,
     account: db.account ? { ...db.account, hasPassword: true } : null,
     usenetSecrets: db.secrets,
+    ...(db.settingsLost ? { settingsLost: true } : {}),
   });
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -274,6 +276,14 @@ describe('setup wizard', () => {
     await screen.findByRole('heading', { name: 'Create your account' });
     expect(router.state.location.pathname).toBe('/setup/account');
     expect(screen.getByText('Step 3 of 7')).toBeTruthy();
+  });
+
+  it('says why it asks again after a settings file was damaged (D-120)', async () => {
+    server.db.settingsLost = true;
+    renderAt('/setup');
+    const notice = await screen.findByTestId('settings-lost');
+    expect(notice.textContent).toContain('Use the same username and password as before');
+    expect(within(notice).getByRole('link').getAttribute('href')).toBe('/restore');
   });
 
   it('VPN step: pick a provider, connect, see the test result, continue', async () => {

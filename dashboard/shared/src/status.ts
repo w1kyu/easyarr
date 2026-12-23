@@ -55,6 +55,7 @@ export const STATUS_WARNING_CODES = [
   'wiringProblems',
   'indexersDown',
   'subtitlesMissing',
+  'settingsRestored',
 ] as const;
 export type StatusWarningCode = (typeof STATUS_WARNING_CODES)[number];
 
@@ -69,6 +70,8 @@ export interface StatusWarning {
   count?: number;
   names?: string[];
   languages?: string[];
+  /** settingsRestored: when the backup was made (ISO). */
+  date?: string;
 }
 
 /**

@@ -354,4 +354,6 @@ export interface WizardView {
   account: { username: string; hasPassword: boolean; passwordPending?: boolean } | null;
   /** Ids of Usenet servers/indexers with a saved password/API key (the secrets never leave). */
   usenetSecrets: { servers: string[]; indexers: string[] };
+  /** EasyArr's own files were damaged and no backup was found: some answers are gone (D-120). */
+  settingsLost?: boolean;
 }

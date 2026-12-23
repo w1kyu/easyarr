@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { verifyPassword } from '../auth/password.js';
 import { createLogger } from '../logger.js';
-import { secretsStore, stateStore } from '../state/index.js';
+import { defaultState, secretsStore, stateStore } from '../state/index.js';
 
 const GIB = 1024 ** 3;
 let dir: string;
@@ -101,6 +101,27 @@ describe('wizard API', () => {
     });
     const step = (await app.inject({ method: 'GET', url: '/api/wizard/system' })).json();
     expect(step).toEqual({ completed: true, answers: { acknowledgedProblems: false } });
+  });
+
+  it('says that settings were lost until the setup is finished again (D-120)', async () => {
+    const app = await make();
+    const steps = ['welcome', 'system', 'account', 'download', 'vpn', 'indexers', 'library'];
+    await stateStore(dir).save({
+      ...defaultState(),
+      recovered: { at: '2026-11-02T10:00:00.000Z', backup: null },
+      wizard: { completedSteps: steps, answers: { download: { method: 'torrents' } } },
+      wiring: {
+        ledger: [],
+        applied: [],
+        lastRun: { at: '2026-11-02T11:00:00.000Z', mode: 'run', ok: true, changes: 1 },
+      },
+    });
+    const before = (await app.inject({ method: 'GET', url: '/api/wizard' })).json();
+    expect(before.settingsLost).toBe(true);
+    const after = await post(app, 'finish', { result: 'ok' });
+    expect(after.statusCode).toBe(200);
+    expect(after.json().settingsLost).toBeUndefined();
+    expect((await readJson('state.json')).recovered).toBeUndefined();
   });
 
   it('refuses to skip ahead and unknown steps', async () => {

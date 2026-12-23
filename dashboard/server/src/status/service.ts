@@ -275,6 +275,10 @@ export class StatusService {
     ) {
       out.push({ code: 'indexersDown' });
     }
+    // For a week: long enough to be seen, and nothing has to be clicked away.
+    if (state.recovered?.backup && this.now() - Date.parse(state.recovered.at) < 7 * 86_400_000) {
+      out.push({ code: 'settingsRestored', date: state.recovered.backup });
+    }
     if (official) out.push({ code: 'officialJellyfin' });
     if (state.wiring.lastRun && !state.wiring.lastRun.ok) out.push({ code: 'wiringProblems' });
     const installed = this.opts.appVersion;
