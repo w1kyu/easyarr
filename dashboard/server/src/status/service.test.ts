@@ -185,6 +185,15 @@ describe('StatusService', () => {
     ]);
   });
 
+  it('says for a week that the settings came from a backup (D-120)', async () => {
+    const backup = '2026-11-02T04:00:00.000Z';
+    const recovered = { at: new Date(1_000_000).toISOString(), backup };
+    const { svc, tick } = setup({ state: async () => ({ ...stateWith(), recovered }) });
+    expect((await svc.view()).warnings).toContainEqual({ code: 'settingsRestored', date: backup });
+    tick(7 * 86_400_000);
+    expect((await svc.view()).warnings.map((w) => w.code)).not.toContain('settingsRestored');
+  });
+
   it('warns when every search site is paused, but not while the VPN is down', async () => {
     let sites = { at: '', total: 3, blocked: 3 };
     const { svc } = setup({ indexerHealth: () => sites });

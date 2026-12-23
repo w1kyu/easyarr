@@ -187,6 +187,7 @@ export class WizardService {
       const next: State = {
         ...state,
         account,
+        ...(id === 'finish' ? { recovered: undefined } : {}),
         wizard: {
           completedSteps: completed,
           answers: { ...state.wizard.answers, [id]: stepAnswers },
@@ -253,5 +254,6 @@ export function toView(state: State, secrets?: Secrets): WizardView {
       servers: Object.keys(secrets?.usenet?.servers ?? {}),
       indexers: Object.keys(secrets?.usenet?.indexers ?? {}),
     },
+    ...(state.recovered?.backup === null ? { settingsLost: true } : {}),
   };
 }

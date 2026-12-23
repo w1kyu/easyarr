@@ -20,6 +20,7 @@ const ACTION: Record<
   wiringProblems: { to: '/settings/advanced', label: 'dash.warning.action.repair' },
   indexersDown: { to: '/settings/vpn', label: 'dash.warning.action.vpnServer' },
   subtitlesMissing: { href: '/apps/bazarr/wanted/movies', label: 'dash.warning.action.bazarr' },
+  settingsRestored: { to: '/settings', label: 'dash.warning.action.settings' },
 };
 
 /** Real problems get "Get help with AI"; notices (update, second Jellyfin, subtitles) don't. */
@@ -61,6 +62,7 @@ export function WarningsBanner({ warnings }: { warnings: StatusWarning[] }) {
           count: w.count ?? 0,
           names: (w.names ?? []).join(', '),
           languages: languageNames(w.languages ?? []),
+          date: w.date ? new Date(w.date).toLocaleString() : '',
         };
         return (
           <div
