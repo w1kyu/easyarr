@@ -673,7 +673,7 @@ export function buildSteps(deps: StepDeps): {
           'invalid_response',
           `quality profile "${name}" not found (made by the Recyclarr step)`,
           undefined,
-          ['The quality profile is made by the "Quality profiles" step; fix that one first.'],
+          ['quality_profile_missing'],
         );
       }
       let dirty = false;
