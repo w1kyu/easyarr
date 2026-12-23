@@ -299,7 +299,7 @@ function LanguageRanking<C extends string>({
               <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand/30 text-13 font-semibold">
                 {i + 1}
               </span>
-              <span className="min-w-0 flex-1 truncate text-15 font-medium">{name(code)}</span>
+              <span className="min-w-32 flex-1 text-15 font-medium">{name(code)}</span>
               <label className="flex cursor-pointer items-center gap-2 px-1 text-13 text-white/70">
                 <Switch
                   checked={required}
