@@ -290,8 +290,10 @@ test('dashboard: downloads, recently added, Simple/Advanced remembered', async (
 
 test('on a small phone with text at 200 %, no page scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
+  // The home screen with everything on it.
+  await page.request.put('/api/ui', { data: { mode: 'advanced' } });
   const pages = {
-    '/': 'tile-watch',
+    '/': 'vpn-details',
     '/settings/library': 'settings-library',
     '/help': 'docs-search',
     '/help/usenet-101': 'doc-view',
@@ -314,6 +316,7 @@ test('on a small phone with text at 200 %, no page scrolls sideways', async ({ p
     }`);
     expect(await width(), `${path}, text size`).toBe(360);
   }
+  await page.request.put('/api/ui', { data: { mode: 'simple' } });
 });
 
 test('settings: a change is saved and applied with the live checklist', async ({ page }, info) => {

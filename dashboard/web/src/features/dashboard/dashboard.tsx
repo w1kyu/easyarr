@@ -666,9 +666,9 @@ function VpnDetails({ view }: { view: StatusView }) {
       <GlassPanel className="p-4">
         <dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
           {rows.map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-3 text-14">
+            <div key={k} className="flex flex-wrap justify-between gap-x-3 text-14">
               <dt className="text-white/55">{k}</dt>
-              <dd className="truncate text-right font-medium">{v}</dd>
+              <dd className="min-w-0 font-medium wrap-anywhere">{v}</dd>
             </div>
           ))}
         </dl>
