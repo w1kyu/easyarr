@@ -408,6 +408,22 @@ describe('init', () => {
       expect(state.recovered).toBeUndefined();
     });
 
+    it("finds the backup when Gluetun's key file is damaged too", async () => {
+      const good = await finished();
+      const { createdAt } = await backup(2, good);
+      // The VPN container locks a missing or empty file with a random key (wrapper.sh).
+      const locked = 'auth = "apikey"\napikey = "' + 'd'.repeat(64) + '"\n';
+      for (const auth of ['', locked]) {
+        await fs.writeFile(path.join(cfg.appDataDir, 'vpn', 'auth', 'config.toml'), auth);
+        await fs.rm(easyarr('state.json'));
+        await runInit(cfg, log);
+        const { recovered, ...state } = JSON.parse(await read('easyarr/state.json')) as State;
+        expect(recovered?.backup).toBe(createdAt);
+        expect(state).toEqual(JSON.parse(good.state));
+        expect(await read('easyarr/secrets.json')).toBe(good.secrets);
+      }
+    });
+
     it('makes files with wrong permissions readable again', async () => {
       const good = await finished();
       for (const name of ['state.json', 'secrets.json']) await fs.chmod(easyarr(name), 0o000);
