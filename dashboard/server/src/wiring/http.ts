@@ -107,20 +107,27 @@ export class HttpClient {
       headers['content-type'] = 'application/json';
       body = JSON.stringify(options.body);
     }
-    try {
-      return await this.fetchImpl(this.url(path, options.query), {
+    return this.network(`${options.method ?? 'GET'} ${path}`, () =>
+      this.fetchImpl(this.url(path, options.query), {
         method: options.method ?? 'GET',
         headers,
         ...(body !== undefined ? { body } : {}),
         redirect: 'manual',
         signal: AbortSignal.timeout(options.timeoutMs ?? this.opts.timeoutMs ?? 15_000),
-      });
+      }),
+    );
+  }
+
+  /** Also for reading a raw() answer's body: a connection can still drop or time out there. */
+  async network<T>(what: string, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
     } catch (err) {
       const timedOut = err instanceof Error && err.name === 'TimeoutError';
       throw new ServiceError(
         this.service,
         timedOut ? 'timeout' : 'unreachable',
-        `${options.method ?? 'GET'} ${path}: ${(err as Error).message}`,
+        `${what}: ${(err as Error).message}`,
       );
     }
   }
@@ -131,8 +138,9 @@ export class HttpClient {
     schema?: z.ZodType<T>,
     options: RequestOptions = {},
   ): Promise<T> {
+    const what = `${options.method ?? 'GET'} ${path}`;
     const res = await this.raw(path, options);
-    const text = await res.text();
+    const text = await this.network(what, () => res.text());
     let data: unknown = undefined;
     if (text) {
       try {
@@ -141,7 +149,6 @@ export class HttpClient {
         data = text;
       }
     }
-    const what = `${options.method ?? 'GET'} ${path}`;
     if (!res.ok) {
       const details = errorDetails(data);
       const code: ServiceErrorCode =

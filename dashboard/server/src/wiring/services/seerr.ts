@@ -101,7 +101,7 @@ export class SeerrClient {
     }
     const res = await this.http.raw('/api/v1/auth/jellyfin', { method: 'POST', body });
     if (!res.ok) {
-      const text = await res.text();
+      const text = await this.http.network('POST /api/v1/auth/jellyfin', () => res.text());
       let message = text.slice(0, 200);
       try {
         message = String(
