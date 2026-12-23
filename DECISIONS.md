@@ -671,3 +671,8 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** Real stack test: Jellyfin 12.4 skips an empty library folder ("inaccessible or empty") and then does not watch it, although real-time monitoring is on. On a fresh install every folder is empty, so the first film showed up only with the next scheduled scan, up to 12 hours later.
 **Alternatives:** A Jellyfin connection in Sonarr, Radarr and Lidarr (three more connections and one more key to keep right). A scan started by the dashboard (it would need to know about every import).
 **Trade-off:** The file is visible when hidden files are shown. An install that already has an empty folder needs one more library scan.
+
+### D-128 — A Seerr session counts only after the whole sign-in answer was read (2026-12-23)
+**Decision:** `loginWithJellyfin` reads the answer to its end before it returns the session cookie.
+**Why:** Real stack test: Seerr (express-session) sends the headers and most of the body first, then saves the session, then sends the last byte. EasyArr took the cookie from the headers and sent the next request at once. Seerr v3.5.1 refused 20 of 25 such sessions with 403, and 0 of 25 when the answer was read first. On a first setup the sign-in is tried again (up to 37 s), so it only took longer. When only the stored Seerr key was lost, there is no second try and the step failed.
+**Trade-off:** The second tries of the first setup stay for now. They can go when CI logs no longer show "Seerr refused the session".

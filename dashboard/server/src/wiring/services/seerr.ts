@@ -120,6 +120,9 @@ export class SeerrClient {
         [message],
       );
     }
+    // Seerr saves the session after the headers and before the end of the body: a request sent
+    // sooner gets 403 (express-session `writetop`, D-128).
+    await this.http.network('POST /api/v1/auth/jellyfin', () => res.text());
     const cookie = res.headers.getSetCookie().find((c) => c.startsWith('connect.sid='));
     if (!cookie)
       throw new ServiceError('jellyseerr', 'invalid_response', 'login gave no session cookie');

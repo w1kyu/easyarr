@@ -664,8 +664,23 @@ export class World {
     }
     const [status, data] = r;
     const headers = new Headers();
-    if (host === 'jellyseerr' && url.pathname === '/api/v1/auth/jellyfin' && status === 200)
+    if (host === 'jellyseerr' && url.pathname === '/api/v1/auth/jellyfin' && status === 200) {
       headers.append('set-cookie', 'connect.sid=abc; Path=/');
+      // The headers come first; the session is saved before the last byte (express-session).
+      const session = this.seerr.session;
+      this.seerr.session = 0;
+      const late = new ReadableStream(
+        {
+          pull: (c) => {
+            this.seerr.session = session;
+            c.enqueue(new TextEncoder().encode(JSON.stringify(data)));
+            c.close();
+          },
+        },
+        { highWaterMark: 0 },
+      );
+      return new Response(late, { status, headers });
+    }
     if (data === FAKE_POSTER_SVG) headers.set('content-type', 'image/svg+xml');
     if (data instanceof Uint8Array) headers.set('content-type', 'application/zip');
     return new Response(
