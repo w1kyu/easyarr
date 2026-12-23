@@ -154,6 +154,19 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-23 — Leftovers of the setup wizard and the pages (Claude Code on the MacBook)
+- Branch `wizard-leftovers`, not pushed. Used the wizard and every page with the e2e fakes in Chromium:
+  keyboard only, slow network, failed loads and saves, 360 px, text at 200 %, German browser, reload in a step.
+- Fixed: a red field stays red after the correction; no advice when the connection drops before a restore
+  starts; lost keyboard focus and lost early clicks (D-131); the same tab title everywhere; link names
+  without their visible text; pages that scroll sideways with large text; Repair counted a repeated key
+  write as a change; the text for an existing Jellyfin name; an old Usenet test result next to new values;
+  "no search sites" when the question to Prowlarr failed.
+- Known, not fixed: with doubled text a button label of two lines overlaps itself (fixed height in the Umbrel
+  button). A click on the active half of Simple/Advanced switches to the other half (Umbrel's control).
+- Not checked: Firefox, WebKit, a real phone, a real screen reader, the real services.
+- No owner test needed.
+
 ### 2026-12-23 — Update from v0.1.0 (Claude Code on oni)
 - v0.1.0 with its released images, set up to Finish twice (Usenet only; Usenet and torrents), with
   requests, changed settings, a family account and backups. Then new images and the new compose file on

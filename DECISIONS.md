@@ -686,3 +686,8 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** What EasyArr noted about qBittorrent, SABnzbd, Bazarr, Seerr and Cleanuparr (made resources, settings already applied, "history lost") stays as it is on this device. Before, only the resources of Bazarr and SABnzbd stayed. This changes one part of D-070: "the others are wired as new" is now true only on a device where they are new.
 **Why:** Real stack test: a restore on the same device reset the owner's ratio limit in qBittorrent (5 → 2) and switched Cleanuparr's queue cleaner on again. These apps are never replaced by a restore, but the wiring took them for new.
 **Trade-off:** A category or connection that the user deleted there stays deleted after a restore. "Repair connections" puts it back.
+
+### D-131 — A busy button keeps the focus, and an early click counts (2026-12-23)
+**Decision:** A button that waits for its own action uses `BusyButton` (`aria-disabled`, clicks ignored), not `disabled`. When a button goes away after its action, the code moves the focus to a place next to it. The main button of the wizard is busy until the form of the step is there, and its click waits for the state of the step.
+**Why:** A browser takes the focus away from a disabled or removed button, so keyboard and screen-reader users started again at the top of the page. On a slow connection the main button could be clicked before the code of the step was loaded, and the click was lost.
+**Alternatives:** Change the vendored Umbrel button (one more changed vendor file, and `disabled` is right for buttons that cannot be used at all).
