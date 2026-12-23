@@ -190,6 +190,7 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
   const run = useWiringRun();
   const finish = useSaveStep('finish');
   const [phase, setPhase] = useState<Phase>('edit');
+  const [ready, setReady] = useState(false);
 
   const apply = async (next: WizardView) => {
     if (next.next && next.next !== 'finish') {
@@ -221,7 +222,7 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
       {phase === 'edit' ? (
         <>
           {/* key: without it a load error would stay when the user opens another section. */}
-          <LazyBoundary key={step}>
+          <LazyBoundary key={step} onReady={() => setReady(true)}>
             <Form formId={FORM_ID} view={view} onSaved={(next) => void apply(next)} inSettings />
           </LazyBoundary>
           <footer className="flex border-t border-white/8 pt-5">
@@ -230,7 +231,7 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
               form={FORM_ID}
               variant="primary"
               size="md"
-              disabled={saving}
+              disabled={saving || !ready}
               className="w-full sm:ml-auto sm:w-auto"
             >
               <Save className="size-3.5" aria-hidden />

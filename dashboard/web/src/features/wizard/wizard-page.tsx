@@ -1,7 +1,7 @@
 import { canOpenWizardStep, isWizardStepId, type WizardView } from '@easyarr/shared';
 import { useIsMutating } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, History, TriangleAlert } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { GlassPanel } from '~/components/glass-panel';
@@ -52,6 +52,7 @@ export function WizardPage() {
   const wizard = useWizard();
   const saving = useIsMutating({ mutationKey: SAVE_MUTATION_KEY }) > 0;
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [readyStep, setReadyStep] = useState('');
 
   // Move focus to the new step's title so keyboard/screen-reader users know the page changed.
   useEffect(() => {
@@ -106,7 +107,7 @@ export function WizardPage() {
         </header>
 
         {/* key: a fresh form per step, so state never leaks between steps. */}
-        <LazyBoundary key={stepId}>
+        <LazyBoundary key={stepId} onReady={() => setReadyStep(stepId)}>
           <Form
             formId={FORM_ID}
             view={view}
@@ -138,7 +139,7 @@ export function WizardPage() {
             form={FORM_ID}
             variant="primary"
             size="md"
-            disabled={saving}
+            disabled={saving || readyStep !== stepId}
             className="w-full sm:ml-auto sm:w-auto"
           >
             {saving ? (
