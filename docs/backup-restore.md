@@ -42,6 +42,9 @@ time and how many to keep in **Settings → Backups**, or turn them off. The fir
 comes on the day after you install EasyArr or restore a backup onto a new install. Automatic
 backups from an earlier install of EasyArr stay in the folder until you delete them.
 
+If a power cut damages EasyArr's own settings file, EasyArr goes back to the newest automatic backup
+by itself at the next start and tells you on the home screen.
+
 Automatic backups stay on your Umbrel, without a password, in **Files → Home → EasyArr → backups**. That
 protects you from mistakes and broken apps, but not from a broken Umbrel. To keep a copy somewhere
 else:

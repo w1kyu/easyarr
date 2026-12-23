@@ -57,6 +57,17 @@ VPN server is blocked by that site.
 3. **Settings** → **Search sites** shows which site fails and since when. Some sites block VPNs or
    bots: remove that site there and add another one (see [Search sites](indexers.md)).
 
+### "EasyArr went back to a backup of its settings"
+
+A file with EasyArr's settings was damaged, for example by a power cut. EasyArr used its newest
+automatic backup. Your movies, shows and apps are still there.
+
+1. Look through **Settings**. If you changed something after the date in the message, change it again.
+2. You don't need to close the message: it goes away after a week.
+
+If the setup opens instead and says that EasyArr lost some of its own settings, there was no
+automatic backup. Answer the questions again, with the same username and password as before.
+
 ### "Storage is almost full"
 
 Your Umbrel's disk has less than 10 % free. Delete movies or shows you've watched (in Jellyfin, or

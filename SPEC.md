@@ -266,6 +266,8 @@ ${UMBREL_ROOT}/home/EasyArr/              # compose uses ${UMBREL_ROOT}/data/sto
   (what EasyArr created, with IDs), backup settings, UI prefs (simple/advanced).
 - Secrets (API keys, VPN keys) stored in `secrets.json` (chmod 600), never logged, always redacted
   in diagnostics.
+- A damaged or missing file comes back from the newest automatic backup of this install, else it
+  starts empty and the setup asks again. The damaged file is kept as `<name>.broken` (D-120).
 - No database in v1.
 
 ### 7.3 API (outline)
