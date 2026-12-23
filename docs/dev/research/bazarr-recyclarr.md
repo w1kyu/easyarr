@@ -150,7 +150,7 @@ Multiple languages: `languages-enabled=en&languages-enabled=de`, plus one item p
 
 ### 4a. Reading the log (issue #6, run against the pinned image 2026-12-22)
 
-- `GET /apps/bazarr/api/system/logs` with `X-API-KEY` → `{"data":[{"timestamp":"2026-12-22 19:18:40","type":"ERROR","message":"…","exception":"…"}]}`, newest first, the whole file of the day, no limit parameter. Times are in the container's zone (`TZ=Etc/UTC` in our compose): `BZ/bazarr/api/system/logs.py#L40-L74`.
+- `GET /apps/bazarr/api/system/logs` with `X-API-KEY` → `{"data":[{"timestamp":"2026-12-22 19:18:40","type":"ERROR","message":"…","exception":"…"}]}`, newest first, the whole file of the day, no limit parameter. Times are in the container's zone, without an offset (`TZ`, UTC by default, D-114): `BZ/bazarr/api/system/logs.py#L40-L74`.
 - Lines without a timestamp are added to the entry before them. If the file starts with one, that entry has only `type: ERROR`, `message: "See exception"` and `exception`: `BZ/bazarr/api/system/logs.py#L26-L38`.
 - `exception` is a Python `repr` of the traceback on one line (`\n`, `\'`), without its outer quotes: `BZ/bazarr/app/logger.py#L35-L40`. EasyArr shows only its last line, the error itself.
 - **Bazarr's own masking is not enough.** It replaces only the last 8 characters of `apikey=`/`token=` values, so 24 of 32 stay readable: `BZ/bazarr/app/logger.py#L42-L52`. IPv4 addresses are masked, except after "Failed authentication from": `BZ/bazarr/app/logger.py#L31-L32`.
