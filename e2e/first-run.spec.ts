@@ -288,6 +288,34 @@ test('dashboard: downloads, recently added, Simple/Advanced remembered', async (
   await expect(page.getByTestId('tile-watch')).toBeVisible();
 });
 
+test('on a small phone with text at 200 %, no page scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const pages = {
+    '/': 'tile-watch',
+    '/settings/library': 'settings-library',
+    '/help': 'docs-search',
+    '/help/usenet-101': 'doc-view',
+    '/help/vpn/protonvpn': 'doc-view',
+    '/help/quality-presets': 'doc-view',
+  };
+  for (const [path, testId] of Object.entries(pages)) {
+    await page.goto(path);
+    await expect(page.getByTestId(testId)).toBeVisible();
+    const width = () => page.evaluate('document.documentElement.scrollWidth');
+    // The browser's font size setting…
+    await page.evaluate("document.documentElement.style.fontSize = '200%'");
+    expect(await width(), `${path}, font size`).toBe(360);
+    // …and the phone's text size, which also enlarges text that has its size in pixels.
+    await page.evaluate(`{
+      document.documentElement.style.fontSize = '';
+      const all = [...document.querySelectorAll('body *')].filter((el) => el.style);
+      const sizes = all.map((el) => parseFloat(getComputedStyle(el).fontSize));
+      all.forEach((el, i) => el.style.setProperty('font-size', 2 * sizes[i] + 'px', 'important'));
+    }`);
+    expect(await width(), `${path}, text size`).toBe(360);
+  }
+});
+
 test('settings: a change is saved and applied with the live checklist', async ({ page }, info) => {
   const shots = process.env['E2E_SHOTS'];
   await page.goto('/');

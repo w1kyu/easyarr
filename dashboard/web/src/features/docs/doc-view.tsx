@@ -49,7 +49,7 @@ export default function DocView({
   return (
     <article
       data-testid="doc-view"
-      className="prose prose-sm max-w-none prose-invert prose-headings:-tracking-2 prose-headings:scroll-mt-4 prose-h1:text-24 prose-h1:mb-4 prose-h2:text-17 prose-a:text-brand-lightest prose-table:text-13 prose-th:text-white/80 prose-p:text-white/80 prose-li:text-white/80 prose-img:rounded-12 prose-img:border prose-img:border-white/10 prose-code:font-normal prose-code:before:content-none prose-code:after:content-none prose-pre:bg-black/30 [&_:not(pre)>code]:rounded-6 [&_:not(pre)>code]:bg-white/10 [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5"
+      className="prose prose-sm max-w-none wrap-break-word prose-invert prose-headings:-tracking-2 prose-headings:scroll-mt-4 prose-h1:text-24 prose-h1:mb-4 prose-h2:text-17 prose-a:text-brand-lightest prose-table:text-13 prose-th:text-white/80 prose-p:text-white/80 prose-li:text-white/80 prose-img:rounded-12 prose-img:border prose-img:border-white/10 prose-code:font-normal prose-code:before:content-none prose-code:after:content-none prose-pre:bg-black/30 [&_:not(pre)>code]:rounded-6 [&_:not(pre)>code]:bg-white/10 [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5"
     >
       <Markdown
         remarkPlugins={[remarkGfm]}
@@ -91,6 +91,12 @@ export default function DocView({
               </a>
             );
           },
+          // A wide table scrolls in its own box (also by keyboard), not the whole page.
+          table: ({ children }) => (
+            <div className="overflow-x-auto" tabIndex={0}>
+              <table>{children}</table>
+            </div>
+          ),
           img: ({ src, alt }) => {
             const url = typeof src === 'string' ? docImageUrl(src, slug) : null;
             return url ? <img src={url} alt={alt ?? ''} loading="lazy" /> : null;

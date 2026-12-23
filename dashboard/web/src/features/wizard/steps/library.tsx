@@ -203,7 +203,7 @@ export function LibraryStep({ formId, view, onSaved }: StepFormProps) {
                     : 'border-white/10 bg-white/4 hover:border-white/20 hover:bg-white/7',
                 )}
               >
-                <span className="flex items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2">
                   <span id={`quality-${id}-title`} className="text-15 font-semibold -tracking-2">
                     {t(`library.quality.${id}.title`)}
                   </span>

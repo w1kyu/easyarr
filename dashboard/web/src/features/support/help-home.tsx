@@ -84,7 +84,10 @@ export function HelpHome() {
             href={ISSUES_URL}
             target="_blank"
             rel="noreferrer"
-            className={cn(buttonVariants({ size: 'sm' }))}
+            className={cn(
+              buttonVariants({ size: 'sm' }),
+              'h-auto min-h-[25px] max-w-full py-1 leading-tight',
+            )}
           >
             <ExternalLink className="size-3.5" aria-hidden />
             {t('support.help.issue')}
