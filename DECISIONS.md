@@ -612,3 +612,8 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 ### D-115 — Media on an external drive waits for v2 (2026-12-23)
 **Decision:** Issue #10 (`folderAccess`) is not part of v1.1. A first version would support only ext4 drives on USB.
 **Why:** All 11 `/data` mounts must share one slot, or hardlinks between downloads and media break. Ownership and hardlinks on exFAT, NTFS and SMB are not proven. If the drive is missing at start, the whole app stays down. Users would have to move their existing media by hand.
+
+### D-116 — Short names in log lines need a long value before they are masked (2026-12-23)
+**Decision:** The redactor also masks Newznab's `r=`, `sid=`, `rsskey=`, `authkey=`, "API Key: …" with a space, tracker keys next to `/announce`, and ntfy topics. `r=` and `sid=` count only with 10 or more characters. "API Key: …" counts only with a digit in 8 or more characters, or with 24 or more characters. A path segment next to `/announce` counts from 16 letters and digits on, as in Prowlarr's own log filter.
+**Why:** The names are too short or too common alone. OpenVPN logs a harmless `sid=` with 8 hex digits, and Bazarr writes "Failed to decrypt API key: InvalidToken".
+**Trade-off:** A shorter key in one of these formats stays readable, unless EasyArr stores it itself. An unclosed quote still masks up to the next quote in the line: the redactor cannot know which quote ends the password.
