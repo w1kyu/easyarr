@@ -347,6 +347,8 @@ export function RestorePage() {
                 return (
                   <li
                     key={row.id}
+                    // Read the whole row on a change: "Jellyfin … Done", not only "Done".
+                    aria-atomic
                     className="flex flex-col gap-1 py-2.5"
                     data-testid={`restore-step-${row.id}`}
                     data-state={row.state}

@@ -96,7 +96,10 @@ export function FinishStep({ formId, view, onSaved }: StepFormProps) {
             className="flex flex-col gap-3 rounded-16 border border-amber-300/25 bg-amber-300/8 p-4"
             data-testid="finish-failed"
           >
-            <p className="flex items-start gap-2 text-14 leading-relaxed text-amber-100">
+            <p
+              role="alert"
+              className="flex items-start gap-2 text-14 leading-relaxed text-amber-100"
+            >
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
               {run.error
                 ? t(`wiring.error.${run.error}`, { defaultValue: t('wiring.error.generic') })
@@ -135,13 +138,18 @@ export function FinishStep({ formId, view, onSaved }: StepFormProps) {
           </div>
         )}
 
+        {/* Always there, so that a screen reader says each change. */}
+        <p
+          role="status"
+          className={current === 'running' ? 'text-13 text-white/60' : 'sr-only'}
+          data-testid="finish-status"
+        >
+          {current === 'running' && t('finish.running')}
+          {current === 'ok' && t('finish.done.title')}
+        </p>
+
         {run.rows.length > 0 && current !== 'ok' && (
           <div className="rounded-16 border border-white/8 bg-black/15 px-4 py-1">
-            {current === 'running' && (
-              <p className="pt-3 text-13 text-white/60" role="status">
-                {t('finish.running')}
-              </p>
-            )}
             <WiringChecklist rows={run.rows} />
           </div>
         )}

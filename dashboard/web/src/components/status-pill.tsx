@@ -10,7 +10,10 @@ const dot: Record<Status, string> = {
   idle: 'bg-white/40',
 };
 
-/** Small status indicator. `label` overrides the default wording for the status. */
+/**
+ * Small status indicator. `label` overrides the default wording for the status. Not a live region:
+ * in a list a screen reader would only say "Done", "Done", … without the name of the row.
+ */
 export function StatusPill({
   status,
   label,
@@ -23,7 +26,6 @@ export function StatusPill({
   const { t } = useTranslation();
   return (
     <span
-      role="status"
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/6 px-2.5 py-1 text-12 font-medium text-white/80',
         className,

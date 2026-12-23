@@ -362,7 +362,9 @@ describe('setup wizard', () => {
     fireEvent.change(key, { target: { value: 'wOEI9rqqbDwnN8/Bpp22sVz48T71vJ4fYmFWujulwUU=' } });
     const connect = screen.getByRole<HTMLButtonElement>('button', { name: 'Connect' });
     fireEvent.click(connect);
-    await screen.findByTestId('vpn-connecting');
+    expect(liveRegions(await screen.findByTestId('vpn-connecting'))).toHaveLength(1);
+    // Not read again every second.
+    expect(screen.getByText(/^\(\d+ s\)$/).getAttribute('aria-hidden')).toBe('true');
     expect(connect.disabled).toBe(true);
     expect(screen.queryByTestId('vpn-key-hint')).toBeNull();
 
@@ -615,8 +617,13 @@ describe('setup wizard', () => {
     const router = renderAt('/setup/finish');
     await screen.findByRole('heading', { name: 'Connect everything' });
     expect(screen.getByTestId('finish-summary')).toBeTruthy();
+    expect(screen.getByTestId('finish-status').getAttribute('role')).toBe('status');
     fireEvent.click(screen.getByRole('button', { name: /^Connect everything/ }));
-    expect(await screen.findByText('Everything is connected')).toBeTruthy();
+    expect((await screen.findByTestId('finish-tour')).textContent).toContain(
+      'Everything is connected',
+    );
+    // The region was there before the run, so a screen reader says the result.
+    expect(screen.getByTestId('finish-status').textContent).toBe('Everything is connected');
     expect(screen.getByRole('link', { name: /Open the request page/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Go to my dashboard/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
@@ -667,6 +674,7 @@ describe('setup wizard', () => {
     await screen.findByRole('heading', { name: 'Connect everything' });
     fireEvent.click(screen.getByRole('button', { name: /^Connect everything/ }));
     expect(await screen.findByTestId('finish-failed')).toBeTruthy();
+    expect(liveRegions(screen.getByText(/Some steps didn't work/))).toHaveLength(1);
     expect(screen.getByText(/TRaSH guides/)).toBeTruthy();
     expect(screen.getByText(/Radarr isn't answering yet/)).toBeTruthy();
     expect(screen.getByText(/Sonarr has no quality profile yet/)).toBeTruthy();

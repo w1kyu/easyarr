@@ -1,9 +1,10 @@
 import '~/lib/i18n';
 import type { RestoreSummary } from '@easyarr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
+import { liveRegions } from '~/test/live-regions';
 import { RestorePage } from './restore-page';
 
 const summary: RestoreSummary = {
@@ -63,7 +64,10 @@ it.each(['is cut', 'just stops'])(
     fireEvent.click(await screen.findByRole('button', { name: 'Restore this backup' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/connection.*was lost/);
-    expect(screen.getByTestId('restore-step-wiring')).toBeTruthy();
+    const row = screen.getByTestId('restore-step-wiring');
+    // One announcement per change, with the name of the step.
+    expect(liveRegions(within(row).getByText('Waiting'))).toHaveLength(1);
+    expect(row.getAttribute('aria-atomic')).toBe('true');
     expect(screen.queryByText('Restoring…')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Restore this backup' })).toBeNull();
   },

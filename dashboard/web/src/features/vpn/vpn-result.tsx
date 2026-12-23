@@ -32,7 +32,7 @@ export function maybeWrongKey(status: VpnStatusView | undefined): boolean {
   );
 }
 
-/** "Connecting…" while Gluetun sets up the tunnel. */
+/** "Connecting…" while Gluetun sets up the tunnel. The caller's live region announces it. */
 export function VpnConnecting({
   status,
   seconds,
@@ -44,16 +44,15 @@ export function VpnConnecting({
   return (
     <div
       className="flex items-center gap-3 rounded-16 border border-white/10 bg-white/4 p-4"
-      role="status"
       data-testid="vpn-connecting"
     >
       <Loader2 className="size-5 shrink-0 animate-spin text-white/70" aria-hidden />
       <div>
         <p className="text-14 font-semibold">{t('vpn.connecting.title')}</p>
         <p className="text-13 text-white/60">
-          {t(status?.wrapper === 'running' ? 'vpn.connecting.tunnel' : 'vpn.connecting.applying', {
-            seconds,
-          })}
+          {t(status?.wrapper === 'running' ? 'vpn.connecting.tunnel' : 'vpn.connecting.applying')}{' '}
+          {/* Hidden: a screen reader would read the whole text again every second. */}
+          <span aria-hidden>{t('vpn.connecting.seconds', { seconds })}</span>
         </p>
         {maybeWrongKey(status) && (
           <p className="mt-1 text-13 leading-relaxed text-amber-300" data-testid="vpn-key-hint">
