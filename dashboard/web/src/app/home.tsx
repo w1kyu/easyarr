@@ -83,7 +83,7 @@ export function Home({ problems = false }: { problems?: boolean }) {
       <section aria-labelledby="services-title">
         <h2
           id="services-title"
-          className="mb-3 px-1 text-13 font-semibold tracking-wide text-white/50 uppercase"
+          className="mb-3 px-1 text-13 font-semibold tracking-wide text-white/60 uppercase"
         >
           {t('home.services')}
         </h2>

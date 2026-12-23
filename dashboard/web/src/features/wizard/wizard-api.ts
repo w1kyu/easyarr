@@ -25,10 +25,10 @@ export function useSaveStep(step: WizardStepId) {
 export type FieldErrors = Partial<Record<string, string>>;
 
 /**
- * A ref for the form: when a submit finds errors, the focus goes to the first wrong field. On a
+ * A ref for the form: when a submit finds errors (new errors, or a new count of submits), the focus goes to the first wrong field. On a
  * phone that field is often far above the button, so the button seemed to do nothing.
  */
-export function useFocusFirstError(errors: FieldErrors) {
+export function useFocusFirstError(errors: FieldErrors | number) {
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();

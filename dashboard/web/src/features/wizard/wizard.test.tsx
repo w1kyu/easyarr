@@ -458,6 +458,7 @@ describe('setup wizard', () => {
     next();
     await screen.findByText('Please confirm that you want to continue anyway.');
     expect(server.posts).toEqual([]);
+    expect(document.activeElement).toBe(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('checkbox'));
     next();
     await waitFor(() =>
@@ -674,6 +675,10 @@ describe('setup wizard', () => {
     await screen.findByRole('heading', { name: 'Connect everything' });
     fireEvent.click(screen.getByRole('button', { name: /^Connect everything/ }));
     expect(await screen.findByTestId('finish-failed')).toBeTruthy();
+    // A screen reader says each step once, with its name.
+    const row = screen.getByTestId('wiring-step-radarr.connect');
+    expect(row.getAttribute('aria-atomic')).toBe('true');
+    expect(liveRegions(row)).toHaveLength(1);
     expect(liveRegions(screen.getByText(/Some steps didn't work/))).toHaveLength(1);
     expect(screen.getByText(/TRaSH guides/)).toBeTruthy();
     expect(screen.getByText(/Radarr isn't answering yet/)).toBeTruthy();

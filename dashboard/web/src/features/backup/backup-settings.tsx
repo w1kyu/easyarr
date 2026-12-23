@@ -7,7 +7,7 @@ import { Link } from 'react-router';
 import { Field } from '~/components/field';
 import { SelectField } from '~/components/select-field';
 import { WhatsThis } from '~/features/docs/whats-this';
-import { useSaveErrorText } from '~/features/wizard/wizard-api';
+import { useFocusFirstError, useSaveErrorText } from '~/features/wizard/wizard-api';
 import { ApiError, backupApi } from '~/lib/api';
 import { ErrorAlert, InfoAlert } from '@/components/ui/alert';
 import {
@@ -116,9 +116,10 @@ function DownloadBackup() {
   const [encrypt, setEncrypt] = useState(true);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [touched, setTouched] = useState(false);
+  const [submits, setSubmits] = useState(0);
+  const formRef = useFocusFirstError(submits);
   const download = useMutation({ mutationFn: (pw?: string) => backupApi.download(pw) });
-  const check = encrypt && touched;
+  const check = encrypt && submits > 0;
   const shortError =
     check && password.length < MIN_PASSWORD
       ? t('backup.download.passwordShort', { count: MIN_PASSWORD })
@@ -129,11 +130,12 @@ function DownloadBackup() {
       : undefined;
   return (
     <form
+      ref={formRef}
       className="flex flex-col gap-3"
       data-testid="backup-download"
       onSubmit={(e) => {
         e.preventDefault();
-        setTouched(true);
+        setSubmits((n) => n + 1);
         if (encrypt && (password.length < MIN_PASSWORD || password !== confirm)) return;
         download.mutate(encrypt ? password : undefined);
       }}
