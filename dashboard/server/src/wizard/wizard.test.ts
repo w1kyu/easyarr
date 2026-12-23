@@ -211,6 +211,11 @@ describe('wizard API', () => {
       const state = await readJson('state.json');
       expect(state.account).toMatchObject({ username: 'kev', passwordHash: hash });
       expect((await readJson('secrets.json')).account.password).toBe(GOOD.password);
+
+      // The passwords were lost (D-120): nothing is left to keep.
+      const lost = { ...state, account: { ...state.account, passwordHash: '' } };
+      await stateStore(dir).save(lost);
+      expect((await post(app, 'account', { username: 'kev' })).statusCode).toBe(400);
     });
 
     it('redacts the new password from logs right away', async () => {

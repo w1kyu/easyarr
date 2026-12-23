@@ -38,7 +38,12 @@ import { useWiringRun, WiringChecklist } from '~/features/wiring/checklist';
 import { STEP_UI } from '~/features/wizard/steps';
 import { ChangePassword } from './change-password';
 import { SearchSites } from './search-sites';
-import { SAVE_MUTATION_KEY, useSaveStep, useWizard } from '~/features/wizard/wizard-api';
+import {
+  SAVE_MUTATION_KEY,
+  useSaveErrorText,
+  useSaveStep,
+  useWizard,
+} from '~/features/wizard/wizard-api';
 import { api } from '~/lib/api';
 import { ErrorAlert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -335,6 +340,7 @@ function Advanced() {
 /** Take the offered alternative (language/quality) without asking (D-068); off by default. */
 function AutoAcceptSetting() {
   const { t } = useTranslation();
+  const errorText = useSaveErrorText();
   const client = useQueryClient();
   const current = useQuery({ queryKey: ['auto-accept'], queryFn: api.autoAccept });
   const save = useMutation({
@@ -355,7 +361,7 @@ function AutoAcceptSetting() {
       <p className="text-12 leading-relaxed text-white/50 md:max-w-xl">
         {t('settings.autoAccept.hint')}
       </p>
-      {save.isError && <ErrorAlert description={t('settings.autoAccept.failed')} />}
+      {save.isError && <ErrorAlert description={errorText(save.error)} />}
     </div>
   );
 }
@@ -363,6 +369,7 @@ function AutoAcceptSetting() {
 /** How often EasyArr searches again for requests that never started downloading (D-067). */
 function RecheckSetting() {
   const { t } = useTranslation();
+  const errorText = useSaveErrorText();
   const client = useQueryClient();
   const current = useQuery({ queryKey: ['recheck'], queryFn: api.recheck });
   const save = useMutation({
@@ -386,7 +393,7 @@ function RecheckSetting() {
         ))}
       </SelectField>
       {save.isSuccess && <p className="text-12 text-emerald-300">{t('settings.recheck.saved')}</p>}
-      {save.isError && <ErrorAlert description={t('settings.recheck.failed')} />}
+      {save.isError && <ErrorAlert description={errorText(save.error)} />}
     </div>
   );
 }

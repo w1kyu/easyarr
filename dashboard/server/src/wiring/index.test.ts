@@ -2,12 +2,14 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { SystemInfo } from '@easyarr/shared';
+import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import { stateStore, type LedgerEntry } from '../state/index.js';
+import { defaultState, stateStore, type LedgerEntry } from '../state/index.js';
 import { Mutex } from '../state/mutex.js';
 import { gpuVendor } from './index.js';
 import { StateLedgerStore } from './ledger.js';
+import { wiringRoutes, type WiringRoutesOptions } from './routes.js';
 
 let dir: string;
 beforeEach(async () => {
@@ -55,6 +57,26 @@ describe('/api/wiring', () => {
     });
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({ error: 'wizard_incomplete' });
+  });
+
+  it('says that the disk is full when a run cannot save its ledger', async () => {
+    const app = Fastify();
+    const gate = { current: null };
+    const run = async () => {
+      throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+    };
+    await wiringRoutes(app, {
+      engine: { gate, run } as unknown as WiringRoutesOptions['engine'],
+      stateDir: dir,
+      collectSystemInfo: async () => system,
+    });
+    await stateStore(dir).save({
+      ...defaultState(),
+      account: { username: 'owner', passwordHash: 'x', updatedAt: '2026-12-22T00:00:00.000Z' },
+      wizard: { completedSteps: [], answers: { download: { method: 'torrents' } } },
+    });
+    const res = await app.inject({ method: 'POST', url: '/api/wiring/run', payload: {} });
+    expect(res.body).toContain('{"error":"disk_full"}');
   });
 });
 

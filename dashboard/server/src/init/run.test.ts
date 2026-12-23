@@ -291,7 +291,7 @@ describe('init', () => {
       await stateStore(dir).save({
         ...state,
         wizard: {
-          completedSteps: ['welcome', 'system', 'account', 'download', 'vpn', 'finish'],
+          completedSteps: ['welcome', 'system', 'account', 'download', 'vpn', 'usenet', 'finish'],
           answers: { download: { method: 'torrents' } },
         },
         account: { username: 'owner', passwordHash: 'x', updatedAt: state.createdAt },
