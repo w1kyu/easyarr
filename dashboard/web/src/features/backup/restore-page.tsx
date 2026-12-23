@@ -167,7 +167,10 @@ export function RestorePage() {
     } catch (err) {
       // The restore goes on without this page: keep its steps instead of offering a new start.
       if (!started) setRows(null);
-      setError(started ? 'interrupted' : errorCode(err));
+      const code = errorCode(err);
+      // Without an answer from EasyArr nobody knows if the restore has begun.
+      const unanswered = ['network', 'http'].includes(code);
+      setError(started ? 'interrupted' : unanswered ? 'start_unknown' : code);
     } finally {
       // Everything changed (wizard, status, settings): drop the cached answers, so the next page
       // doesn't act on the old ones (e.g. send a finished setup back to the wizard).

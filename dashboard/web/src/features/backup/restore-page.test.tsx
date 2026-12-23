@@ -72,3 +72,32 @@ it.each(['is cut', 'just stops'])(
     expect(screen.queryByRole('button', { name: 'Restore this backup' })).toBeNull();
   },
 );
+
+it.each(['before an answer', 'after the headers'])(
+  'when the connection drops %s, it says what may have happened and offers the start again',
+  async (when) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/backup/inspect') return new Response(JSON.stringify(summary));
+        if (when === 'before an answer') throw new TypeError('Failed to fetch');
+        return new Response(
+          new ReadableStream({ pull: (c) => c.error(new TypeError('network error')) }),
+        );
+      }),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/restore?file=a.easyarr']}>
+          <RestorePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore this backup' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+    const text = (await screen.findByRole('alert')).textContent;
+    expect(text).toMatch(/nothing was changed, or the restore is already running/);
+    expect(text).toMatch(/Try again/);
+    expect(screen.getByRole('button', { name: 'Restore this backup' })).toBeTruthy();
+  },
+);
