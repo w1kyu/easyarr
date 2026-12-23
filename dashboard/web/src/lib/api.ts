@@ -133,10 +133,17 @@ export async function runWiring(
   );
 }
 
-/** Server-sent events from a fetch body (`data:` lines, blank-line separated). */
-async function readEvents<E>(body: NonNullable<Response['body']>, onEvent: (e: E) => void) {
+/**
+ * Server-sent events from a fetch body (`data:` lines, blank-line separated). Throws if the stream
+ * stops before its last event (`end`, or an error without a type): the connection was lost.
+ */
+async function readEvents<E extends { type?: string; error?: string }>(
+  body: NonNullable<Response['body']>,
+  onEvent: (e: E) => void,
+) {
   const reader = body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
+  let finished = false;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
@@ -150,9 +157,13 @@ async function readEvents<E>(body: NonNullable<Response['body']>, onEvent: (e: E
         .filter((l) => l.startsWith('data: '))
         .map((l) => l.slice(6))
         .join('\n');
-      if (data) onEvent(JSON.parse(data) as E);
+      if (!data) continue;
+      const event = JSON.parse(data) as E;
+      finished = event.type === 'end' || (!event.type && Boolean(event.error));
+      onEvent(event);
     }
   }
+  if (!finished) throw new ApiError(0, 'network');
 }
 
 async function errorCode(res: Response): Promise<string> {
