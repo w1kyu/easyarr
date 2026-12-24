@@ -161,6 +161,24 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — The parts that nobody had read closely (Claude Code on oni)
+- Branch `last-read` (on top of all finished branches), not pushed (D-154). Read: Home, requests, accounts in
+  Jellyfin and Jellyseerr, the support file and AI prompt, error texts, the guides; all pages at 360 px and by keyboard.
+- Fixed: with a music-only library the request page was never set up with the EasyArr account. The wiring now does it
+  always; an existing install gets it at the first start after the update.
+- Fixed: names of other Jellyfin accounts and of search sites were readable in the support file and AI prompt; both
+  now also say that names of movies, shows and files stay in the logs. Home said nothing when the only download app
+  did not answer. The guides and Home named the wrong password after a change. A long file name in a warning was
+  cut off on a phone.
+- Known, not fixed: a search site that was removed from Prowlarr can still be named in old log lines. The new sign-in
+  hint of Jellyfin reaches new installs only. Home has no tile to add music (Lidarr is under Advanced).
+- Not checked: umbrelOS itself, arm64, a real VPN, a music-only install whose request page was already set up by hand
+  (the wiring should then show a failed step), a screen reader.
+- There is no German UI; only `en.json` exists. EasyArr sends no notifications of its own.
+- The app package still pins the old images. These repairs need new pins with the next release (D-085).
+- Owner test: only if you ever chose music without movies and shows: after the update, open the request page and check
+  that you can sign in with your EasyArr account.
+
 ### 2026-12-24 — The update of a used v0.1.0, with the real apps (Claude Code on oni)
 - Branch `update-check` (on top of all finished branches), not pushed (D-153). Two used installs, one from v0.1.0
   and one from `main` (d9860b30), with films, series, downloads, a change by hand in each app and two backups.
