@@ -84,6 +84,10 @@ function fakeServer(info: SystemInfo) {
     if (url === '/api/usenet/test-server' || url === '/api/usenet/test-indexer') {
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
       vpnPosts.push({ url, body });
+      if (String(body['host']).includes('/')) {
+        const issues = [{ path: 'host', message: 'wizard.error.usenetHostInvalid' }];
+        return json({ error: 'invalid', issues }, 400);
+      }
       const secret = body['password'] ?? body['apiKey'];
       return json(
         secret === 'right'
@@ -569,6 +573,13 @@ describe('setup wizard', () => {
     expect(server.posts.map((p) => p.step)).not.toContain('usenet');
 
     const card = within(screen.getByTestId('usenet-server-0'));
+    fireEvent.change(card.getByLabelText('Server address'), {
+      target: { value: 'https://news.example.com/' },
+    });
+    fireEvent.click(card.getByRole('button', { name: 'Test this provider' }));
+    expect((await card.findByTestId('usenet-test-result')).textContent).toBe(
+      'Enter only the server name, like news.example.com — no https:// and no slashes.',
+    );
     fireEvent.change(card.getByLabelText('Server address'), {
       target: { value: 'news.example.com' },
     });

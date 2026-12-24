@@ -367,6 +367,7 @@ function ServerCard({
   const test = useMutation({
     mutationFn: () => api.testUsenetServer({ ...serverBody(s), id: s.id }),
   });
+  const errorText = useTestErrorText();
   // A test result is about the values that were tested.
   const onChange = (patch: Partial<ServerForm>) => {
     test.reset();
@@ -478,7 +479,7 @@ function ServerCard({
         label={t('usenet.test.server')}
         pending={test.isPending}
         result={test.data}
-        failed={test.isError}
+        failed={test.error ? errorText(test.error) : undefined}
         onTest={() => test.mutate()}
       />
     </Card>
@@ -505,6 +506,7 @@ function IndexerCard({
   const test = useMutation({
     mutationFn: () => api.testUsenetIndexer({ ...indexerBody(x), id: x.id }),
   });
+  const errorText = useTestErrorText();
   const onChange = (patch: Partial<IndexerForm>) => {
     test.reset();
     update(patch);
@@ -567,11 +569,25 @@ function IndexerCard({
         label={t('usenet.test.indexer')}
         pending={test.isPending}
         result={test.data}
-        failed={test.isError}
+        failed={test.error ? errorText(test.error) : undefined}
         onTest={() => test.mutate()}
       />
     </Card>
   );
+}
+
+/** Why the test did not run: a field is wrong, or EasyArr does not answer. */
+function useTestErrorText() {
+  const { t } = useTranslation();
+  const issueText = useIssueText();
+  return (err: Error) => {
+    if (err instanceof ApiError && err.issues[0]) return issueText(err.issues[0].message);
+    return t(
+      err instanceof ApiError && err.code === 'network'
+        ? 'wizard.error.network'
+        : 'usenet.test.notRun',
+    );
+  };
 }
 
 function TestRow({
@@ -584,7 +600,7 @@ function TestRow({
   label: string;
   pending: boolean;
   result: UsenetTestResult | undefined;
-  failed: boolean;
+  failed: string | undefined;
   onTest: () => void;
 }) {
   const { t } = useTranslation();
@@ -610,7 +626,7 @@ function TestRow({
             <CircleX className="mt-0.5 size-4 shrink-0" aria-hidden />
           )}
           <span>
-            {t(`usenet.test.result.${result?.reason ?? 'failed'}`)}
+            {failed ?? t(`usenet.test.result.${result?.reason}`)}
             {result?.detail && !result.ok && (
               <span className="block text-12 text-white/50">{result.detail}</span>
             )}
