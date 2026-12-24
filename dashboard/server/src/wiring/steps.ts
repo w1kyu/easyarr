@@ -1286,6 +1286,14 @@ export function buildSteps(deps: StepDeps): {
         });
         const server = (await s.list(apiKey, kind)).find((x) => String(x.id) === id);
         if (server) {
+          // Two presets can share one guide profile (Sonarr: Balanced and Save space). Recyclarr then
+          // renames it: the id stays, and Seerr would show the old name.
+          const active = profiles.find((p) => p.id === server['activeProfileId']);
+          if (active && active.name !== server['activeProfileName']) {
+            server['activeProfileName'] = active.name;
+            await s.update(apiKey, kind, server.id, server);
+            ctx.changed();
+          }
           await followPreset(ctx, `jellyseerr.${kind}`, profiles, server['activeProfileId'], (p) =>
             s.update(apiKey, kind, server.id, {
               ...server,

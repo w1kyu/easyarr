@@ -1149,6 +1149,18 @@ describe('wiring steps', () => {
       }
     });
 
+    it('shows the new name when Recyclarr renames the profile in use (balanced and small share one)', async () => {
+      const { world: w, run } = setup();
+      await run('run', preset('balanced'));
+      const id = w.seerr.sonarr.items[0]?.['activeProfileId'];
+      Object.assign(w.seerr.sonarr.items[0] as Json, { activeProfileName: 'EasyArr (Save space)' });
+      expect(await run('run', preset('balanced'))).toMatchObject({ failed: [], changes: 1 });
+      expect(w.seerr.sonarr.items[0]).toMatchObject({
+        activeProfileId: id,
+        activeProfileName: 'EasyArr (Balanced)',
+      });
+    });
+
     it('keeps a profile chosen by hand', async () => {
       const { world: w, run } = setup();
       await run('run', preset('balanced'));
