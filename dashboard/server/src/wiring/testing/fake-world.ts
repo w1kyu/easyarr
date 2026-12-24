@@ -113,6 +113,11 @@ const SAB_SERVER_DEFAULTS: Json = {
   notes: '',
 };
 
+const SAB_NUMBERS = new Set([
+  ...Object.keys(SAB_SERVER_DEFAULTS).filter((k) => typeof SAB_SERVER_DEFAULTS[k] === 'number'),
+  ...['port', 'connections', 'ssl', 'ssl_verify', 'enable'],
+]);
+
 export class FakeServarr {
   c: Record<string, Collection> = {};
   config: Record<string, Json> = {
@@ -455,12 +460,24 @@ export class FakeServarr {
     if (m === 'PUT' && id) {
       const i = col.items.findIndex((x) => x['id'] === Number(id));
       if (i < 0) return [404, 'gone'];
-      // Providers test on PUT unless forced; formats and profiles have no test.
-      const tested = res !== 'customformat' && res !== 'qualityprofile';
-      if (tested && q.get('forceSave') !== 'true') return [400, [{ errorMessage: 'test failed' }]];
+      const b = body as Json;
+      const old = col.items[i] as Json;
+      // A masked key means "the saved one" (SchemaBuilder.ReadFromSchema).
+      const saved = (old['fields'] as Json[] | undefined)?.find((f) => f['name'] === 'apiKey');
+      const fields = (b['fields'] as Json[] | undefined)?.map((f) =>
+        f['name'] === 'apiKey' && f['value'] === '********' ? { ...f, value: saved?.['value'] } : f,
+      );
+      const next = { ...b, ...(fields ? { fields } : {}), id: Number(id) };
+      // Providers test on PUT unless forced or switched off; the others have no test.
+      const tested = !['customformat', 'qualityprofile', 'rootfolder'].includes(res as string);
+      if (tested && q.get('forceSave') !== 'true' && b['enable'] !== false) {
+        if (res !== 'indexer') return [400, [{ errorMessage: 'test failed' }]];
+        if (fields?.find((f) => f['name'] === 'apiKey')?.['value'] !== FAKE_INDEXER_KEY)
+          return [400, [{ propertyName: 'ApiKey', errorMessage: 'Invalid API Key' }]];
+      }
       this.posts.push(`PUT ${res as string}`);
-      col.items[i] = { ...(body as Json), id: Number(id) };
-      return [202, col.items[i]];
+      col.items[i] = next;
+      return [202, next];
     }
     return [405, 'method'];
   };
@@ -763,23 +780,22 @@ export class World {
           ];
     }
     if (mode === 'set_config' && q.get('section') === 'servers') {
-      this.sab.servers = [
-        ...this.sab.servers.filter((c) => c['name'] !== q.get('name')),
-        {
-          ...SAB_SERVER_DEFAULTS,
-          name: q.get('name'),
-          displayname: q.get('displayname'),
-          host: q.get('host')?.toLowerCase(),
-          port: Number(q.get('port')),
-          username: q.get('username'),
-          password: '**********',
-          connections: Number(q.get('connections')),
-          ssl: Number(q.get('ssl')),
-          ssl_verify: Number(q.get('ssl_verify')),
-          enable: Number(q.get('enable')),
-        },
-      ];
-      this.sab.passwords[q.get('name') ?? ''] = q.get('password') ?? '';
+      // handle_server_api: a server that exists changes only in the fields that were sent, except
+      // that `quota` missing or different starts the quota count again (ConfigServer.set_dict).
+      const name = q.get('name') ?? '';
+      let server = this.sab.servers.find((c) => c['name'] === name);
+      if (!server) {
+        server = { ...SAB_SERVER_DEFAULTS, name, password: '' };
+        this.sab.servers.push(server);
+      } else if ((q.get('quota') ?? '') !== (server['quota'] ?? '')) server['usage_at_start'] = 1;
+      for (const [k, v] of q) {
+        if (['mode', 'section', 'name', 'apikey', 'output'].includes(k)) continue;
+        if (k === 'password') {
+          this.sab.passwords[name] = v;
+          server[k] = '**********';
+        } else if (k === 'host') server[k] = v.toLowerCase();
+        else server[k] = SAB_NUMBERS.has(k) ? Number(v) : v;
+      }
       return [200, { config: {} }];
     }
     if (mode === 'del_config' && q.get('section') === 'servers') {
@@ -1267,6 +1283,8 @@ export class World {
           this.recyclarrSyncs += 1;
           const name = /name: (EasyArr[^\n]*)/.exec(this.recyclarrConfig)?.[1]?.trim();
           for (const a of [this.arr.sonarr, this.arr.radarr]) {
+            // Only the apps in the config are synced.
+            if (!this.recyclarrConfig.includes(`easyarr-${a.app}:`)) continue;
             const existing = a.coll('qualityprofile').items.find((p) => p['name'] === name);
             if (name && !existing) a.addProfile(name);
             // A sync puts the guide's profile language back.
