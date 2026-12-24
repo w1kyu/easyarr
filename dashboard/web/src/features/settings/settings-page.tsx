@@ -194,6 +194,13 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
   const finish = useSaveStep('finish');
   const [phase, setPhase] = useState<Phase>('edit');
   const [ready, setReady] = useState(false);
+  const errorText = useSaveErrorText();
+  // Why there may be no failed step in the list: no run at all, or its end was not saved.
+  const problem = run.error
+    ? t(`wiring.error.${run.error}`, { defaultValue: t('wiring.error.generic') })
+    : finish.isError
+      ? errorText(finish.error)
+      : null;
   const heading = useRef<HTMLHeadingElement>(null);
   // The form and the checklist take each other's place, with the button that was pressed.
   const show = (next: Phase) => {
@@ -259,8 +266,9 @@ function StepSection({ step, view }: { step: WizardStepId; view: WizardView }) {
             {phase === 'failed' && (
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-300" aria-hidden />
             )}
-            {t(`settings.apply.${phase}`)}
+            {t(`settings.apply.${phase === 'failed' && problem ? 'notApplied' : phase}`)}
           </p>
+          {phase === 'failed' && problem && <ErrorAlert description={problem} />}
           {run.rows.length > 0 && (
             <div className="rounded-15 border border-white/8 bg-black/15 px-4 py-1">
               <WiringChecklist rows={run.rows} />

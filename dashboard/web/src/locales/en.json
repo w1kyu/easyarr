@@ -695,6 +695,7 @@
   "settings.apply.applying": "Saved. Applying the change to all apps…",
   "settings.apply.done": "Done. Everything uses the new setting now.",
   "settings.apply.failed": "Saved, but some apps couldn't be updated. The list below says what went wrong. You can repair it under Advanced.",
+  "settings.apply.notApplied": "Saved, but the change may not have reached all apps. You can repair it under Advanced.",
   "settings.apply.again": "Change something else",
   "settings.sites.body": "EasyArr looks for movies, shows and music on these sites. They are saved in Prowlarr, and EasyArr never changes a site you added there.",
   "settings.sites.list": "Your search sites",

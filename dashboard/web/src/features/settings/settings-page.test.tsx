@@ -109,3 +109,22 @@ it.each([
     );
   },
 );
+
+it.each([
+  ['another job runs', '/api/wiring/run', 'wiring_running', 409, /already connecting the apps/],
+  ['the end is not saved', '/api/wizard/finish', 'disk_full', 507, /disk is full/],
+])('says why a saved change was not applied when %s', async (_, url, error, status, reason) => {
+  const endRun = open('/settings/download');
+  const answer = fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input, init) =>
+      input === url ? Response.json({ error }, { status }) : answer(input, init),
+    ),
+  );
+  endRun();
+  press(await screen.findByRole('button', { name: 'Save' }));
+  expect((await screen.findByRole('alert')).textContent).toMatch(reason);
+  // There is no list with a failed step to look at.
+  expect(screen.getByTestId('settings-apply').textContent).not.toMatch(/list below/);
+});
