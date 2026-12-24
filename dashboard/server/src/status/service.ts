@@ -213,7 +213,11 @@ export class StatusService {
       };
     });
     const items: DownloadItem[] = [...(qbit ?? []), ...(sab ?? [])];
+    const refused = SERVICES.filter((s) => used.has(s.id) && probes[s.id]?.keyRefused);
     const warnings = this.warnings(state, secrets, services, vpn, disk, latest, official);
+    if (refused.length > 0) {
+      warnings.push({ code: 'keyRefused', services: refused.map((s) => s.id) });
+    }
     // First: it is the cause of most other problems. "Almost full" says nothing new then.
     if (trouble) {
       warnings.unshift({ code: trouble });

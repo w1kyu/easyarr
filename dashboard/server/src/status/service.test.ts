@@ -307,6 +307,17 @@ describe('StatusService', () => {
     expect((await missing.svc.view()).warnings).toEqual([{ code: 'vpnNotConfigured' }]);
   });
 
+  it('warns when an app refuses the key EasyArr has (made new in the app)', async () => {
+    const saved: Record<string, string> = {};
+    const { svc, world } = setup({ keys: async () => saved });
+    Object.assign(saved, world.keys);
+    world.arr.sonarr.key = 'f'.repeat(32);
+    world.keys['sabnzbd'] = 'e'.repeat(32);
+    const v = await svc.view();
+    expect(v.warnings).toEqual([{ code: 'keyRefused', services: ['sonarr', 'sabnzbd'] }]);
+    expect(v.services.find((s) => s.id === 'sonarr')?.state).toBe('ok');
+  });
+
   it('does not warn about services the setup does not use', async () => {
     const world = new World();
     world.sabnzbd = () => undefined;

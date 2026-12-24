@@ -737,11 +737,11 @@ export class World {
     // SABnzbd reads parameters from the query string and from a POSTed form alike.
     const q = new URLSearchParams(query);
     if (body instanceof URLSearchParams) for (const [k, v] of body) q.set(k, v);
-    if (q.get('apikey') !== this.keys['sabnzbd'])
-      return [200, { status: false, error: 'API Key Incorrect' }];
     const mode = q.get('mode');
+    // Answers with any key; everything else refuses a wrong one (checked on the 5.1.3 image).
     if (mode === 'version') return [200, { version: '5.1.3' }];
-    if (mode === 'queue') return [200, { queue: this.sab.queue }];
+    if (q.get('apikey') !== this.keys['sabnzbd']) return [403, 'API Key Incorrect'];
+    if (mode === 'queue') return [200, { queue: { version: '5.1.3', ...this.sab.queue } }];
     if (mode === 'warnings') return [200, { warnings: this.sab.warnings }];
     if (mode === 'get_config' && q.get('section') === 'servers')
       return [200, { config: this.sab.servers.length ? { servers: this.sab.servers } : {} }];

@@ -756,3 +756,9 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** Every request uses `redirect: 'manual'`. If the answer is a redirect, the page frame says "Umbrel signed you out" with a "Reload page" button. The message goes when a request gets through again. EasyArr never reloads by itself.
 **Why:** An Umbrel sign-in for an app ends after 7 days. Then Umbrel's gateway redirects every request, also those of an open page, to its sign-in on port 2000 (umbrelOS `app-gateway.ts`, `handleRequest`). The browser reports that as a network error, so Home said "Check that EasyArr is running" and "Try again" could never work. EasyArr's own API has no redirects, so a redirect is a sure sign.
 **Alternatives:** Reload by itself (unsaved input is lost); mention the sign-in in every "can't be reached" text (a guess, and wrong most of the time).
+
+### D-143 — Home says when an app has a new API key (2026-12-24)
+**Decision:** If a used app refuses EasyArr's API key (401; SABnzbd: 403 "API Key …"), Home shows "New API key in: …" with the two steps of D-126: restart EasyArr, then Repair connections. The app itself still counts as running. SABnzbd is now asked with `mode=queue`, because `mode=version` answers with any key.
+**Why:** Real images (Sonarr 4.0, SABnzbd 5.1.3): after a key reset the app refuses the old key at once, but Home showed every app as fine while nothing worked. The steps were only in the guide.
+**Alternatives:** Read the new key without a restart (the dashboard can't read the apps' config files; only init can).
+**Trade-off:** Seerr isn't checked: its status answer needs no key, and Repair already gets its new key without a restart.

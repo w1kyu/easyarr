@@ -665,6 +665,8 @@
   "dash.warning.diskLow.body": "Only {{percent}} % free. Delete things you've watched, or downloads will stop when it's full.",
   "dash.warning.serviceDown.title": "Not answering: {{services}}",
   "dash.warning.serviceDown.body": "It may still be starting. On a slow server the first start can take 10 minutes. If this stays longer, restart EasyArr in the Umbrel app list.",
+  "dash.warning.keyRefused.title": "New API key in: {{services}}",
+  "dash.warning.keyRefused.body": "EasyArr still has the old API key, so it can't talk to this app, and your other apps can't either. First restart EasyArr in the Umbrel app list. Then press Repair connections, even if this message is gone by then.",
   "dash.warning.officialJellyfin.title": "Two Jellyfins are installed",
   "dash.warning.officialJellyfin.body": "The Jellyfin app from the Umbrel App Store is installed too. EasyArr's downloads only show up in EasyArr's Jellyfin (port 39096).",
   "dash.warning.updateAvailable.title": "Update available: EasyArr {{version}}",

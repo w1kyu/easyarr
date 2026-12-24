@@ -17,6 +17,7 @@ const ACTION: Record<
   diskReadOnly: null,
   diskLow: null,
   serviceDown: { to: '/settings/advanced', label: 'dash.warning.action.repair' },
+  keyRefused: { to: '/settings/advanced', label: 'dash.warning.action.repair' },
   officialJellyfin: { to: '/help/two-jellyfins', label: 'dash.warning.action.learn' },
   updateAvailable: null,
   wiringProblems: { to: '/settings/advanced', label: 'dash.warning.action.repair' },
@@ -30,6 +31,7 @@ const ACTION: Record<
 const AI_HELP = new Set<StatusWarning['code']>([
   'vpnDown',
   'serviceDown',
+  'keyRefused',
   'wiringProblems',
   'indexersDown',
   'diskFull',

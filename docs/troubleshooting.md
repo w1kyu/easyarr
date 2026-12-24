@@ -57,8 +57,15 @@ of your Umbrel, this can take a few minutes, on a slow server 10 minutes).
 Press **Repair connections**. It runs the setup's connection step again and explains what's wrong.
 Repairing never changes settings you made yourself in the apps.
 
-Did you reset an **API key** in Sonarr, Radarr, Lidarr or SABnzbd? Restart EasyArr first, then press
-**Settings** → **Advanced** → **Repair connections**. The other apps then get the new key.
+### "New API key in: …"
+
+An app has a new **API key**, for example because somebody pressed the reset button for it in the
+app's settings. EasyArr and the other apps still use the old one, so searches, downloads and requests
+through this app don't work.
+
+1. Restart EasyArr: on your Umbrel's home screen, right-click (or long-press) the EasyArr icon →
+   **Restart**. EasyArr then reads the new key, and the message goes away.
+2. Press **Settings** → **Advanced** → **Repair connections**. The other apps then get the new key.
 
 ### "Search sites can't be reached"
 

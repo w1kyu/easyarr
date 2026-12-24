@@ -70,7 +70,11 @@ const SERVARR_API: Partial<Record<ServiceId, string>> = {
 export interface Probe {
   state: ServiceState;
   version: string | null;
+  /** It answers, but not to EasyArr's API key: the key was made new in the app (D-143). */
+  keyRefused?: boolean;
 }
+
+const keyRefused = (r: Fetched) => (r?.status === 401 ? { keyRefused: true } : {});
 
 /** Health + version of one service. */
 export async function probeService(id: ServiceId, deps: ProbeDeps): Promise<Probe> {
@@ -80,7 +84,7 @@ export async function probeService(id: ServiceId, deps: ProbeDeps): Promise<Prob
   const servarr = SERVARR_API[id];
   if (servarr) {
     const r = await get(deps, `${base}${servarr}/system/status`, { 'x-api-key': keys[id] ?? '' });
-    return { state: stateOf(r), version: str(obj(r?.body)['version']) };
+    return { state: stateOf(r), version: str(obj(r?.body)['version']), ...keyRefused(r) };
   }
   switch (id) {
     case 'qbittorrent': {
@@ -91,15 +95,24 @@ export async function probeService(id: ServiceId, deps: ProbeDeps): Promise<Prob
     case 'sabnzbd': {
       const r = await get(
         deps,
-        `${base}/api?mode=version&output=json&apikey=${encodeURIComponent(keys['sabnzbd'] ?? '')}`,
+        // Not mode=version: that one answers with any key.
+        `${base}/api?mode=queue&limit=1&output=json&apikey=${encodeURIComponent(keys['sabnzbd'] ?? '')}`,
       );
-      return { state: stateOf(r), version: str(obj(r?.body)['version']) };
+      return {
+        state: stateOf(r),
+        version: str(obj(obj(r?.body)['queue'])['version']),
+        ...(r?.status === 403 && /api key/i.test(r.text) ? { keyRefused: true } : {}),
+      };
     }
     case 'bazarr': {
       const r = await get(deps, `${base}/apps/bazarr/api/system/status`, {
         'x-api-key': keys['bazarr'] ?? '',
       });
-      return { state: stateOf(r), version: str(obj(obj(r?.body)['data'])['bazarr_version']) };
+      return {
+        state: stateOf(r),
+        version: str(obj(obj(r?.body)['data'])['bazarr_version']),
+        ...keyRefused(r),
+      };
     }
     case 'jellyfin': {
       const r = await get(deps, `${base}/System/Info/Public`);
@@ -119,7 +132,7 @@ export async function probeService(id: ServiceId, deps: ProbeDeps): Promise<Prob
       const r = await get(deps, `${base}/apps/cleanuparr/api/status`, { 'x-api-key': key });
       const v = str(obj(obj(r?.body)['application'])['version']);
       // .NET assembly versions have four parts ("2.10.12.0").
-      return { state: stateOf(r), version: v ? v.replace(/\.0$/, '') : null };
+      return { state: stateOf(r), version: v ? v.replace(/\.0$/, '') : null, ...keyRefused(r) };
     }
     case 'flaresolverr': {
       const r = await get(deps, `${base}/`);

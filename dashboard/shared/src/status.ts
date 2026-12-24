@@ -52,6 +52,7 @@ export const STATUS_WARNING_CODES = [
   'diskReadOnly',
   'diskLow',
   'serviceDown',
+  'keyRefused',
   'officialJellyfin',
   'updateAvailable',
   'wiringProblems',
@@ -64,7 +65,7 @@ export type StatusWarningCode = (typeof STATUS_WARNING_CODES)[number];
 
 export interface StatusWarning {
   code: StatusWarningCode;
-  /** serviceDown: which ones. */
+  /** serviceDown, keyRefused: which ones. */
   services?: ServiceId[];
   /** diskLow: free share in percent; updateAvailable: the new version. */
   freePercent?: number;
