@@ -385,10 +385,11 @@ services:
     ports:
       - '39055:5055'
     healthcheck:
+      # Not /api/v1/status: it asks GitHub, and hangs when GitHub doesn't answer.
       test:
         [
           'CMD-SHELL',
-          'wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/status || exit 1',
+          'wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1',
         ]
       interval: 30s
       timeout: 10s
