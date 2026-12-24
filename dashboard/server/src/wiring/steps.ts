@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import {
   containerName,
@@ -160,6 +160,14 @@ export function buildSteps(deps: StepDeps): {
       throw new ServiceError(name, 'auth', `EasyArr has no API key for ${name} (did init run?)`);
     return k;
   };
+  /**
+   * Tells later whether a secret changed, without storing it. Keyed, so the ledger alone can't be
+   * used to guess it; with Gluetun's key, because that one never changes (D-120).
+   */
+  const seal = async (secret: string) =>
+    createHmac('sha256', await key('gluetun'))
+      .update(secret)
+      .digest('hex');
   const servarr = async (app: ServarrApp) =>
     new ServarrClient(app, deps.url(app), URL_BASE[app], await key(app), f);
   const qbit = () => new QbittorrentApi(deps.url('qbittorrent'), f);
@@ -257,11 +265,20 @@ export function buildSteps(deps: StepDeps): {
       for (const server of servers) {
         const host = server.host.toLowerCase();
         const label = usenetProviderPreset(server.preset)?.name ?? server.host;
-        await ctx.resource({
+        const password = await deps.usenetSecret('servers', server.id);
+        const answers = {
+          port: String(server.port),
+          ssl: server.ssl ? '1' : '0',
+          username: server.username,
+          connections: String(server.connections),
+          password: await seal(password ?? ''),
+        };
+        const id = await ctx.resource({
           key: serverKey(server.id),
           kind: 'server',
           name: label,
           target: host,
+          written: JSON.stringify(answers),
           fingerprint,
           exists: async (id) => (await s.servers()).some((x) => x.name === id),
           // By name too: creating a server under a name that is taken would overwrite that one.
@@ -270,7 +287,6 @@ export function buildSteps(deps: StepDeps): {
               (x) => (x.host ?? '').toLowerCase() === host || x.name.toLowerCase() === host,
             )?.name ?? null,
           create: async () => {
-            const password = await deps.usenetSecret('servers', server.id);
             if (!password)
               throw new ServiceError('sabnzbd', 'rejected', `no password saved for ${label}`, 400, [
                 'usenet_secret_missing',
@@ -279,6 +295,26 @@ export function buildSteps(deps: StepDeps): {
             return server.host;
           },
         });
+        const have = (await s.servers()).find((x) => x.name === id);
+        if (!have || !password) continue;
+        await ctx.followValues(
+          serverKey(server.id),
+          {
+            port: String(have.port),
+            ssl: String(Number(have['ssl'])),
+            username: String(have['username']),
+            connections: String(have['connections']),
+          },
+          answers,
+          (changed) =>
+            s.updateServer(
+              have.name,
+              Object.fromEntries(
+                Object.entries({ ...answers, password }).filter(([k]) => changed.includes(k)),
+              ),
+            ),
+          () => fingerprint(have.name),
+        );
       }
     },
   };
@@ -521,11 +557,14 @@ export function buildSteps(deps: StepDeps): {
       );
       for (const x of ctx.plan.usenetIndexers) {
         const name = `EasyArr – ${x.name}`;
-        await ctx.resource({
+        const apiKey = await deps.usenetSecret('indexers', x.id);
+        const answers = { name, apiPath: x.apiPath, apiKey: await seal(apiKey ?? '') };
+        const id = await ctx.resource({
           key: indexerKey(x.id),
           kind: 'indexer',
           name,
           target: norm(x.url),
+          written: JSON.stringify(answers),
           fingerprint,
           exists: (id) => p.providerExists('indexer', id),
           find: async () => {
@@ -536,7 +575,6 @@ export function buildSteps(deps: StepDeps): {
             return found ? String(found.id) : null;
           },
           create: async () => {
-            const apiKey = await deps.usenetSecret('indexers', x.id);
             if (!apiKey)
               throw new ServiceError(
                 'prowlarr',
@@ -564,6 +602,25 @@ export function buildSteps(deps: StepDeps): {
             );
           },
         });
+        const have = (await p.providers('indexer')).find((i) => String(i.id) === id);
+        if (!have || !apiKey) continue;
+        await ctx.followValues(
+          indexerKey(x.id),
+          { name: String(have.name), apiPath: String(fieldValue(have, 'apiPath')) },
+          answers,
+          async (changed) => {
+            const values: Record<string, string> = { apiPath: x.apiPath, apiKey };
+            // Without forceSave: Prowlarr tests the indexer, so a wrong key fails with its reason.
+            await p.put(`/indexer/${have.id}`, {
+              ...have,
+              ...(changed.includes('name') ? { name } : {}),
+              fields: have.fields.map((f) =>
+                changed.includes(f.name) ? { ...f, value: values[f.name] } : f,
+              ),
+            });
+          },
+          () => fingerprint(String(have.id)),
+        );
       }
     },
   };

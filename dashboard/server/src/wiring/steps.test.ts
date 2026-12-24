@@ -1582,6 +1582,95 @@ describe('wiring steps', () => {
     expect(failed[0]?.notes).toEqual([expect.objectContaining({ code: 'deleted_by_user' })]);
   });
 
+  describe('a Usenet server or indexer changed in Settings (D-139)', () => {
+    const news = usenetPlan.usenetServers[0] as WiringPlan['usenetServers'][number];
+    const geek = usenetPlan.usenetIndexers[0] as WiringPlan['usenetIndexers'][number];
+    const changed: WiringPlan = {
+      ...usenetPlan,
+      usenetServers: [{ ...news, port: 119, ssl: false, username: 'you', connections: 8 }],
+      usenetIndexers: [{ ...geek, name: 'Geek', apiPath: '/newznab' }],
+    };
+    async function wired() {
+      const w = new World();
+      w.usenetSecrets = {
+        servers: { news: FAKE_USENET_PASSWORD },
+        indexers: { geek: FAKE_INDEXER_KEY },
+      };
+      const s = setup(w);
+      expect((await s.run('run', usenetPlan)).failed).toEqual([]);
+      return {
+        ...s,
+        w,
+        server: () => w.sab.servers[0] as Json,
+        indexer: () => w.arr.prowlarr.coll('indexer').items[0] as Json,
+      };
+    }
+
+    it('gets the new login and settings, and can still be removed later', async () => {
+      const t = await wired();
+      t.w.usenetSecrets.servers['news'] = 'new-password';
+      expect(await t.run('run', changed)).toMatchObject({ failed: [], changes: 2 });
+      expect(t.server()).toMatchObject({ port: 119, ssl: 0, username: 'you', connections: 8 });
+      expect(t.w.sab.passwords[FAKE_USENET_HOST]).toBe('new-password');
+      expect(t.indexer()['name']).toBe('EasyArr – Geek');
+      expect(fieldOf(t.indexer(), 'apiPath')).toBe('/newznab');
+      expect(fieldOf(t.indexer(), 'apiKey')).toBe(FAKE_INDEXER_KEY);
+      expect(await t.run('run', changed)).toMatchObject({ failed: [], changes: 0 });
+      expect(JSON.stringify(t.store.ledger)).not.toContain('new-password');
+      const other = { ...news, id: 'other', preset: null, host: 'other.example.com' };
+      t.w.usenetSecrets.servers['other'] = 'x';
+      const r = await t.run('run', { ...changed, usenetServers: [other] });
+      expect(r.notes).toEqual([{ code: 'removed', name: FAKE_USENET_HOST }]);
+    });
+
+    it('keeps what the user changed in the app', async () => {
+      const t = await wired();
+      Object.assign(t.server(), { connections: 5, priority: 1, quota: '500 G' });
+      t.indexer()['name'] = 'Mine';
+      t.w.usenetSecrets.servers['news'] = 'new-password';
+      expect((await t.run('run', changed)).failed).toEqual([]);
+      expect(t.server()).toMatchObject({ connections: 5, priority: 1, port: 119 });
+      expect(t.server()).toMatchObject({ quota: '500 G', usage_at_start: 0 });
+      expect(t.w.sab.passwords[FAKE_USENET_HOST]).toBe('new-password');
+      expect(t.indexer()['name']).toBe('Mine');
+      expect(fieldOf(t.indexer(), 'apiPath')).toBe('/newznab');
+    });
+
+    it('fails with the reason of Prowlarr until the new API key is right', async () => {
+      const t = await wired();
+      t.w.usenetSecrets.indexers['geek'] = 'wrong';
+      for (let i = 0; i < 2; i++)
+        expect((await t.run('run', usenetPlan)).failed).toMatchObject([
+          { step: 'prowlarr.indexers', error: { details: ['ApiKey: Invalid API Key'] } },
+        ]);
+      expect(fieldOf(t.indexer(), 'apiKey')).toBe(FAKE_INDEXER_KEY);
+      t.w.usenetSecrets.indexers['geek'] = FAKE_INDEXER_KEY;
+      expect((await t.run('run', usenetPlan)).failed).toEqual([]);
+      expect(await t.run('run', usenetPlan)).toMatchObject({ failed: [], changes: 0 });
+    });
+
+    it('follows from the next change on after an update from an older version', async () => {
+      const t = await wired();
+      t.store.ledger = t.store.ledger.map((e) => ({ ...e, written: undefined }));
+      // Changed in EasyArr and in the app before the update: nobody can tell who set what.
+      t.w.usenetSecrets.servers['news'] = 'typed-before';
+      expect(await t.run('run', usenetPlan)).toMatchObject({ failed: [], changes: 0 });
+      expect(t.w.sab.passwords[FAKE_USENET_HOST]).toBe(FAKE_USENET_PASSWORD);
+      t.w.usenetSecrets.servers['news'] = 'new-password';
+      expect((await t.run('run', changed)).failed).toEqual([]);
+      expect(t.w.sab.passwords[FAKE_USENET_HOST]).toBe('new-password');
+      expect(t.server()).toMatchObject({ port: 119 });
+    });
+
+    it('leaves a server or indexer alone that the user added', async () => {
+      const t = await wired();
+      t.store.ledger = t.store.ledger.map((e) => ({ ...e, written: undefined, adopted: true }));
+      const before = structuredClone([t.server(), t.indexer()]);
+      for (const p of [usenetPlan, changed]) await t.run('run', p);
+      expect([t.server(), t.indexer()]).toEqual(before);
+    });
+  });
+
   it('enables Cleanuparr Seeker when Movies is switched on after a Music-only setup', async () => {
     const { world: w, run } = setup();
     await run('run', { ...everything, libraries: { movies: false, tv: false, music: true } });

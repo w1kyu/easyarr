@@ -192,6 +192,42 @@ export class StepContext {
   }
 
   /**
+   * follow() for an entry with several values (D-139): writes the ones whose answer changed, and of
+   * those only the ones that still are what EasyArr wrote. `current` leaves out a secret that the app
+   * hides: a new answer always replaces it. An entry from an older version only notes the answers of
+   * today, because nobody can tell who set what.
+   */
+  async followValues(
+    key: string,
+    current: Record<string, string>,
+    desired: Record<string, string>,
+    write: (changed: string[]) => Promise<void>,
+    fingerprint: () => Promise<string | null>,
+  ): Promise<void> {
+    const entry = this.entry(key);
+    if (!entry || entry.adopted) return;
+    const note = JSON.stringify(desired);
+    const written = entry.written ?? [];
+    if (written.length === 1 && written[0] === note) return;
+    const before = written.map((w) => JSON.parse(w) as Record<string, string>);
+    const changed = Object.keys(desired).filter((k) => {
+      if (before.every((w) => w[k] === desired[k]) || current[k] === desired[k]) return false;
+      return current[k] === undefined || before.some((w) => w[k] === current[k]);
+    });
+    let next = entry;
+    if (changed.length > 0) {
+      const unchanged = entry.fingerprint && entry.fingerprint === (await fingerprint());
+      // Noted first, like in follow().
+      await this.save({ ...entry, written: [...new Set([...written, note])] });
+      await write(changed);
+      this.changes += 1;
+      const now = unchanged ? await fingerprint() : null;
+      if (now) next = { ...entry, fingerprint: now };
+    }
+    await this.save({ ...next, written: [note] });
+  }
+
+  /**
    * Ensures a resource exists, following SPEC §10.2:
    * - known + present → leave it alone, even if the user changed it;
    * - known + gone → the user deleted it: skip (note), unless mode is "repair";

@@ -491,6 +491,7 @@ export class World {
     prowlarr: 'p'.repeat(32),
     sabnzbd: 'z'.repeat(32),
     bazarr: 'b'.repeat(32),
+    gluetun: 'a'.repeat(32),
   };
   arr = {
     sonarr: new FakeServarr('sonarr', this.keys['sonarr'] as string),

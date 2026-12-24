@@ -142,6 +142,18 @@ export class SabnzbdApi {
     );
   }
 
+  /** Changes only the given settings of server `name`, applied live. */
+  async updateServer(name: string, settings: Record<string, string>): Promise<void> {
+    const server = (await this.servers()).find((s) => s.name === name);
+    // ConfigServer.set_dict: a missing `quota` counts as changed and starts the count again.
+    const quota = String(server?.['quota'] ?? '');
+    await this.call(
+      { mode: 'set_config', section: 'servers', name, quota, ...settings },
+      z.unknown(),
+      { secret: true },
+    );
+  }
+
   /**
    * Hash of the settings of server `name`, or null when there is no such server. Renaming it in SABnzbd changes only `displayname`, not `name`.
    */
