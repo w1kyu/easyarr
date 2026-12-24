@@ -433,6 +433,11 @@ export function RestorePage() {
                       : t('backup.progress.done')
                     : t('backup.progress.problems')}
                 </p>
+                {!result && missing && (
+                  <p className="text-14 leading-relaxed">
+                    {t('backup.restore.skipped', { apps: missing })}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <Link to="/" className={cn(buttonVariants({ variant: 'primary', size: 'md' }))}>
                     {t('backup.progress.home')}

@@ -152,11 +152,14 @@ it('says that the disk was the reason, in the step and for the whole restore (D-
   expect(row.textContent).toMatch(/disk can't be written to right now/);
 });
 
-it('a restore without the backup of an app does not end as if everything came back', async () => {
+it.each([
+  ['', true, /without the history and settings of Jellyfin/],
+  [', also when a step failed', false, /not everything worked.*settings of Jellyfin are not/],
+])('a restore names an app without a backup at the end%s', async (_name, ok, text) => {
   const events = [
     { type: 'start', steps: ['easyarr', 'sonarr', 'wiring'] },
     { type: 'step', step: 'sonarr', state: 'failed', note: 'fallback' },
-    { type: 'end', ok: true },
+    { type: 'end', ok },
   ];
   const skipped = [{ part: 'jellyfin', reason: 'low_disk' }];
   vi.stubGlobal(
@@ -178,7 +181,7 @@ it('a restore without the backup of an app does not end as if everything came ba
   fireEvent.click(await screen.findByRole('button', { name: 'Restore this backup' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
   const result = await screen.findByTestId('restore-result');
-  expect(result.textContent).toMatch(/without the history and settings of Jellyfin/);
+  expect(result.textContent).toMatch(text);
   // The backup had Sonarr's file: restoring it failed, not making it.
   expect(screen.getByTestId('restore-step-sonarr').textContent).toMatch(
     /couldn't restore the backup of Sonarr/,
