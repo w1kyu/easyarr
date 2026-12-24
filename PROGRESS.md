@@ -115,6 +115,9 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-12-24 — An Umbrel sign-in for an app ends after 7 days. Then the gateway answers every request of an open page with a redirect to its sign-in on port 2000 (D-142). — umbrelOS `app-gateway.ts`, `handleRequest`
 - 2026-12-24 — Recyclarr 8.8.1 adds the guide's default custom-format groups by itself; `custom_format_groups.skip` leaves one out. An unknown ID there is only a warning (exit 0). It finds its quality profiles by `trash_id`, so a new name renames the profile. — tested on the pinned image; https://github.com/TRaSH-Guides/Guides/blob/master/docs/json/sonarr/cf-groups/optional-language-profiles.json
 - 2026-12-24 — Jellyfin 12.4: `/Backup/Restore` and `/System/Restart` restart in the same process, which keeps the library options in memory. `/System/Shutdown` ends the process; the linuxserver image starts a new one in about 1 s, and the container goes on running. — tested on the pinned image
+- 2026-12-24 — umbrelOS 2.0 limits the log of every container to 10 files of 10 MB (`max-size`, `max-file` in Docker's `daemon.json`), so the compose file needs no `logging:`. umbrelOS 1.x had no such limit; EasyArr needs 2.0. — https://github.com/getumbrel/umbrel/blob/2.1.1/packages/os/overlay/etc/docker/daemon.json
+- 2026-12-24 — Sonarr and Radarr set no upper limit for `pageSize` in `/wanted/missing`; Radarr's list also has films that are not out yet. — https://github.com/Sonarr/Sonarr/blob/v4.0.20.3012/src/Sonarr.Http/PagingResource.cs
+- 2026-12-24 — Seerr's `/api/v1/status` waits for GitHub without a time limit, so a health check on it fails when GitHub does not answer (tested with v3.5.1). `/api/v1/settings/public` does not ask GitHub. — docs/dev/research/jellyfin-seerr.md §7
 
 ## Open [VERIFY] items
 Copy from SPEC as they get resolved. Highest priority first:
@@ -158,6 +161,23 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — Months on a small home server (Claude Code on oni)
+- Branch `long-run` (on top of all finished branches), not pushed (D-148 – D-152). A script ran 90 days with a
+  fake clock, and a second one had 5,000 films, 16,000 episodes, 1,000 downloads and 100 search sites.
+- Fixed: missing items after the first page were never searched again; a release that the app accepts was never
+  taken; no automatic backup when the device is off at that hour each day; a new backup deleted at once after a
+  wrong clock; Home too slow for a phone with thousands of missing items; one vanished phone blocked the stop of
+  EasyArr, and half-sent requests stayed open for ever; the VPN restart and the port check waited until the old
+  time after a clock was set back; the health check of the request page asked GitHub and failed without it.
+- Held, without a repair: memory (32 MB after 30 and after 90 days), open files and sockets, the state files, logs and
+  the backup folder all stay the same; no check starts while the last one still runs; summer time, 29 February,
+  New Year; 100 dead browsers (closed after about 72 s).
+- Real stack, 5 minutes, no downloads: 4.3 % of one core for all apps together (Ryzen 5 5600), 2.8 GB of memory.
+  One health check of Sonarr costs 27 ms. Damaged files in five apps: Bazarr, SABnzbd and Cleanuparr then start
+  again and again, and SABnzbd writes 6 MB of log an hour. The limit of umbrelOS (100 MB per app) holds this.
+- Known, not fixed: each power cut with a clock far in the past leaves one backup file that is never cleaned.
+- Owner test: none that must be done by hand.
+
 ### 2026-12-24 — The finished branches against the real apps (Claude Code on oni)
 - Branch `real-check` (on top of the nine finished branches), not pushed (D-145, D-146, D-147). An own copy of the
   stack with local stand-ins for the indexer, the news server and the VPN server; no real downloads.

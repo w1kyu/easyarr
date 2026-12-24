@@ -426,7 +426,7 @@ Two layers so restore always works, even when a service's native backup can't be
   (format version, EasyArr version, created at, included parts, encrypted: bool, checksums).
 - **Manual backup** (Settings → Backup → Download): user may set a password → AES-256-GCM with
   scrypt-derived key. Strongly suggested, because backups contain VPN keys and passwords.
-- **Automatic backups:** daily (default 04:00 local), keep last 7, stored in `EasyArr/backups/`
+- **Automatic backups:** daily (default 04:00 local; at any hour after two days without one, D-150), keep last 7, stored in `EasyArr/backups/`
   (visible in Umbrel Files so users can copy them off the device). Not encrypted (they stay on the device);
   UI says so.
 

@@ -1825,7 +1825,9 @@ encrypted (AES-256), so anyone who finds it can't read them.
 ## Automatic backups
 
 EasyArr makes a backup every day at 04:00 (your time) and keeps the newest 7. You can change the
-time and how many to keep in **Settings → Backups**, or turn them off. The first automatic backup
+time and how many to keep in **Settings → Backups**, or turn them off. If your device is off at that
+time, the backup comes at the first chance: later the same day, or after two days without a backup
+at any time of the day. The first automatic backup
 comes on the day after you install EasyArr or restore a backup onto a new install. Automatic
 backups from an earlier install of EasyArr stay in the folder until you delete them.
 

@@ -780,3 +780,31 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 ### D-147 — Home says when the VPN shows the home address (2026-12-24)
 **Decision:** When the last VPN test saw the home address, Home shows a warning and "Not protected" instead of "Protected · Germany". The skip question of the VPN step and the end of the setup then say that downloads are not blocked. The warning goes away with a test that passes, with new VPN settings, or while the VPN is down (that has its own warning).
 **Why:** Found with a real WireGuard server behind the home connection (the same as a home router's own VPN). The wizard refused this VPN, but "Skip for now" leaves it connected, and qBittorrent reaches the internet through it. Home still said "Protected", and the wizard said "nothing leaks". The kill switch itself is not changed: it lets traffic out only through the VPN, and it cannot know whose address that VPN has. The warning also stays when the address has changed since the test, because many home addresses change every day.
+
+### D-148 — The search for missing items reads the whole list (2026-12-24)
+**Decision:** The re-search and "Needs your OK" read the list of missing items page by page (1000 per page), not only the first 50 or 100. The limits per check stay: 3 searches and 1 question per app in 10 minutes.
+**Why:** The list starts with the items that were not searched for the longest time. Films that are not out yet, waiting downloads and hidden items are never searched, so they collect at the front. With 50 of them the re-search stopped for all other items, for ever and without a message.
+**Alternatives:** Only a bigger page (the same fault later).
+**Trade-off:** More work for Sonarr and Radarr every 10 minutes. Measured with the real apps: 5,000 missing films 12.8 MB in 3.4 s, 16,000 missing episodes with their series 47 MB in 1.2 s. A normal library has one page.
+
+### D-149 — EasyArr starts the search when it sees a release that the app accepts (2026-12-24)
+**Decision:** If the question for "Needs your OK" finds a release that Sonarr or Radarr would take, EasyArr has the app search for the item, also when the re-search is set to "Never".
+**Why:** The question only shows the list, and the app does not download from it. But the question counts as a search, so the regular re-search came later and later. An item with a good release stayed missing.
+**Alternatives:** Take the release from the list ourselves (goes around the app's own rules).
+**Trade-off:** With "Never", a missing item can still be searched after such a question.
+
+### D-150 — After two days without an automatic backup, any hour is good (2026-12-24)
+**Decision:** An automatic backup is made at or after the chosen time, as before. When the last one is more than two days old, it is made at any hour. The backup just made is never cleaned away in the same step.
+**Why:** A device that is off each night, with the time set to 23:00, never made a backup, and nothing said so. And when a wrong clock had dated older files in the future, each new backup counted as the oldest and was deleted at once.
+**Alternatives:** Catch up at each start (a backup in the middle of the evening for everybody who restarts).
+
+### D-151 — Home shows short lists (2026-12-24)
+**Decision:** Home gets at most 50 downloads (running and failed ones first) and 20 items of "Needs your OK" (those that the user can do something about first). A line below says how many more there are. The numbers in the titles count all.
+**Why:** With 5,000 missing items each answer had 1 MB, every 5 seconds, and a phone needed 12 s for the page. With both lists full it is now 17 KB and 1.8 s.
+**Alternatives:** Pages or a virtual list (more code; the full lists are in Sonarr, Radarr and the download apps).
+**Trade-off:** The other items are not visible on Home until the first ones are done or hidden.
+
+### D-152 — EasyArr stops after 3 seconds, and a request may take an hour (2026-12-24)
+**Decision:** At a stop, EasyArr waits 3 seconds for open connections and then ends. A request that is not complete after one hour is closed.
+**Why:** A phone that loses its network in the middle of a request, or with an app page open, never ends its connection. EasyArr waited for it for ever, and Docker killed it after 10 seconds. The half requests also collected without a limit.
+**Trade-off:** An upload of a backup must be done in one hour (the largest one, 2 GB, needs 0.6 MB/s).
