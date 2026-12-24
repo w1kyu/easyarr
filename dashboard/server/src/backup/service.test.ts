@@ -307,6 +307,8 @@ describe('creating backups', () => {
     });
     await svc.saveUpload((await svc.create('manual')).data);
     const upload = path.join(a, 'restore', 'upload.easyarr');
+    // No automatic backup: it would still write while the test removes its folder.
+    await svc.saveSettings({ enabled: false, hour: 4, minute: 0, keep: 2, timeZone: 'UTC' });
     svc.start();
     now += 3600_000;
     tick();
@@ -314,7 +316,7 @@ describe('creating backups', () => {
     expect((await fs.stat(upload)).size).toBeGreaterThan(0);
     now += 24 * 3600_000;
     tick();
-    await vi.waitFor(() => expect(fs.stat(upload)).rejects.toThrow(/ENOENT/));
+    await vi.waitFor(() => expect(fs.stat(upload)).rejects.toThrow(/ENOENT/), 5000);
   });
 
   it('runs the automatic backup once a day at the chosen local time and keeps the newest N', async () => {

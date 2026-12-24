@@ -153,13 +153,15 @@ describe('the end of a setup (D-135)', () => {
     expect((await first).body).toContain('"type":"end","ok":true');
     // The first run did not know the new answer.
     expect((await wizard()).completedSteps).not.toContain('finish');
+    // Either of the two can go first.
     await step(2);
-    expect((await second).body).toContain('"type":"end","ok":true');
     await step(3);
-    expect((await third).body).toContain('"type":"end","ok":true');
+    for (const other of [second, third]) {
+      expect((await other).body).toContain('"type":"end","ok":true');
+    }
     expect(used).toEqual(['balanced', 'small', 'small']);
     expect((await wizard()).completedSteps).toContain('finish');
-  });
+  }, 20_000);
 });
 
 describe('StateLedgerStore', () => {

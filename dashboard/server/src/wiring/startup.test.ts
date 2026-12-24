@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { SystemInfo } from '@easyarr/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActivityGate } from '../state/activity.js';
 import { defaultState, stateStore, type State } from '../state/index.js';
 import { Mutex } from '../state/mutex.js';
@@ -41,8 +41,9 @@ function manualTimers() {
       pending.push(t);
       return { cancel: () => pending.splice(pending.indexOf(t), 1) };
     },
-    /** Fires the next timer and waits for its run to settle. */
+    /** Waits for the next timer (the run before it can still be busy) and fires it. */
     async fire() {
+      await vi.waitFor(() => expect(pending).not.toHaveLength(0), 5000);
       const t = pending.shift();
       if (!t) throw new Error('no timer pending');
       t.fn();
@@ -78,7 +79,7 @@ describe('startupWiring', () => {
     const engine = fakeEngine([true]);
     startupWiring({ ...options(engine), ...timers }).start();
     expect(await timers.fire()).toBe(30_000);
-    expect(engine.runs).toHaveLength(1);
+    await vi.waitFor(() => expect(engine.runs).toHaveLength(1), 5000);
     expect(engine.runs[0]?.mode).toBe('startup');
     expect(engine.runs[0]?.plan.torrents).toBe(true);
     expect(timers.pending).toHaveLength(0); // ok → no retry
@@ -109,10 +110,10 @@ describe('startupWiring', () => {
     const finished = async () =>
       (await stateStore(dir).load()).value.wizard.completedSteps.includes('finish');
     await timers.fire();
-    expect(engine.runs).toHaveLength(1);
+    await vi.waitFor(() => expect(engine.runs).toHaveLength(1), 5000);
     expect(await finished()).toBe(false); // the run had problems
     await timers.fire();
-    expect(await finished()).toBe(true);
+    await vi.waitFor(async () => expect(await finished()).toBe(true), 5000);
   });
 
   it('does not start a first setup that the user has not started', async () => {
@@ -137,7 +138,7 @@ describe('startupWiring', () => {
       ...timers,
     }).start();
     expect([await timers.fire(), await timers.fire(), await timers.fire()]).toEqual([1, 2, 3]);
-    expect(engine.runs).toHaveLength(3);
+    await vi.waitFor(() => expect(engine.runs).toHaveLength(3), 5000);
     expect(timers.pending).toHaveLength(0);
   });
 
@@ -151,11 +152,12 @@ describe('startupWiring', () => {
       const busy = engine.gate.run(activity, () => new Promise<void>((r) => (release = r)));
       startupWiring({ ...options(engine), ...timers }).start();
       await timers.fire();
+      await vi.waitFor(() => expect(timers.pending).toHaveLength(1), 5000); // it saw the gate
       expect(engine.runs).toHaveLength(0);
       release();
       await busy;
       await timers.fire();
-      expect(engine.runs).toHaveLength(1);
+      await vi.waitFor(() => expect(engine.runs).toHaveLength(1), 5000);
     },
   );
 
