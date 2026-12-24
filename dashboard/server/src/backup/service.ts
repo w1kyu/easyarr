@@ -423,6 +423,7 @@ export class BackupService {
     this.timer = setTimer(() => {
       void (async () => {
         try {
+          await this.dropOldUpload();
           if (await this.due()) await this.runAutomatic();
         } catch (err) {
           this.opts.log?.warn({ err: errorText(err) }, 'backup schedule check failed');
@@ -450,6 +451,14 @@ export class BackupService {
     await writeFileAtomic(file, data);
     // Nothing to unlock without a password: show what's inside right away.
     return manifest.encrypted ? this.summaryFrom(manifest, null) : this.inspect({ kind: 'upload' });
+  }
+
+  /** An upload that nobody restored for a day: it is big, and it can hold passwords. */
+  private async dropOldUpload(): Promise<void> {
+    const upload = await fs.stat(this.uploadPath()).catch(() => null);
+    if (upload && this.now().getTime() - upload.mtimeMs > 24 * 3600_000) {
+      await fs.rm(this.uploadPath(), { force: true });
+    }
   }
 
   private manifestOf(data: Buffer): BackupManifest {

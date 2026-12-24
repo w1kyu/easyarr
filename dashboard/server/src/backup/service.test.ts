@@ -293,6 +293,30 @@ describe('creating backups', () => {
     }
   });
 
+  it('removes an uploaded backup that nobody restored for a day', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    let tick = (): void => undefined;
+    let now = Date.now();
+    const { svc } = service(a, {
+      now: () => new Date(now),
+      setTimer: (fn) => {
+        tick = fn;
+        return { cancel: () => undefined };
+      },
+    });
+    await svc.saveUpload((await svc.create('manual')).data);
+    const upload = path.join(a, 'restore', 'upload.easyarr');
+    svc.start();
+    now += 3600_000;
+    tick();
+    await new Promise((r) => setTimeout(r, 50));
+    expect((await fs.stat(upload)).size).toBeGreaterThan(0);
+    now += 24 * 3600_000;
+    tick();
+    await vi.waitFor(() => expect(fs.stat(upload)).rejects.toThrow(/ENOENT/));
+  });
+
   it('runs the automatic backup once a day at the chosen local time and keeps the newest N', async () => {
     const a = path.join(root, 'a');
     await finishedInstall(a);
