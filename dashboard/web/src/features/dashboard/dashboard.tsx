@@ -309,7 +309,7 @@ function StatusStrip({ view }: { view: StatusView }) {
                 count: active,
                 speed: formatSpeed(view.downloads.speedBps),
               })
-            : t('dash.strip.idle')}
+            : t(silentDownloaders(view).length ? 'dash.strip.downloadsUnknown' : 'dash.strip.idle')}
         </span>
       </StripItem>
       <StripItem icon={HardDrive} label={t('dash.strip.disk')}>
@@ -393,21 +393,32 @@ const DOWNLOAD_STATUS: Record<DownloadItem['state'], Status> = {
   error: 'error',
 };
 
+/** The unused download app answers too, but nothing ever downloads there. */
+const usedDownloaders = (view: StatusView) =>
+  (['qbittorrent', 'sabnzbd'] as const).filter(
+    (id) => view.services.find((s) => s.id === id)?.used !== false,
+  );
+/** Download apps that do not answer: what they download is not known. */
+const silentDownloaders = (view: StatusView) =>
+  usedDownloaders(view).filter((id) => !view.downloads.reachable[id]);
+
 function Downloads({ view }: { view: StatusView }) {
   const { t } = useTranslation();
-  const { items, more, reachable } = view.downloads;
-  // The unused download app answers too, but nothing ever downloads there.
-  const unused = new Set(view.services.filter((s) => !s.used).map((s) => s.id));
-  const unreachable = (['qbittorrent', 'sabnzbd'] as const).every(
-    (id) => unused.has(id) || !reachable[id],
-  );
+  const { items, more } = view.downloads;
+  const silent = silentDownloaders(view);
+  const [first, second] = silent;
+  const oneSilent =
+    first && !second && usedDownloaders(view).length > 1
+      ? t('dash.downloads.oneUnreachable', { service: getService(first).name })
+      : null;
   return (
     <section aria-labelledby="downloads-title" data-testid="downloads">
       <SectionTitle id="downloads-title">{t('dash.downloads.title')}</SectionTitle>
       <GlassPanel className="p-2">
         {items.length === 0 ? (
           <p className="px-3 py-4 text-14 text-white/55">
-            {unreachable ? t('dash.downloads.unreachable') : t('dash.downloads.empty')}
+            {oneSilent ??
+              t(silent.length > 0 ? 'dash.downloads.unreachable' : 'dash.downloads.empty')}
           </p>
         ) : (
           <ul className="flex flex-col">
@@ -445,6 +456,7 @@ function Downloads({ view }: { view: StatusView }) {
                 {t('dash.downloads.more', { count: more })}
               </li>
             )}
+            {oneSilent && <li className="px-3 py-3 text-13 text-white/65">{oneSilent}</li>}
           </ul>
         )}
       </GlassPanel>

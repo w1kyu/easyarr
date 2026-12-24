@@ -138,3 +138,18 @@ it('says that the download app does not answer, also when only the unused one do
   );
   expect((await screen.findByTestId('downloads')).textContent).toContain("aren't answering");
 });
+
+it('names the download app that does not answer instead of "Nothing downloading"', async () => {
+  const downloads: StatusView['downloads'] = {
+    items: [],
+    more: 0,
+    active: 0,
+    speedBps: 0,
+    reachable: { qbittorrent: false, sabnzbd: true },
+  };
+  open({ downloads }, () => undefined);
+  const strip = await screen.findByTestId('status-strip');
+  expect(strip.textContent).toContain('Not answering');
+  expect(strip.textContent).not.toContain('Nothing downloading');
+  expect(screen.getByTestId('downloads').textContent).toContain("qBittorrent isn't answering");
+});
