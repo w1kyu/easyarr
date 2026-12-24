@@ -19,6 +19,7 @@ const connected: VpnStatusView = {
   publicIp: { ip: '194.126.177.37', country: 'Netherlands', city: null },
   portForwarding: { mode: 'auto', port: 42903, state: 'active' },
   problem: null,
+  blocked: false,
 };
 
 function stateWith(answers: Record<string, unknown> = {}): State {
@@ -231,40 +232,28 @@ describe('StatusService', () => {
     ]);
   });
 
-  it('warns while the last VPN test saw the home address (D-147)', async () => {
-    const tested = (homeIpHidden: boolean | null): State => ({
-      ...stateWith(),
-      vpn: {
-        provider: 'custom',
-        protocol: 'wireguard',
-        locations: [],
-        portForwarding: false,
-        forwardedPort: null,
-        freePlan: false,
-        fields: {},
-        configuredAt: '2026-12-24T10:00:00.000Z',
-        lastTest: {
-          ok: homeIpHidden !== false,
-          at: '2026-12-24T10:00:04.000Z',
-          code: homeIpHidden === false ? 'homeIpVisible' : null,
-          publicIp: '203.0.113.7',
-          country: null,
-          homeIpHidden,
-          portForwarding: { mode: 'off', port: null, state: 'off' },
-        },
-      },
-    });
-    const warnings = async (hidden: boolean | null, connection: 'connected' | 'error') =>
+  it('warns while a VPN test keeps downloads stopped, whatever the connection does (D-156)', async () => {
+    const warnings = async (
+      blocked: boolean,
+      connection: VpnStatusView['connection'],
+      indexers = { total: 1, blocked: 0 },
+    ) =>
       (
         await setup({
-          state: async () => tested(hidden),
-          vpn: async () => ({ ...connected, connection }),
+          vpn: async () => ({ ...connected, connection, blocked }),
+          indexerHealth: () => ({ ...indexers, checkedAt: 1 }) as never,
         }).svc.view()
       ).warnings;
-    expect(await warnings(false, 'connected')).toEqual([{ code: 'vpnHomeIpVisible' }]);
-    expect(await warnings(true, 'connected')).toEqual([]);
-    expect(await warnings(null, 'connected')).toEqual([]);
-    expect(await warnings(false, 'error')).toEqual([{ code: 'vpnDown' }]);
+    expect(await warnings(false, 'connected')).toEqual([]);
+    expect(await warnings(true, 'connecting')).toEqual([{ code: 'vpnHomeIpVisible' }]);
+    expect(await warnings(true, 'error')).toEqual([
+      { code: 'vpnDown' },
+      { code: 'vpnHomeIpVisible' },
+    ]);
+    // The search sites can't answer either: one warning is enough.
+    const allPaused = { total: 1, blocked: 1 };
+    expect(await warnings(true, 'connected', allPaused)).toEqual([{ code: 'vpnHomeIpVisible' }]);
+    expect(await warnings(false, 'connected', allPaused)).toEqual([{ code: 'indexersDown' }]);
   });
 
   it('says for a week that the settings came from a backup (D-120)', async () => {

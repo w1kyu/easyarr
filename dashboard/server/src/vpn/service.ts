@@ -18,6 +18,7 @@ import {
   type VpnTestView,
 } from '@easyarr/shared';
 import type { Logger } from 'pino';
+import { writeFilesAtomic } from '../fs-util.js';
 import { ApiError, type Issue } from '../http-errors.js';
 import { registerSecrets } from '../logger.js';
 import { currentKnown } from '../support/known.js';
@@ -49,6 +50,9 @@ const FATAL: readonly VpnProblemCode[] = [
   'certificate',
   'system',
 ];
+
+/** Gluetun looks up the VPN's address only when it connects: a blocked VPN needs a fresh one (D-156). */
+const FRESH_ADDRESS_SEC = 600;
 
 export interface VpnServiceOptions {
   stateDir: string;
@@ -89,7 +93,10 @@ export class VpnService {
     return toConfigView(state, secrets.vpn?.fields ?? {});
   }
 
-  /** POST /api/vpn/config: validate, write Gluetun's settings for the wrapper, remember them. */
+  /**
+   * POST /api/vpn/config: validate, write Gluetun's settings for the wrapper, remember them. Blocked
+   * downloads stay blocked: only a test that passes starts them again (D-156).
+   */
   async save(body: unknown, lastTest: VpnTestResult | null = null): Promise<VpnConfigView> {
     const parsed = vpnConfigInputSchema.safeParse(body);
     if (!parsed.success) {
@@ -178,6 +185,7 @@ export class VpnService {
       };
       const next = { ...st, vpn };
       await saveTogether(
+        ...(lastTest?.homeIpHidden === false ? [this.opts.files.block()] : []),
         ...(customOvpn === null ? [] : [this.opts.files.customOvpn(customOvpn)]),
         this.opts.files.env(serializeVpnEnv(env)),
         secrets.change({ ...sec, vpn: { fields: secretValues } }),
@@ -217,7 +225,8 @@ export class VpnService {
     return this.statusFor(state);
   }
 
-  private async statusFor(state: State): Promise<VpnStatusView> {
+  /** `reloadedAt` (ms): a Gluetun started before it still runs the old connection. */
+  private async statusFor(state: State, reloadedAt = 0): Promise<VpnStatusView> {
     const st = state.vpn;
     const wrapper = await this.opts.files.readStatus();
     const nowSec = Math.floor(this.now().getTime() / 1000);
@@ -230,6 +239,7 @@ export class VpnService {
       publicIp: null,
       portForwarding: { mode: 'off', port: null, state: 'off' },
       problem: null,
+      blocked: await this.opts.files.isBlocked(),
     };
     if (!st) return base;
     const provider = getVpnProvider(st.provider);
@@ -250,7 +260,7 @@ export class VpnService {
           line: rawDiagnosis.line ? redactText(rawDiagnosis.line, { known: currentKnown() }) : null,
         }
       : null;
-    const configuredAt = Math.floor(Date.parse(st.configuredAt) / 1000);
+    const configuredAt = Math.floor(Math.max(Date.parse(st.configuredAt), reloadedAt) / 1000);
 
     // The wrapper picks up new settings within a second; until then status.json (and the log)
     // still describe the old settings, e.g. the crash that made the user fix their password.
@@ -347,9 +357,18 @@ export class VpnService {
     if (!state.vpn) throw new VpnError(409, 'not_configured');
     const deadline = performance.now() + (this.opts.testWaitMs ?? 25_000);
     let status = await this.statusFor(state);
+    // Blocked, or a leak found before: only a test that sees another address takes that back.
+    const leaked = status.blocked || state.vpn.lastTest?.homeIpHidden === false;
+    let reloadedAt = 0;
+    if (leaked && (status.runningFor ?? 0) > FRESH_ADDRESS_SEC) {
+      // Home addresses change: compared with the address of days ago, every VPN looks fine.
+      reloadedAt = this.now().getTime();
+      await this.opts.files.requestReload();
+      status = await this.statusFor(state, reloadedAt);
+    }
     while (status.connection === 'connecting' && performance.now() < deadline) {
       await new Promise((r) => setTimeout(r, this.opts.pollMs ?? 2000));
-      status = await this.statusFor(state);
+      status = await this.statusFor(state, reloadedAt);
     }
     const at = this.now().toISOString();
     let result: VpnTestView;
@@ -361,19 +380,18 @@ export class VpnService {
         publicIp: null,
         country: null,
         // Nothing seen without a connection: a leak found before still counts (D-147).
-        homeIpHidden: state.vpn.lastTest?.homeIpHidden === false ? false : null,
+        homeIpHidden: leaked ? false : null,
         portForwarding: status.portForwarding,
         problemLine: status.problem?.line ?? null,
       };
     } else {
       const home = await this.homeIp();
       // Home address unknown: nothing compared, so a leak found before still counts (D-147).
-      const leaked = state.vpn.lastTest?.homeIpHidden === false;
       const hidden = home !== null ? home !== status.publicIp.ip : leaked ? false : null;
       result = {
         ok: hidden !== false,
         at,
-        code: hidden === false ? 'homeIpVisible' : null,
+        code: hidden !== false ? null : home === null ? 'homeIpUnknown' : 'homeIpVisible',
         publicIp: status.publicIp.ip,
         country: status.publicIp.country,
         homeIpHidden: hidden,
@@ -395,7 +413,10 @@ export class VpnService {
           homeIpHidden: result.homeIpHidden,
           portForwarding: result.portForwarding,
         };
+        // Stop first, and start again last: if saving fails in between, downloads stay stopped.
+        if (result.homeIpHidden === false) await writeFilesAtomic([this.opts.files.block()]);
         await store.save({ ...value, vpn: { ...value.vpn, lastTest } });
+        if (result.homeIpHidden === true) await this.opts.files.unblock();
       }
     });
     this.opts.log?.info({ ok: result.ok, code: result.code }, 'VPN test finished');

@@ -6,15 +6,21 @@ import type { Logger } from 'pino';
 import { parse as parseYaml } from 'yaml';
 import { AUTO_NAME, BACKUP_EXTENSION } from '../backup/format.js';
 import type { InitConfig } from '../config.js';
-import { chownIfRoot, readFileIfExists, removeStaleTemps, writeFileAtomic } from '../fs-util.js';
+import {
+  chownIfRoot,
+  readFileIfExists,
+  removeStaleTemps,
+  writeFileAtomic,
+  writeFilesAtomic,
+} from '../fs-util.js';
 import { registerSecrets } from '../logger.js';
-import { NewerFileError, secretsStore, type Secrets } from '../state/index.js';
+import { NewerFileError, secretsStore, stateStore, type Secrets } from '../state/index.js';
 import { IniFile } from './ini.js';
 import { loadOwnFiles } from './own-files.js';
 import { seedBazarrConfig } from './bazarr-config.js';
 import { parseServarrConfig, serializeServarrConfig } from './servarr-config.js';
 import { unpackerrConfig } from './unpackerr-config.js';
-import { CUSTOM_OVPN_NAME } from '../vpn/files.js';
+import { CUSTOM_OVPN_NAME, VpnFiles } from '../vpn/files.js';
 import { stripOvpnScripts } from '../vpn/ovpn.js';
 
 /** The shared media tree (SPEC §6). Parents are listed before children. */
@@ -343,6 +349,15 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
         changes.push(`removed ${cleaned.removed.join(', ')} from the custom OpenVPN file`);
       }
     }
+    // A leak found by a version that only warned about it, or a lost file (D-156). The download apps
+    // wait for init, so they don't get out before.
+    const { lastTest } = (await stateStore(stateDir).load()).value.vpn ?? {};
+    const blocked = new VpnFiles(vpnDir).block();
+    if (lastTest?.homeIpHidden === false && (await readFileIfExists(blocked.file)) === undefined) {
+      await writeFilesAtomic([blocked]);
+      await own(blocked.file);
+      changes.push('stopped downloads: the last VPN test saw the home address');
+    }
   }
 
   // 7. Persist keys (only if something changed).
@@ -369,6 +384,7 @@ const WRITTEN_FILES = [
   'vpn/easyarr/vpn.env',
   'vpn/easyarr/reload',
   'vpn/easyarr/allowed-clients',
+  'vpn/easyarr/blocked',
   `vpn/easyarr/${CUSTOM_OVPN_NAME}`,
   'recyclarr/recyclarr.yml',
   'recyclarr/.easyarr/sync-pending',

@@ -449,7 +449,9 @@ describe('VPN test + wizard step 5', () => {
     expect((await postJson(app, '/api/wizard/vpn', { mode: 'configured' })).statusCode).toBe(200);
   });
 
-  it('fails loudly when the "VPN" shows the home IP', async () => {
+  const isBlocked = () => new VpnFiles(vpnDir).isBlocked();
+
+  it('fails loudly when the "VPN" shows the home IP, and stops downloads (D-156)', async () => {
     const svc = services();
     const app = await make(svc);
     await postJson(app, '/api/vpn/config', proton());
@@ -460,6 +462,8 @@ describe('VPN test + wizard step 5', () => {
       code: 'homeIpVisible',
       homeIpHidden: false,
     });
+    expect(await isBlocked()).toBe(true);
+    expect((await get(app, '/api/vpn/status')).blocked).toBe(true);
     // The VPN goes down and a test sees nothing: that does not take back the leak (D-147).
     await writeWrapperStatus('crashed', nowMs);
     expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({
@@ -473,17 +477,58 @@ describe('VPN test + wizard step 5', () => {
     home = 'not an ip';
     expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({
       ok: false,
-      code: 'homeIpVisible',
+      code: 'homeIpUnknown',
       homeIpHidden: false,
     });
     await fs.rm(path.join(vpnDir, 'easyarr', 'vpn.env'));
     await svc.vpn.repairEnv();
     expect((await get(app, '/api/vpn/config')).config.lastTest.homeIpHidden).toBe(false);
+    expect(await isBlocked()).toBe(true);
     // A test that passes does.
     await writeWrapperStatus('running', nowMs);
     home = '84.1.2.3';
     expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({ ok: true });
     expect((await get(app, '/api/vpn/config')).config.lastTest.homeIpHidden).toBe(true);
+    expect(await isBlocked()).toBe(false);
+  });
+
+  it('new settings start downloads again only after their test passes (D-156)', async () => {
+    const app = await make();
+    await postJson(app, '/api/vpn/config', proton());
+    await writeWrapperStatus('running', nowMs);
+    home = gl.ip;
+    await postJson(app, '/api/vpn/test');
+    await postJson(app, '/api/vpn/config', proton());
+    expect(await isBlocked()).toBe(true);
+    home = 'not an ip';
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({
+      ok: false,
+      code: 'homeIpUnknown',
+    });
+    expect(await isBlocked()).toBe(true);
+    home = '84.1.2.3';
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({ ok: true });
+    expect(await isBlocked()).toBe(false);
+  });
+
+  it('blocked for a while: a test connects again first, the old address proves nothing (D-156)', async () => {
+    const app = await make();
+    await postJson(app, '/api/vpn/config', proton());
+    await writeWrapperStatus('running', nowMs);
+    home = gl.ip;
+    await postJson(app, '/api/vpn/test');
+    // The next day the home address is another one, but Gluetun still reports yesterday's.
+    nowMs += 24 * 3600_000;
+    home = '84.1.2.3';
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({ ok: false });
+    expect(await vpnFile('reload')).not.toBe('');
+    expect(await isBlocked()).toBe(true);
+    await writeWrapperStatus('running', nowMs);
+    gl.ip = '84.1.2.3';
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({ code: 'homeIpVisible' });
+    gl.ip = '185.159.157.10';
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({ ok: true });
+    expect(await isBlocked()).toBe(false);
   });
 
   it('home IP unknown → still ok, marked as not checked', async () => {
@@ -495,6 +540,7 @@ describe('VPN test + wizard step 5', () => {
       ok: true,
       homeIpHidden: null,
     });
+    expect(await isBlocked()).toBe(false);
   });
 
   it('reports the problem when not connected', async () => {

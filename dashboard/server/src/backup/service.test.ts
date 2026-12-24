@@ -56,8 +56,10 @@ class FakeNative implements NativeOps {
 class FakeVpn {
   saved: VpnConfigInput[] = [];
   testOk = true;
-  async save(input: VpnConfigInput) {
+  lastTest: unknown;
+  async save(input: VpnConfigInput, lastTest: unknown = null) {
     this.saved.push(input);
+    this.lastTest = lastTest;
     return {};
   }
   reconnects = 0;
@@ -650,6 +652,7 @@ describe('restoring', () => {
       },
     ]);
     expect(vpn.reconnects).toBe(1);
+    expect(vpn.lastTest).toBeNull();
     expect(wiring.plans[0]).toMatchObject({
       torrents: true,
       usenet: false,
@@ -921,6 +924,32 @@ describe('restoring', () => {
     expect(await files()).toEqual(before);
     expect(recyclarr.requireSync).not.toHaveBeenCalled();
     expect(native.restored).toEqual([]);
+  });
+
+  it.each([false, true])('home IP hidden: %s in the backup (D-156)', async (homeIpHidden) => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    const store = stateStore(a);
+    const { value } = await store.load();
+    const lastTest = {
+      ok: homeIpHidden,
+      at: '2026-11-01T10:00:00.000Z',
+      code: homeIpHidden ? null : 'homeIpVisible',
+      publicIp: '203.0.113.7',
+      country: null,
+      homeIpHidden,
+    };
+    if (value.vpn) value.vpn.lastTest = lastTest;
+    await store.save(value);
+    const file = (await service(a).svc.create('manual')).data;
+    const { svc, vpn } = service(await freshB());
+    await svc.saveUpload(file);
+    await (
+      await svc.prepareRestore({ kind: 'upload' }, undefined)
+    )(() => undefined);
+    // Only a leak goes along: a test that passed on the other device proves nothing here.
+    if (homeIpHidden) expect(vpn.lastTest).toBeNull();
+    else expect(vpn.lastTest).toMatchObject({ homeIpHidden: false });
   });
 
   it('stops when it cannot note which apps must be set up again (D-132)', async () => {

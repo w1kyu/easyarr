@@ -131,8 +131,8 @@ export function createServices(
     ...(logger ? { log: logger } : {}),
   });
   const canReach = async () => {
-    const { connection } = await vpn.status();
-    if (connection === 'connected') return true;
+    const { connection, blocked } = await vpn.status();
+    if (connection === 'connected') return !blocked;
     if (connection !== 'not_configured') return false;
     // Without a VPN (the user skipped it) the apps go out directly.
     const state = (await stateStore(config.stateDir).load()).value;
@@ -318,7 +318,10 @@ export async function buildApp({
   const usenet = new UsenetService({
     stateDir: config.stateDir,
     serviceUrls: config.serviceUrls ?? {},
-    vpnConnected: async () => (await svc.vpn.status()).connection === 'connected',
+    vpnConnected: async () => {
+      const { connection, blocked } = await svc.vpn.status();
+      return connection === 'connected' && !blocked;
+    },
   });
   await app.register(wizardRoutes, {
     stateDir: config.stateDir,

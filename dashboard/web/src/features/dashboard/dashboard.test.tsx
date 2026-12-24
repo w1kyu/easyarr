@@ -36,6 +36,7 @@ function open(over: Partial<StatusView>, answer: (url: string) => Response | und
       publicIp: null,
       portForwarding: { mode: 'off', port: null, state: 'off' },
       problem: null,
+      blocked: false,
     },
     disk: null,
     downloads: {
@@ -88,10 +89,11 @@ it('does not say "Protected" while the VPN shows the home address (D-147)', asyn
     publicIp: { ip: '203.0.113.7', country: 'Germany', city: null },
     portForwarding: { mode: 'off', port: null, state: 'off' },
     problem: null,
+    blocked: false,
   };
   open({ vpn, warnings: [{ code: 'vpnHomeIpVisible' }] }, () => undefined);
   const strip = await screen.findByTestId('status-strip');
-  expect(strip.textContent).toContain('Not protected');
+  expect(strip.textContent).toContain('Downloads stopped');
   expect(strip.textContent).not.toContain('Protected · Germany');
   expect(screen.getByTestId('warnings').textContent).toContain('Your home IP is NOT hidden');
 });

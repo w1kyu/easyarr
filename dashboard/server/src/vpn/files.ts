@@ -61,6 +61,22 @@ export class VpnFiles {
     await fs.rm(this.file(CUSTOM_OVPN_NAME), { force: true });
   }
 
+  /**
+   * While this file exists, the wrapper keeps all app traffic out of the tunnel (D-156). Empty: it can
+   * still be created on a nearly full disk.
+   */
+  block(): FileToWrite {
+    return { file: this.file('blocked'), data: '', mode: 0o600 };
+  }
+
+  async isBlocked(): Promise<boolean> {
+    return (await readFileIfExists(this.file('blocked'))) !== undefined;
+  }
+
+  async unblock(): Promise<void> {
+    await fs.rm(this.file('blocked'), { force: true });
+  }
+
   /** Ask the wrapper to restart Gluetun with the current settings. */
   async requestReload(): Promise<void> {
     await writeFileAtomic(this.file('reload'), `${Date.now()}\n`, 0o600);

@@ -30,6 +30,7 @@ import {
   stateStore,
   type Secrets,
   type State,
+  type VpnTestResult,
   SECRETS_SCHEMA_VERSION,
   STATE_SCHEMA_VERSION,
 } from '../state/index.js';
@@ -69,7 +70,7 @@ export interface NativeOps {
 }
 
 export interface VpnOps {
-  save(input: VpnConfigInput): Promise<unknown>;
+  save(input: VpnConfigInput, lastTest?: VpnTestResult | null): Promise<unknown>;
   /** Restart the tunnel even if the settings file didn't change (same VPN as before). */
   reconnect(): Promise<void>;
   test(): Promise<{ ok: boolean }>;
@@ -748,7 +749,8 @@ export class BackupService {
     if (restored.vpn) {
       step('vpn', 'running');
       try {
-        await this.opts.vpn.save({
+        const lastTest = restored.vpn.lastTest;
+        const settings = {
           provider: restored.vpn.provider,
           protocol: restored.vpn.protocol,
           locations: restored.vpn.locations,
@@ -756,7 +758,9 @@ export class BackupService {
           forwardedPort: restored.vpn.forwardedPort,
           freePlan: restored.vpn.freePlan,
           fields: { ...restored.vpn.fields, ...(restoredSecrets.vpn?.fields ?? {}) },
-        });
+        };
+        // A VPN that showed the home address must not download before a test passes (D-156).
+        await this.opts.vpn.save(settings, lastTest?.homeIpHidden === false ? lastTest : null);
         // The VPN container restarts only when its settings change; restoring the same VPN
         // wouldn't, and the test would wait for a restart that never comes.
         await this.opts.vpn.reconnect();

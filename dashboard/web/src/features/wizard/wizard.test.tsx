@@ -845,7 +845,7 @@ describe('setup wizard', () => {
     );
   });
 
-  it('a VPN that shows the home address: skipping it does not promise that nothing leaks (D-147)', async () => {
+  it('a VPN that shows the home address: the wizard says that downloads are stopped (D-147, D-156)', async () => {
     finishedSteps();
     server.db.vpn = {
       provider: 'custom',
@@ -863,7 +863,7 @@ describe('setup wizard', () => {
     await screen.findByTestId('vpn-skip-note');
     fireEvent.click(await screen.findByRole('button', { name: /Skip for now/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain('EasyArr does not block downloads in this case');
+    expect(dialog.textContent).toContain('EasyArr has stopped all downloads and searches');
     expect(dialog.textContent).not.toContain('Nothing leaks');
     expect(screen.getByTestId('vpn-skip-note').textContent).not.toContain('switched off');
     // The saved VPN still runs while another provider is only picked.
@@ -872,16 +872,18 @@ describe('setup wizard', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Mullvad/ }));
     await screen.findByRole('heading', { name: /Mullvad/ });
     expect(screen.getByTestId('vpn-skip-note').textContent).toContain(
-      'EasyArr does not block downloads in this case',
+      'EasyArr has stopped all downloads and searches',
     );
     cleanup();
 
+    // Also when the VPN passed before and a later test saw the home address.
+    server.db.answers.vpn = { mode: 'configured' };
     server.db.wiringEvents = [{ type: 'end', ok: true, changes: 0 }];
     renderAt('/setup/finish');
     fireEvent.click(await screen.findByRole('button', { name: /^Connect everything/ }));
     const tour = await screen.findByTestId('finish-tour');
     await waitFor(() =>
-      expect(tour.textContent).toContain('EasyArr does not block downloads in this case'),
+      expect(tour.textContent).toContain('EasyArr has stopped all downloads and searches'),
     );
     expect(tour.textContent).not.toContain('switched off');
   });

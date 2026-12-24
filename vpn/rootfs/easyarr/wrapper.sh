@@ -8,7 +8,8 @@
 #   3. runs Gluetun with exactly those settings,
 #   4. restarts only the Gluetun process when vpn.env or the reload file changes,
 #   5. closes the kill switch again whenever Gluetun is not running (reload, crash, shutdown),
-#   6. reports what it's doing in status.json for the dashboard.
+#   6. keeps app traffic out of the tunnel while the dashboard's `blocked` file exists (D-156),
+#   7. reports what it's doing in status.json for the dashboard.
 set -u
 
 # shellcheck source=vpn/rootfs/easyarr/lib.sh
@@ -21,6 +22,7 @@ ENV_FILE=$DIR/vpn.env
 RELOAD_FILE=$DIR/reload
 STATUS_FILE=$DIR/status.json
 CLIENTS_FILE=$DIR/allowed-clients
+BLOCK_FILE=$DIR/blocked
 LOG_FILE=$DIR/gluetun.log
 AUTH_FILE=${HTTP_CONTROL_SERVER_AUTH_CONFIG_FILEPATH:-/gluetun/auth/config.toml}
 GLUETUN_BIN=${GLUETUN_BIN:-/gluetun-entrypoint}
@@ -66,6 +68,7 @@ LAST_FP=''
 CRASHES=0
 RETRY_AT=0
 STARTED_AT=0
+BLOCKED=no
 STOPPING=0
 trap 'STOPPING=1' TERM INT
 
@@ -117,6 +120,20 @@ stop_gluetun() {
   restore_resolv_conf
 }
 
+# The `blocked` file is the truth, so a restart or an update doesn't open the tunnel again.
+sync_block() {
+  if [ -e "$BLOCK_FILE" ]; then
+    [ "$BLOCKED" = yes ] && return 0
+    apply_block || return 1
+    BLOCKED=yes
+    log "a VPN test saw the home address: app traffic blocked until a test passes"
+  elif [ "$BLOCKED" != no ]; then
+    remove_block || return 1
+    BLOCKED=no
+    log "app traffic no longer blocked"
+  fi
+}
+
 if [ -f "$ENV_FILE" ]; then
   log "found $ENV_FILE"
 else
@@ -127,7 +144,17 @@ fi
 while [ "$STOPPING" = 0 ]; do
   fp=$(fingerprint "$ENV_FILE" "$RELOAD_FILE")
   now=$(date +%s)
-  if [ "$fp" != "$LAST_FP" ]; then
+  if ! sync_block; then
+    # Without the block the apps could use the tunnel: keep Gluetun off, try again every second.
+    if [ "$BLOCKED" != failed ]; then
+      BLOCKED=failed
+      LAST_FP=''
+      stop_gluetun
+      log "cannot change the app traffic block; the VPN stays off"
+      echo "ERROR [easyarr] cannot change the app traffic block (iptables: operation not permitted?)" >>"$LOG_FILE"
+      write_status "$STATUS_FILE" crashed 1 "$CRASHES" $((now + 1))
+    fi
+  elif [ "$fp" != "$LAST_FP" ]; then
     # --- 4. Settings changed (or first start) -----------------------------------------------------
     [ -n "$LAST_FP" ] && log "VPN settings changed, reloading"
     LAST_FP=$fp

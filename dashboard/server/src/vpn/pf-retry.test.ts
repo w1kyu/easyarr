@@ -12,6 +12,7 @@ function status(over: Partial<VpnStatusView> = {}): VpnStatusView {
     publicIp: { ip: '194.126.177.37', country: 'Netherlands', city: null },
     portForwarding: { mode: 'auto', port: null, state: 'waiting' },
     problem: null,
+    blocked: false,
     ...over,
   };
 }

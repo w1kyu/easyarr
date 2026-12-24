@@ -16,6 +16,7 @@ export const VPN_PROBLEM_CODES = [
   'controlServer',
   'vpnContainer',
   'homeIpVisible',
+  'homeIpUnknown',
   'unknown',
 ] as const;
 export type VpnProblemCode = (typeof VPN_PROBLEM_CODES)[number];
@@ -40,6 +41,8 @@ export interface VpnStatusView {
   publicIp: { ip: string; country: string | null; city: string | null } | null;
   portForwarding: PortForwardingView;
   problem: { code: VpnProblemCode; line: string | null } | null;
+  /** A test saw the home address: the VPN container keeps downloads stopped until a test passes. */
+  blocked: boolean;
 }
 
 export interface VpnTestView {

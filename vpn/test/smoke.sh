@@ -74,6 +74,19 @@ check "inside -> Docker network still works (replies aren't new connections)" ok
 docker exec ea-vpn rm /gluetun/easyarr/allowed-clients
 check "list removed -> anyone on the Docker network again" ok wait_for 10 other
 
+echo "== Block after a VPN test that saw the home address (D-156)"
+blocked() { docker exec ea-vpn sh -c 'for i in iptables ip6tables; do $i -t mangle -C POSTROUTING -j EASYARR_BLOCK && $i -t mangle -S EASYARR_BLOCK | grep -qx -- "-A EASYARR_BLOCK -j DROP" || exit 1; done'; }
+docker exec ea-vpn touch /gluetun/easyarr/blocked
+check "the file sets the block (IPv4 + IPv6)" ok wait_for 10 blocked
+docker restart -t 20 ea-vpn >/dev/null
+check "the block is back after a container restart" ok wait_for 20 blocked
+# The namespace is new after the restart: the test app has to join it again.
+docker restart -t 1 ea-inside >/dev/null
+check "Docker network -> service port inside still works" ok wait_for 10 docker run --rm --network "$NET" "$BUSYBOX" wget -q -T 5 -O /dev/null http://ea-vpn:8989/passwd
+docker exec ea-vpn rm /gluetun/easyarr/blocked
+sleep 3
+check "without the file the block is gone" fail blocked
+
 echo "== The guard keeps the kill switch closed"
 docker exec ea-vpn iptables -P OUTPUT ACCEPT 2>/dev/null || true
 check "'iptables -P OUTPUT ACCEPT' leaves the policy at DROP" ok sh -c "docker exec ea-vpn iptables -S OUTPUT | grep -qx -- '-P OUTPUT DROP'"

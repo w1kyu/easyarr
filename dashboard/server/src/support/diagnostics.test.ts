@@ -193,6 +193,7 @@ const status: StatusView = {
     publicIp: { ip: S.publicIp, country: 'Netherlands', city: 'Amsterdam' },
     portForwarding: { mode: 'auto', port: 51413, state: 'active' },
     problem: null,
+    blocked: false,
   },
   downloads: {
     items: [],

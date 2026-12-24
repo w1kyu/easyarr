@@ -130,6 +130,31 @@ apply_inbound_allowlist() {
   fi
 }
 
+# A VPN test saw the home address (D-156): the tunnel works but hides nothing, so nothing the apps send
+# may enter it. Only root gets through (Gluetun itself, so that the VPN can be tested again; every app
+# runs as another user). What leaves the Docker interface is the encrypted tunnel and the Docker
+# network, both already checked by the other rules. In the mangle table for the same reason as the
+# guard, and for every packet, so that open connections stop too.
+apply_block() {
+  for _b in "$IPT4" $IPT6; do
+    "$_b" -w 5 -t mangle -C POSTROUTING -j EASYARR_BLOCK 2>/dev/null && continue
+    "$_b" -w 5 -t mangle -N EASYARR_BLOCK 2>/dev/null || "$_b" -w 5 -t mangle -F EASYARR_BLOCK || return 1
+    "$_b" -w 5 -t mangle -A EASYARR_BLOCK -o lo -j RETURN || return 1
+    "$_b" -w 5 -t mangle -A EASYARR_BLOCK -o "$NET_IF" -j RETURN || return 1
+    "$_b" -w 5 -t mangle -A EASYARR_BLOCK -m owner --uid-owner 0 -j RETURN || return 1
+    "$_b" -w 5 -t mangle -A EASYARR_BLOCK -j DROP || return 1
+    "$_b" -w 5 -t mangle -I POSTROUTING 1 -j EASYARR_BLOCK || return 1
+  done
+}
+
+remove_block() {
+  for _b in "$IPT4" $IPT6; do
+    if "$_b" -w 5 -t mangle -C POSTROUTING -j EASYARR_BLOCK 2>/dev/null; then
+      "$_b" -w 5 -t mangle -D POSTROUTING -j EASYARR_BLOCK || return 1
+    fi
+  done
+}
+
 # Default-deny egress. DROP policies come first, so there is no moment where traffic is allowed.
 # Only the filter table is flushed: the nat table holds Docker's embedded-DNS rules, mangle the guard.
 apply_deny() {

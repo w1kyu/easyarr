@@ -273,9 +273,9 @@ export function Tour({ view }: { view: WizardView }) {
           <p className="text-13 text-white/60">{t('finish.done.body')}</p>
         </div>
       </div>
-      {(vpnSkipped || indexersLater) && (
+      {(vpnSkipped || exposed || indexersLater) && (
         <div className="flex flex-col gap-1.5 rounded-12 border border-amber-300/25 bg-amber-300/8 p-3 text-13 leading-relaxed text-amber-100">
-          {vpnSkipped && (
+          {(vpnSkipped || exposed) && (
             <p>{t(exposed ? 'vpn.problem.homeIpVisible.fix' : 'finish.done.vpnSkipped')}</p>
           )}
           {indexersLater && <p>{t('finish.done.indexersLater')}</p>}

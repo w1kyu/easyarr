@@ -208,6 +208,33 @@ else
   fail "allowlist swap ordering" "drop_b=$drop_b ins_b=$ins_b del_a=$del_a flush_a=$flush_a"
 fi
 
+# --- apply_block: app traffic stays out of the tunnel (D-156) -------------------------------------
+cat >"$T/block-ipt" <<'EOF'
+#!/bin/sh
+echo "$*" >>"$FAKE_IPT_LOG"
+case "$*" in
+  *" -C POSTROUTING "*) exit 1 ;;
+  *"--uid-owner"*) [ -z "$FAKE_IPT_NO_OWNER" ] ;;
+esac
+EOF
+chmod +x "$T/block-ipt"
+block() { # block <no-owner-match>: rules in the order they were set, then the result
+  : >"$T/block.log"
+  (
+    IPT4="$T/block-ipt" IPT6='' NET_IF=eth0 FAKE_IPT_LOG="$T/block.log" FAKE_IPT_NO_OWNER=$1
+    export FAKE_IPT_LOG FAKE_IPT_NO_OWNER
+    apply_block && echo ok || echo failed
+  )
+  grep -E -- ' -[AI] ' "$T/block.log" | sed 's/^-w 5 -t mangle //'
+}
+eq "block: only loopback, the Docker interface and root get out" "$(block '')" "ok
+-A EASYARR_BLOCK -o lo -j RETURN
+-A EASYARR_BLOCK -o eth0 -j RETURN
+-A EASYARR_BLOCK -m owner --uid-owner 0 -j RETURN
+-A EASYARR_BLOCK -j DROP
+-I POSTROUTING 1 -j EASYARR_BLOCK"
+eq "block: reports when a rule can't be set" "$(block 1 | head -1)" failed
+
 # --- resolv.conf: put back for Gluetun without the host's timeout/attempts (#12) ------------------
 printf 'nameserver 127.0.0.11\nsearch .\noptions timeout:2 attempts:1 ndots:0\n' >"$T/resolv.conf"
 (

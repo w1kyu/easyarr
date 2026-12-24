@@ -358,6 +358,31 @@ describe('init', () => {
       };
     }
 
+    it('a leak found before the update stops downloads; everything else goes on (D-156)', async () => {
+      await finished();
+      const store = stateStore(path.join(cfg.appDataDir, 'easyarr'));
+      const { value } = await store.load();
+      const marker = path.join(cfg.appDataDir, 'vpn', 'easyarr', 'blocked');
+      for (const homeIpHidden of [null, true, false]) {
+        const lastTest = {
+          ok: homeIpHidden !== false,
+          at: '2026-12-24T10:00:00.000Z',
+          code: null,
+          publicIp: '203.0.113.7',
+          country: null,
+          homeIpHidden,
+        };
+        await store.save({ ...value, vpn: { ...mullvad, lastTest } });
+        await runInit(cfg, log);
+        const exists = await fs.access(marker).then(
+          () => true,
+          () => false,
+        );
+        expect(exists).toBe(homeIpHidden === false);
+      }
+      expect((await runInit(cfg, log)).changes).toEqual([]);
+    });
+
     /** What the automatic backup writes (backup/service.ts). */
     async function backup(day: number, files: { state: string; secrets: string }) {
       const createdAt = new Date(Date.UTC(2026, 10, day, 4));
