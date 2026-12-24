@@ -307,6 +307,41 @@ describe('redactText: patterns from real service logs', () => {
     expect(red(safe)).toBe(safe);
   });
 
+  // Line shapes: Jellyfin 12.4 UserManager and SessionManager (real output or their source).
+  it.each([
+    [
+      'Authentication request for "Aunt Berta" has succeeded.',
+      `Authentication request for "${R('username')}" has succeeded.`,
+    ],
+    [
+      'Authentication request for "Aunt Berta" has been denied (IP: "172.31.0.1").',
+      `Authentication request for "${R('username')}" has been denied (IP: "172.31.0.1").`,
+    ],
+    [
+      'Authentication request for "Berta" is not allowed at this time due parental restrictions (IP: "172.31.0.1").',
+      `Authentication request for "${R('username')}" is not allowed at this time due parental restrictions (IP: "172.31.0.1").`,
+    ],
+    [
+      'Authentication request for "Berta" forbidden: remote access disabled and user not in local network (IP: "172.31.0.1").',
+      `Authentication request for "${R('username')}" forbidden: remote access disabled and user not in local network (IP: "172.31.0.1").`,
+    ],
+    [
+      'Disabling user "Aunt Berta" due to 3 unsuccessful login attempts.',
+      `Disabling user ${R('username')} due to 3 unsuccessful login attempts.`,
+    ],
+    [
+      'User "Aunt Berta" started playback of \'Sintel\' ("Jellyfin Web" "12.4.0")',
+      `User ${R('username')} started playback of 'Sintel' ("Jellyfin Web" "12.4.0")`,
+    ],
+    [
+      'User "Aunt Berta" stopped playback of \'Sintel\' at "5000"ms',
+      `User ${R('username')} stopped playback of 'Sintel' at "5000"ms`,
+    ],
+  ])('Jellyfin: %s', (line, safe) => {
+    expect(red(line)).toBe(safe);
+    expect(red(safe)).toBe(safe);
+  });
+
   // Line shapes: SABnzbd 5.1.3 urlgrabber.py, qBittorrent 5.3.0 sessionimpl.cpp, Servarr's
   // HttpException, DiskStationProxyBase, NtfyProxy and CleanseLogMessage tests, Apprise ntfy.py.
   it.each([

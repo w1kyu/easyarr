@@ -266,10 +266,12 @@ const NOTIFY_TARGETS = [
   /\b((?:Dropp|Ignor)(?:ed|ing) invalid [^(:'\n[]*)[(:'].+/gi,
 ];
 
-/** User names in sentences (Bazarr, Seerr, Cleanuparr). They may contain spaces. */
+/** User names in sentences (Bazarr, Seerr, Cleanuparr, Jellyfin). They may contain spaces. */
 const USER_PHRASES = [
   /\b((?:for|by) user:? ).+?(?=, locked for |$)/gim,
-  /\b(User (?!\[REDACTED)).+?(?= (?:logged in|authenticated via|has no valid email)\b)/g,
+  /\b(User (?!\[REDACTED)).+?(?= (?:logged in|authenticated via|has no valid email|(?:started|stopped) playback of|was found with)\b)/g,
+  /\b(Disabling user ).+?(?= due to |$)/gm,
+  /\b(Authentication request for ")(?!\[REDACTED).+?(?=" (?:has|is|forbidden)\b|$)/gm,
   /\b(Username changed from ).+/g,
   /\b(subject: |subject mismatch\. ).+?(?=\)| by user|$)/gim,
 ];
