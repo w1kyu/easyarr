@@ -377,6 +377,7 @@ function ProviderSetup({
               saved={savedSecrets.includes(ref.id)}
               value={form.fields[ref.id] ?? ''}
               onChange={(v) => setField(ref.id, v)}
+              onFileTooBig={() => setErrors({ ...errors, [ref.id]: t('vpn.error.fileTooBig') })}
               error={errors[ref.id]}
             />
           ))}
@@ -541,6 +542,7 @@ function VpnField({
   saved,
   value,
   onChange,
+  onFileTooBig,
   error,
 }: {
   id: VpnFieldId;
@@ -548,6 +550,7 @@ function VpnField({
   saved: boolean;
   value: string;
   onChange: (v: string) => void;
+  onFileTooBig: () => void;
   error?: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -586,8 +589,14 @@ function VpnField({
               accept={id === 'wgConfig' ? '.conf,text/plain' : '.ovpn,.conf,text/plain'}
               className="sr-only"
               onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (file && file.size < 200_000) onChange(await file.text());
+                const input = e.target;
+                const file = input.files?.[0];
+                if (!file) return;
+                // The server's limit for a field.
+                if (file.size > 200_000) onFileTooBig();
+                else onChange(await file.text());
+                // Or picking the same file again, once it is repaired, does nothing.
+                input.value = '';
               }}
             />
           </label>

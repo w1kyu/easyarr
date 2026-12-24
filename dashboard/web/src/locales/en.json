@@ -307,6 +307,7 @@
   "vpn.error.test": "The connection test didn't finish. Check that EasyArr is running and try again.",
   "vpn.error.required": "This is needed.",
   "vpn.error.tooLong": "That's too long.",
+  "vpn.error.fileTooBig": "This file is too big to be a VPN file, so it wasn't used. Choose the .conf or .ovpn file from your VPN provider.",
   "vpn.error.invalidCharacters": "This contains characters that can't be right — paste it again.",
   "vpn.error.invalidCertificate": "This doesn't look like a certificate or key. Copy the whole block again.",
   "vpn.error.wgKey": "A WireGuard key is 44 characters and ends with \"=\". Copy it again.",

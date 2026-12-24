@@ -96,3 +96,33 @@ it('says so when EasyArr stops answering while the VPN connects', async () => {
   down = false;
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull(), { timeout: 4000 });
 });
+
+it('says so when the chosen VPN file is too big, and keeps what is there', async () => {
+  open(
+    (url) =>
+      Response.json(
+        url === '/api/vpn/config'
+          ? {
+              config: {
+                ...config,
+                provider: 'custom',
+                fields: { wgConfig: '[Interface]' },
+                savedSecrets: [],
+                lastTest: null,
+              },
+            }
+          : {},
+      ),
+    true,
+  );
+  const text = await screen.findByLabelText<HTMLTextAreaElement>('WireGuard file (.conf)');
+  const input = screen.getByLabelText<HTMLInputElement>('Choose a file instead');
+  const pick = (content: string) =>
+    fireEvent.change(input, { target: { files: [new File([content], 'vpn.conf')] } });
+  pick('x'.repeat(200_001));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/too big/);
+  expect(text.value).toBe('[Interface]');
+  pick('[Interface]\n[Peer]');
+  await waitFor(() => expect(text.value).toBe('[Interface]\n[Peer]'));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
