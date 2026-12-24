@@ -147,23 +147,30 @@ const ISO_639_2: Record<string, string> = {
  *   "Original" (MediaSourceManager). PlayDefaultAudioTrack off, so the preference wins over the
  *   file's default track.
  * - SubtitleLanguagePreference: the first subtitle language; SubtitleMode "Smart" shows those
- *   subtitles only when the audio is in another language. Untouched without subtitle languages.
+ *   subtitles only when the audio is in another language. Without subtitle languages: back to
+ *   Jellyfin's defaults if they still are what EasyArr set for `before`, else untouched.
  * Returns true when something changed.
  */
 export function applyPlaybackLanguages(
   config: Record<string, unknown>,
   audio: readonly { code: string }[],
   subtitles: readonly { code: string }[],
+  before: readonly { code: string }[] = [],
 ): boolean {
   const first = audio[0]?.code;
   const sub = subtitles[0]?.code;
+  const old = ISO_639_2[before[0]?.code ?? ''];
+  const ours =
+    old && config['SubtitleLanguagePreference'] === old && config['SubtitleMode'] === 'Smart';
   const want: Record<string, unknown> = {
     AudioLanguagePreference:
       first === 'original' ? 'OriginalLanguage' : (ISO_639_2[first ?? ''] ?? ''),
     PlayDefaultAudioTrack: false,
     ...(sub && ISO_639_2[sub]
       ? { SubtitleLanguagePreference: ISO_639_2[sub], SubtitleMode: 'Smart' }
-      : {}),
+      : !sub && ours
+        ? { SubtitleLanguagePreference: null, SubtitleMode: 'Default' }
+        : {}),
   };
   let changed = false;
   for (const [k, v] of Object.entries(want)) {

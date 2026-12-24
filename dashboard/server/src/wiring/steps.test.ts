@@ -26,7 +26,7 @@ class MemoryLedger implements LedgerStore {
     this.ledger = this.ledger.filter((x) => !keys.includes(x.key));
   }
   async markApplied(key: string) {
-    if (!this.applied.includes(key)) this.applied.push(key);
+    this.applied = [...this.applied.filter((k) => k !== key), key];
   }
   async finish(s: WiringRunSummary) {
     this.runs.push(s);
@@ -999,6 +999,53 @@ describe('wiring steps', () => {
       for (const i of (w.bz.profiles[0] as Json)['items'] as Json[]) i['new_option'] = 'False';
       expect((await run('run', de)).failed).toEqual([]);
       expect(subtitles(w)).toEqual([[1, 'German', 'de']]);
+    });
+
+    it('sets the playback languages again when an earlier choice comes back (D-138)', async () => {
+      const { world: w, run } = setup();
+      for (const p of [en, de, en]) expect((await run('run', p)).failed).toEqual([]);
+      expect(w.jf.userConfig).toMatchObject({ SubtitleLanguagePreference: 'eng' });
+      expect(await run('run', en)).toMatchObject({ failed: [], changes: 0 });
+      // Chosen in Jellyfin: an earlier choice coming back does not replace it.
+      w.jf.userConfig['SubtitleLanguagePreference'] = 'ita';
+      await run('run', de);
+      expect(w.jf.userConfig).toMatchObject({ SubtitleLanguagePreference: 'ita' });
+    });
+
+    it('stops showing subtitles by itself when all subtitle languages are removed', async () => {
+      const none = plan('en', 'US', []);
+      const { world: w, run } = setup();
+      await run('run', en);
+      await run('run', none);
+      expect(w.jf.userConfig).toMatchObject({
+        SubtitleLanguagePreference: null,
+        SubtitleMode: 'Default',
+      });
+      const mine = setup();
+      await mine.run('run', en);
+      mine.world.jf.userConfig['SubtitleMode'] = 'Always'; // the user's
+      await mine.run('run', none);
+      expect(mine.world.jf.userConfig).toMatchObject({
+        SubtitleLanguagePreference: 'eng',
+        SubtitleMode: 'Always',
+      });
+    });
+
+    it('also scores the languages in the profile of an earlier preset, which older titles use', async () => {
+      const { world: w, run } = setup();
+      const audio = [{ code: 'de' as const, required: false }];
+      await run('run', { ...en, quality: 'balanced' });
+      await run('run', { ...en, quality: 'best' });
+      expect((await run('run', { ...en, quality: 'best', audio })).failed).toEqual([]);
+      for (const app of ['sonarr', 'radarr'] as const) {
+        const scores = w.arr[app]
+          .coll('qualityprofile')
+          .items.filter((p) => String(p['name']).startsWith('EasyArr'))
+          .map((p) =>
+            (p['formatItems'] as Json[]).filter((f) => f['score'] !== 0).map((f) => f['name']),
+          );
+        expect(scores).toEqual([['EasyArr – Language: German'], ['EasyArr – Language: German']]);
+      }
     });
 
     describe('installs set up by an older version', () => {

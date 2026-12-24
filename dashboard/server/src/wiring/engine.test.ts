@@ -29,7 +29,7 @@ class MemoryLedger implements LedgerStore {
     this.ledger = this.ledger.filter((x) => !keys.includes(x.key));
   }
   async markApplied(key: string) {
-    if (!this.applied.includes(key)) this.applied.push(key);
+    this.applied = [...this.applied.filter((k) => k !== key), key];
   }
   async finish(s: WiringRunSummary) {
     this.runs.push(s);

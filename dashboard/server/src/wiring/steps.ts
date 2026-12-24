@@ -711,10 +711,11 @@ export function buildSteps(deps: StepDeps): {
         if (f.name.startsWith(LANGUAGE_FORMAT_PREFIX)) scoreFor.set(f.id, wanted.get(f.name) ?? 0);
       }
       const name = qualityProfileName(ctx.plan.quality);
-      const profile = (await a.get('/qualityprofile', z.array(profileSchema))).find(
-        (p) => p.name === name,
+      // Titles added under an earlier preset keep its profile, so all of EasyArr's are scored (D-138).
+      const profiles = (await a.get('/qualityprofile', z.array(profileSchema))).filter((p) =>
+        EASYARR_PROFILES.includes(p.name),
       );
-      if (!profile) {
+      if (!profiles.some((p) => p.name === name)) {
         // Made by recyclarr.sync; if that failed, its error says why.
         throw new ServiceError(
           app,
@@ -724,27 +725,29 @@ export function buildSteps(deps: StepDeps): {
           ['quality_profile_missing'],
         );
       }
-      let dirty = false;
-      const items = profile.formatItems.map((i) => {
-        const score = scoreFor.get(i.format);
-        if (score === undefined || score === i.score) return i;
-        dirty = true;
-        return { ...i, score };
-      });
-      for (const [format, score] of scoreFor) {
-        if (!items.some((i) => i.format === format)) {
-          items.push({ format, score, name: formats.find((f) => f.id === format)?.name ?? '' });
+      for (const profile of profiles) {
+        let dirty = false;
+        const items = profile.formatItems.map((i) => {
+          const score = scoreFor.get(i.format);
+          if (score === undefined || score === i.score) return i;
+          dirty = true;
+          return { ...i, score };
+        });
+        for (const [format, score] of scoreFor) {
+          if (!items.some((i) => i.format === format)) {
+            items.push({ format, score, name: formats.find((f) => f.id === format)?.name ?? '' });
+            dirty = true;
+          }
+        }
+        const next: Record<string, unknown> = { ...profile, formatItems: items };
+        if (app === 'radarr' && profile.language?.id !== RADARR_ANY_LANGUAGE.id) {
+          next['language'] = RADARR_ANY_LANGUAGE;
           dirty = true;
         }
-      }
-      const next: Record<string, unknown> = { ...profile, formatItems: items };
-      if (app === 'radarr' && profile.language?.id !== RADARR_ANY_LANGUAGE.id) {
-        next['language'] = RADARR_ANY_LANGUAGE;
-        dirty = true;
-      }
-      if (dirty) {
-        await a.put(`/qualityprofile/${profile.id}`, next);
-        ctx.changed();
+        if (dirty) {
+          await a.put(`/qualityprofile/${profile.id}`, next);
+          ctx.changed();
+        }
       }
     },
   });
@@ -891,14 +894,19 @@ export function buildSteps(deps: StepDeps): {
 
   const metadataValue = (language?: string | null, country?: string | null) =>
     `${language ?? ''}-${country ?? ''}`;
-  /** The metadata language EasyArr derived from a "jellyfin.languages:<audio>|<subtitles>" key. */
-  const metadataOfKey = (lists: string) => {
+  /** The two lists of a "jellyfin.languages:<audio>|<subtitles>" key. */
+  const listsOfKey = (lists: string) => {
     const [audio = [], subtitles = []] = lists.split('|').map((l) =>
       l
         .split(',')
         .filter(Boolean)
         .map((code) => ({ code })),
     );
+    return { audio, subtitles };
+  };
+  /** The metadata language EasyArr derived from such a key. */
+  const metadataOfKey = (lists: string) => {
+    const { audio, subtitles } = listsOfKey(lists);
     const language = primaryLanguage(
       audio as { code: MediaLanguage }[],
       subtitles as { code: LanguageCode }[],
@@ -966,14 +974,16 @@ export function buildSteps(deps: StepDeps): {
       const langKey = [ctx.plan.audio, ctx.plan.subtitles]
         .map((l) => l.map((x) => x.code).join(','))
         .join('|');
-      await ctx.once(`jellyfin.languages:${langKey}`, async () => {
+      await ctx.onChange('jellyfin.languages:', langKey, async (last, again) => {
         const { username } = await deps.account();
         const user = await j.userByName(apiKey, username);
         if (!user) return false;
-        const changed = await j.updateUserConfiguration(apiKey, user.Id, (c) =>
-          applyPlaybackLanguages(c, ctx.plan.audio, ctx.plan.subtitles),
-        );
-        return changed;
+        const old = listsOfKey(last ?? '');
+        return j.updateUserConfiguration(apiKey, user.Id, (c) => {
+          // An earlier choice that comes back only replaces what EasyArr set last.
+          if (again && applyPlaybackLanguages({ ...c }, old.audio, old.subtitles)) return false;
+          return applyPlaybackLanguages(c, ctx.plan.audio, ctx.plan.subtitles, old.subtitles);
+        });
       });
       await ctx.keepAfterLoss('jellyfin.library.', 'jellyfin.loginHint');
       // A hint under Jellyfin's sign-in form: the login is the account from the setup, not the

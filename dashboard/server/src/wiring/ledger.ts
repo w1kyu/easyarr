@@ -45,7 +45,7 @@ export class StateLedgerStore implements LedgerStore {
 
   markApplied(key: string): Promise<void> {
     return this.update((w) => {
-      if (!w.applied.includes(key)) w.applied.push(key);
+      w.applied = [...w.applied.filter((k) => k !== key), key];
     });
   }
 

@@ -182,6 +182,12 @@ describe('StateLedgerStore', () => {
     await store.forget(['a', 'c']);
     expect((await stateStore(dir).load()).value.wiring.ledger).toEqual([entry('b')]);
   });
+
+  it('keeps the applied keys in the order they were applied last', async () => {
+    const store = new StateLedgerStore(dir, new Mutex());
+    for (const key of ['a', 'b', 'a']) await store.markApplied(key);
+    expect((await store.read()).applied).toEqual(['b', 'a']);
+  });
 });
 
 describe('gpuVendor', () => {

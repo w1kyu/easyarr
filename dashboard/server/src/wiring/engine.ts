@@ -107,6 +107,7 @@ export interface LedgerStore {
   read(): Promise<LedgerSnapshot>;
   upsert(entry: LedgerEntry): Promise<void>;
   forget(keys: string[]): Promise<void>;
+  /** Adds the key at the end of the list; one that is there already moves to the end. */
   markApplied(key: string): Promise<void>;
   finish(summary: WiringRunSummary): Promise<void>;
 }
@@ -301,6 +302,23 @@ export class StepContext {
     await this.store.markApplied(key);
     this.snapshot.applied = [...this.snapshot.applied, key];
     return changed !== false;
+  }
+
+  /**
+   * once() for a choice that can come back (A → B → A, D-138): runs `apply` whenever `value` is not
+   * the choice applied last. `apply` gets the last one, and whether this one was applied before.
+   */
+  async onChange(
+    prefix: string,
+    value: string,
+    apply: (last: string | undefined, again: boolean) => Promise<boolean>,
+  ): Promise<void> {
+    const values = this.appliedAfter(prefix);
+    if (values.at(-1) === value) return;
+    if (await apply(values.at(-1), values.includes(value))) this.changes += 1;
+    const key = prefix + value;
+    await this.store.markApplied(key);
+    this.snapshot.applied = [...this.snapshot.applied.filter((k) => k !== key), key];
   }
 
   /**
