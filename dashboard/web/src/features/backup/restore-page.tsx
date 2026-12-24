@@ -163,7 +163,11 @@ export function RestorePage() {
         );
       }
       if (e.type === 'end') setResult(e.ok);
-      if (e.type === 'error') setError(e.error);
+      if (e.type === 'error') {
+        setError(e.error);
+        // Refused before the first step (another job was faster): offer the start again.
+        if (!started) setRows(null);
+      }
     };
     try {
       await runRestore({ source, ...(password ? { password } : {}) }, onEvent);

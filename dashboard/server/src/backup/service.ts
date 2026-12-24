@@ -368,6 +368,8 @@ export class BackupService {
       await this.prune();
       result = { ok: true, error: null };
     } catch (err) {
+      // Another job took the gate since due(): no failure, the timer tries again in a minute.
+      if (err instanceof ApiError && err.status === 409) return;
       this.opts.log?.error({ err: errorText(err) }, 'automatic backup failed');
       result = { ok: false, error: diskProblem(err) ?? errorText(err).slice(0, 300) };
     }

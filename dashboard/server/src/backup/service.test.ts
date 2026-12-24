@@ -378,6 +378,24 @@ describe('creating backups', () => {
     expect(await svc.due()).toBe(false);
   });
 
+  it('tries the automatic backup again when another job started in the same moment', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    const wiring = new FakeWiring();
+    const { svc } = service(a, { wiring, now: () => new Date('2026-11-09T09:00:00Z') });
+    expect(await svc.due()).toBe(true);
+    let release!: () => void;
+    const run = wiring.gate.run('wiring', () => new Promise<void>((r) => (release = r)));
+    await svc.runAutomatic();
+    release();
+    await run;
+    // Not a failed backup, and the day is not used up.
+    expect((await svc.view()).lastAuto).toBeNull();
+    expect(await svc.due()).toBe(true);
+    await svc.runAutomatic();
+    expect((await svc.view()).lastAuto).toMatchObject({ ok: true });
+  });
+
   it('waits a day after the install, and never rotates out the backups of an earlier install', async () => {
     const a = path.join(root, 'a');
     // Installed and finished on 9 Nov at 05:00 Berlin, after the 04:00 backup time.
