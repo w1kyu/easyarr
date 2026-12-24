@@ -16,14 +16,14 @@ only offers OpenVPN for it and you'd rather use WireGuard (see [Other providers]
 - Download **one** config file. Prefer **WireGuard** (`.conf`) if offered: it's faster and simpler
   (see [VPN basics](README.md)). Otherwise take **OpenVPN** (`.ovpn`).
 - A config file connects to **one server**. If you want another country, download the file for
-  that server and save it in EasyArr again.
+  that server, add it in EasyArr and press **Connect** again.
 
 ## WireGuard (.conf)
 
 Paste the whole file into **WireGuard file (.conf)**, or press **Choose a file instead** and pick
 it. Then press **Connect**.
 
-The file must contain these lines. EasyArr checks them when you save:
+The file must contain these lines. EasyArr checks them when you press **Connect**:
 
 | Section       | Line           | What it is                         |
 | ------------- | -------------- | ---------------------------------- |
@@ -40,9 +40,9 @@ Good to know:
 - **Only the first `[Peer]` is used.** Lines like `DNS`, `AllowedIPs` or `MTU` are ignored —
   EasyArr sends all download traffic through the VPN anyway.
 - **Server names are looked up once.** If `Endpoint` is a name (like `nl1.example.com:51820`)
-  rather than numbers, EasyArr looks up its IP address **once, when you save**. If the provider
+  rather than numbers, EasyArr looks up its IP address **once, when you connect**. If the provider
   later moves that server to a new IP address, the VPN stops connecting (the kill switch keeps you
-  safe — downloads just stop). Fix: open **Settings → VPN** and save again.
+  safe — downloads just stop). Fix: open **Settings → VPN** and press **Connect** again.
 - If EasyArr says "The server name in your file couldn't be found", check your Umbrel's internet
   connection, or download a file that has an IP address in `Endpoint`.
 
@@ -63,7 +63,7 @@ Then press **Connect**.
 The VPN software inside EasyArr (Gluetun) reads your file and changes a few things. Most files work
 as they are, but check these points if the connection fails:
 
-- **Server names are looked up once, when you save.** Gluetun needs an IP address in the `remote`
+- **Server names are looked up once, when you connect.** Gluetun needs an IP address in the `remote`
   line, because the kill switch blocks name lookups before the VPN is up. If your file has a name
   (like `remote nl1.example.com 1194`), EasyArr replaces it with that server's current IP address
   when you press Connect. If the provider later moves the server, press Connect again (or download a
@@ -100,8 +100,8 @@ it at all (see [VPN basics](README.md#port-forwarding-in-plain-words)).
 
 Your config file contains secrets (keys, sometimes passwords). EasyArr stores it **only on your
 Umbrel**, in files only EasyArr can read. It's never sent anywhere else and never shown again in
-the browser. To change it, paste or choose a new file and save. If you switch to a provider from
-the list, the old OpenVPN file is deleted.
+the browser. To change it, paste or choose a new file and press **Connect**. If you switch to a
+provider from the list, the old OpenVPN file is deleted.
 
 ## Still not connecting?
 

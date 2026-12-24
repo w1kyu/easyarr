@@ -81,10 +81,11 @@ Then download a new backup. Keep the older ones until you have a complete one.
 You can restore at any time: from the first setup screen (**Restore from backup**) after a fresh
 install, or later from **Settings → Backups**.
 
-1. Press **Restore from backup** and choose your `.easyarr` file. (An automatic backup: press
-   **Restore** next to it in **Settings → Backups**.)
-2. If the backup has a password, enter it.
-3. EasyArr shows what's in the backup. Check it, then press **Restore this backup**.
+1. In the setup, press **Restore from backup**. In **Settings → Backups**, press **Restore from a
+   backup**. Then press **Choose backup file** and pick your `.easyarr` file. (An automatic backup:
+   press **Restore** next to it in **Settings → Backups**.)
+2. If the backup has a password, enter it and press **Open backup**.
+3. EasyArr shows what's in the backup. Check it, press **Restore this backup**, then **Restore**.
 4. Keep the page open. You'll see each step: the apps restart while their data comes back, then
    EasyArr tests the VPN and connects all apps again. This takes a few minutes.
 5. When it says **Your setup is back**, you're done.

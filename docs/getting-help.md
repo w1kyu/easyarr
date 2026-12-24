@@ -14,7 +14,7 @@ EasyArr can write the question for you. It describes your setup, what went wrong
 lines from the apps' logs, so the AI can give an answer that fits your Umbrel.
 
 1. Press **Get help with AI**. You find it:
-   - next to every error in the setup wizard,
+   - next to errors in the setup wizard,
    - on the Finish step when connecting the apps didn't work,
    - in **Help**, at the top right of every EasyArr page,
    - next to problems on the home screen.

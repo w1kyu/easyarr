@@ -14,8 +14,8 @@ No terminal, no config files, no API keys to copy around.
 
 ![The EasyArr home screen: Watch and Request buttons, VPN status, downloads](docs/images/home.jpg)
 
-> EasyArr is new. Versions before 0.1.0 are test versions, so expect rough edges and
-> [tell us](https://github.com/w1kyu/easyarr/issues) what you find.
+> EasyArr is new, so expect rough edges and [tell us](https://github.com/w1kyu/easyarr/issues) what
+> you find.
 
 ## What it does
 

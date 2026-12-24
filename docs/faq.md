@@ -36,11 +36,13 @@ online to:
 
 - search and download (always through your VPN),
 - fetch posters, descriptions and subtitles for your library (for example from TheMovieDB),
-- check for updates (EasyArr reads the newest version number from its GitHub store).
+- check for updates (EasyArr reads the newest version number from its GitHub store),
+- look up your home address when you test the VPN, to check that the VPN hides it.
 
 Nothing is collected about you. EasyArr also switches off the anonymous usage statistics that
-Sonarr, Radarr, Lidarr, Prowlarr and Bazarr would otherwise send to their developers. **Get help with AI** never sends anything
-by itself: you see the text and copy it yourself, see [Getting help](getting-help.md).
+Sonarr, Radarr, Lidarr, Prowlarr and Bazarr would otherwise send to their developers. **Get help
+with AI** never sends anything by itself: you see the text and copy it yourself, see
+[Getting help](getting-help.md).
 
 ## Setting up
 
@@ -142,8 +144,9 @@ When there's a new version, the EasyArr home screen tells you. Install it from y
 ### Should I make backups?
 
 Yes. A backup keeps your answers, accounts, VPN settings and each app's history, so you can get
-everything back after a broken disk or a new Umbrel. Turn on automatic backups in
-**Settings → Backups**. See [Backups](backup-restore.md).
+everything back after a broken disk or a new Umbrel. EasyArr makes one every day by itself, but it
+stays on your Umbrel. Download one now and then in **Settings → Backups** and keep it somewhere
+else. See [Backups](backup-restore.md).
 
 ### What happens if I uninstall EasyArr?
 

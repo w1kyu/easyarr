@@ -61,7 +61,7 @@ open source, so anyone can read its code on [GitHub](https://github.com/w1kyu/ea
 
 ## 3. Go through the setup
 
-The setup asks a few questions, one per page. Every page has a **What's this?** link if you want to
+The setup asks a few questions, one per page. Most pages have a **What's this?** link if you want to
 know more. You can go back at any time. You can change most answers later in **Settings**. Your
 username is the exception: it stays as you choose it here.
 
@@ -82,8 +82,8 @@ username is the exception: it stays as you choose it here.
 
    ![The VPN step with the guide on the left and the form on the right](https://github.com/w1kyu/easyarr/blob/main/docs/images/setup-vpn.jpg)
 
-6. **Your Usenet accounts** (only for Usenet). Enter your provider and your indexer. EasyArr tests
-   both for you.
+6. **Your Usenet accounts** (only for Usenet). Enter your provider and your indexer. Press
+   **Test this provider** and **Test this indexer** to check them.
 7. **Add search sites for torrents** (only for torrents). Open Prowlarr from this page and add one
    or more search sites, following [Search sites](https://github.com/w1kyu/easyarr/blob/main/docs/indexers.md). EasyArr notices them by itself.
    Later you find them in **Settings** → **Search sites**.
@@ -183,7 +183,7 @@ Lidarr ask Prowlarr, and Prowlarr asks all your sites at once. You add the sites
 
 **Bazarr** finds subtitles in your languages for your movies and shows.
 
-**Recyclarr** keeps the quality settings of Sonarr and Radarr up to date with tried and tested
+**Recyclarr** sets up the quality settings of Sonarr and Radarr with tried and tested
 recommendations from the community ([TRaSH Guides](https://trash-guides.info)).
 
 **Unpackerr** unpacks downloads that arrive as archives (`.rar` files), so they can be added to
@@ -218,7 +218,7 @@ Everything EasyArr downloads is in **Files → Home → EasyArr** on your Umbrel
 | Folder | What's inside |
 | ------ | ------------- |
 | `media/movies`, `media/tv`, `media/music` | Your library. Jellyfin shows what's in here. |
-| `downloads` | Downloads that aren't finished or sorted yet. |
+| `downloads` | Downloads that aren't finished or sorted yet, and finished torrents that are still being shared. |
 | `backups` | EasyArr's automatic backups. |
 
 Finished downloads are moved into `media` without using extra disk space. For torrents, the file
@@ -310,7 +310,7 @@ any specific site.
 | Free                                 | Speed depends on how many people share a file        |
 | Huge choice, also old or rare things | Old or rare things can take a long time              |
 | No account needed to start           | Everyone sharing a file can see your IP address      |
-|                                      | Needs a VPN (EasyArr makes that the default, see below) |
+|                                      | Needs a VPN (EasyArr always uses one, see below)     |
 
 ## Why EasyArr needs a VPN for torrents
 
@@ -525,7 +525,7 @@ usually smaller.
   in 4K — then EasyArr takes 1080p, so nothing stays missing.
 - **Save space** for phones, tablets, laptops or a small disk.
 
-Your Umbrel's home screen and Settings show how much space is free.
+The EasyArr home screen shows how much space is free, under **Storage**.
 
 ## What EasyArr sets up
 
@@ -537,7 +537,7 @@ Your Umbrel's home screen and Settings show how much space is free.
     1080p fallback.
   - Balanced: *WEB-1080p* (shows) and *HD Bluray + WEB* (movies).
   - Save space: *WEB-1080p* (shows) and *WEB 1080p* (movies), with sizes leaning to the small end.
-- **Two changes to the TRaSH profiles:**
+- **The main changes to the TRaSH profiles:**
   - Releases from groups the guide calls low quality (for example YTS) aren't blocked. They're a
     last resort: EasyArr takes one only when nothing better exists at the same resolution, and
     replaces it automatically when a better version shows up. On public torrent sites they're often
@@ -570,8 +570,9 @@ What each app does with this:
   1080p release in your second language beats a 720p one in your first. When a better-ranked language
   shows up at the same quality, it replaces the file automatically.
 - **Bazarr:** looks for subtitles in your subtitle languages, in that order.
-- **Jellyfin:** plays your first audio language when a file has several, shows your first subtitle
-  language when the audio is in another language, and uses that language for titles and descriptions.
+- **Jellyfin:** in your own account, plays your first audio language when a file has several, and
+  shows your first subtitle language when the audio is in another language. Family members choose
+  this in their own Jellyfin settings. Titles and descriptions are in your first subtitle language.
 - **Request page (Jellyseerr):** has no language setting of its own. Requests use the EasyArr
   profiles above, so they follow your languages too.
 
@@ -584,8 +585,8 @@ Two things to know:
   in the new language, open the library's menu in Jellyfin, choose **Refresh metadata**, then
   **Replace all metadata**.
 
-If you installed EasyArr before this, your lists now read: audio "Original language, then (the
-language you chose)", subtitles "(the language you chose)", nothing marked as must-have. Change them
+If you installed EasyArr before version 0.0.16, your lists now read: audio "Original language, then
+(the language you chose)", subtitles "(the language you chose)", nothing marked as must-have. Change them
 in **Settings → Libraries & quality**.
 
 ## Whole seasons and trying again
@@ -602,8 +603,8 @@ in **Settings → Libraries & quality**.
 ## When something doesn't arrive
 
 If a movie or episode you asked for still hasn't started downloading after about 12 hours, EasyArr
-asks Sonarr or Radarr why and shows it under **Needs your OK** on the home screen, in plain words,
-with a button where there's a way out:
+asks Sonarr or Radarr why and shows it under **Needs your attention** on the home screen, in plain
+words, with a button where there's a way out:
 
 - Only available in a language you didn't mark as a must-have → **Download in English** (or
   whichever language exists).
@@ -679,7 +680,7 @@ After you connect, EasyArr runs a **connection test** and shows:
 - **The VPN's address and country** — that's where your downloads appear to come from.
 - **"Your home IP is hidden"** — EasyArr also looks up your real home address (outside the VPN)
   and compares the two. If they're different, the VPN is protecting you. If they're the same,
-  EasyArr warns you and keeps downloads blocked.
+  EasyArr warns you. Don't download anything until this is fixed.
 - **Port forwarding** — on or off, and which port (see below).
 
 Sometimes EasyArr can't look up your home address (that check needs the internet outside the VPN).
@@ -1505,14 +1506,14 @@ only offers OpenVPN for it and you'd rather use WireGuard (see [Other providers]
 - Download **one** config file. Prefer **WireGuard** (`.conf`) if offered: it's faster and simpler
   (see [VPN basics](https://github.com/w1kyu/easyarr/blob/main/docs/vpn/README.md)). Otherwise take **OpenVPN** (`.ovpn`).
 - A config file connects to **one server**. If you want another country, download the file for
-  that server and save it in EasyArr again.
+  that server, add it in EasyArr and press **Connect** again.
 
 ## WireGuard (.conf)
 
 Paste the whole file into **WireGuard file (.conf)**, or press **Choose a file instead** and pick
 it. Then press **Connect**.
 
-The file must contain these lines. EasyArr checks them when you save:
+The file must contain these lines. EasyArr checks them when you press **Connect**:
 
 | Section       | Line           | What it is                         |
 | ------------- | -------------- | ---------------------------------- |
@@ -1529,9 +1530,9 @@ Good to know:
 - **Only the first `[Peer]` is used.** Lines like `DNS`, `AllowedIPs` or `MTU` are ignored —
   EasyArr sends all download traffic through the VPN anyway.
 - **Server names are looked up once.** If `Endpoint` is a name (like `nl1.example.com:51820`)
-  rather than numbers, EasyArr looks up its IP address **once, when you save**. If the provider
+  rather than numbers, EasyArr looks up its IP address **once, when you connect**. If the provider
   later moves that server to a new IP address, the VPN stops connecting (the kill switch keeps you
-  safe — downloads just stop). Fix: open **Settings → VPN** and save again.
+  safe — downloads just stop). Fix: open **Settings → VPN** and press **Connect** again.
 - If EasyArr says "The server name in your file couldn't be found", check your Umbrel's internet
   connection, or download a file that has an IP address in `Endpoint`.
 
@@ -1552,7 +1553,7 @@ Then press **Connect**.
 The VPN software inside EasyArr (Gluetun) reads your file and changes a few things. Most files work
 as they are, but check these points if the connection fails:
 
-- **Server names are looked up once, when you save.** Gluetun needs an IP address in the `remote`
+- **Server names are looked up once, when you connect.** Gluetun needs an IP address in the `remote`
   line, because the kill switch blocks name lookups before the VPN is up. If your file has a name
   (like `remote nl1.example.com 1194`), EasyArr replaces it with that server's current IP address
   when you press Connect. If the provider later moves the server, press Connect again (or download a
@@ -1589,8 +1590,8 @@ it at all (see [VPN basics](https://github.com/w1kyu/easyarr/blob/main/docs/vpn/
 
 Your config file contains secrets (keys, sometimes passwords). EasyArr stores it **only on your
 Umbrel**, in files only EasyArr can read. It's never sent anywhere else and never shown again in
-the browser. To change it, paste or choose a new file and save. If you switch to a provider from
-the list, the old OpenVPN file is deleted.
+the browser. To change it, paste or choose a new file and press **Connect**. If you switch to a
+provider from the list, the old OpenVPN file is deleted.
 
 ## Still not connecting?
 
@@ -1856,10 +1857,11 @@ Then download a new backup. Keep the older ones until you have a complete one.
 You can restore at any time: from the first setup screen (**Restore from backup**) after a fresh
 install, or later from **Settings → Backups**.
 
-1. Press **Restore from backup** and choose your `.easyarr` file. (An automatic backup: press
-   **Restore** next to it in **Settings → Backups**.)
-2. If the backup has a password, enter it.
-3. EasyArr shows what's in the backup. Check it, then press **Restore this backup**.
+1. In the setup, press **Restore from backup**. In **Settings → Backups**, press **Restore from a
+   backup**. Then press **Choose backup file** and pick your `.easyarr` file. (An automatic backup:
+   press **Restore** next to it in **Settings → Backups**.)
+2. If the backup has a password, enter it and press **Open backup**.
+3. EasyArr shows what's in the backup. Check it, press **Restore this backup**, then **Restore**.
 4. Keep the page open. You'll see each step: the apps restart while their data comes back, then
    EasyArr tests the VPN and connects all apps again. This takes a few minutes.
 5. When it says **Your setup is back**, you're done.
@@ -1942,11 +1944,21 @@ out without the VPN.
 
 1. Wait five minutes and press **Try again**. EasyArr already waits up to 10 minutes for apps that
    are still starting. A very slow server can need longer after an install or update.
-2. If the same line keeps failing, press **Get help with AI** next to it.
+2. If the same line keeps failing, press **Get help with AI** above the list.
 3. If you need to, press **Finish anyway**. You can repair the connections later in
    **Settings** → **Advanced** → **Repair connections**.
 
 ## On the home screen
+
+### "The VPN isn't set up" or "The VPN isn't connected"
+
+EasyArr can't search or download without the VPN. You can still watch what you already have.
+
+1. Right after a restart or an update, wait a few minutes: the VPN connects again by itself.
+2. Still there? Press **Check the VPN**. If you have no VPN there yet, set it up with the
+   [VPN guide](https://github.com/w1kyu/easyarr/blob/main/docs/vpn/README.md).
+3. If you have one, press **Test again**. The message says what's wrong, see
+   [The VPN doesn't connect](#the-vpn-doesnt-connect).
 
 ### "Not answering: …"
 
@@ -2046,6 +2058,9 @@ arrived:
 
 ### A torrent is stuck on "Downloading metadata"
 
+The EasyArr home screen shows this as **Getting ready**. A torrent that found nobody to download from
+shows **No sources right now**.
+
 Nobody shares this torrent at the moment. EasyArr removes torrents that are stuck for too long by
 itself and searches for another one, usually within 15–30 minutes.
 
@@ -2059,9 +2074,9 @@ itself and searches for another one, usually within 15–30 minutes.
 
 ### Usenet downloads fail
 
-Check your Usenet provider in **Settings** → **Usenet** and press **Test this provider**. "Server requires
-username and password" means the login is wrong. "Timed out" usually means the server name or port
-is wrong. See [Usenet explained](https://github.com/w1kyu/easyarr/blob/main/docs/usenet-101.md).
+Check your Usenet provider in **Settings** → **Usenet** and press **Test this provider**. "The username,
+password or API key was refused" means the login is wrong. "No answer in time" usually means the port
+is wrong. See [Tests fail?](https://github.com/w1kyu/easyarr/blob/main/docs/usenet-101.md#tests-fail)
 
 ## Watching
 
@@ -2159,11 +2174,13 @@ online to:
 
 - search and download (always through your VPN),
 - fetch posters, descriptions and subtitles for your library (for example from TheMovieDB),
-- check for updates (EasyArr reads the newest version number from its GitHub store).
+- check for updates (EasyArr reads the newest version number from its GitHub store),
+- look up your home address when you test the VPN, to check that the VPN hides it.
 
 Nothing is collected about you. EasyArr also switches off the anonymous usage statistics that
-Sonarr, Radarr, Lidarr, Prowlarr and Bazarr would otherwise send to their developers. **Get help with AI** never sends anything
-by itself: you see the text and copy it yourself, see [Getting help](https://github.com/w1kyu/easyarr/blob/main/docs/getting-help.md).
+Sonarr, Radarr, Lidarr, Prowlarr and Bazarr would otherwise send to their developers. **Get help
+with AI** never sends anything by itself: you see the text and copy it yourself, see
+[Getting help](https://github.com/w1kyu/easyarr/blob/main/docs/getting-help.md).
 
 ## Setting up
 
@@ -2265,8 +2282,9 @@ When there's a new version, the EasyArr home screen tells you. Install it from y
 ### Should I make backups?
 
 Yes. A backup keeps your answers, accounts, VPN settings and each app's history, so you can get
-everything back after a broken disk or a new Umbrel. Turn on automatic backups in
-**Settings → Backups**. See [Backups](https://github.com/w1kyu/easyarr/blob/main/docs/backup-restore.md).
+everything back after a broken disk or a new Umbrel. EasyArr makes one every day by itself, but it
+stays on your Umbrel. Download one now and then in **Settings → Backups** and keep it somewhere
+else. See [Backups](https://github.com/w1kyu/easyarr/blob/main/docs/backup-restore.md).
 
 ### What happens if I uninstall EasyArr?
 
@@ -2294,7 +2312,7 @@ EasyArr can write the question for you. It describes your setup, what went wrong
 lines from the apps' logs, so the AI can give an answer that fits your Umbrel.
 
 1. Press **Get help with AI**. You find it:
-   - next to every error in the setup wizard,
+   - next to errors in the setup wizard,
    - on the Finish step when connecting the apps didn't work,
    - in **Help**, at the top right of every EasyArr page,
    - next to problems on the home screen.

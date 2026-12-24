@@ -37,7 +37,7 @@ open source, so anyone can read its code on [GitHub](https://github.com/w1kyu/ea
 
 ## 3. Go through the setup
 
-The setup asks a few questions, one per page. Every page has a **What's this?** link if you want to
+The setup asks a few questions, one per page. Most pages have a **What's this?** link if you want to
 know more. You can go back at any time. You can change most answers later in **Settings**. Your
 username is the exception: it stays as you choose it here.
 
@@ -58,8 +58,8 @@ username is the exception: it stays as you choose it here.
 
    ![The VPN step with the guide on the left and the form on the right](images/setup-vpn.jpg)
 
-6. **Your Usenet accounts** (only for Usenet). Enter your provider and your indexer. EasyArr tests
-   both for you.
+6. **Your Usenet accounts** (only for Usenet). Enter your provider and your indexer. Press
+   **Test this provider** and **Test this indexer** to check them.
 7. **Add search sites for torrents** (only for torrents). Open Prowlarr from this page and add one
    or more search sites, following [Search sites](indexers.md). EasyArr notices them by itself.
    Later you find them in **Settings** → **Search sites**.

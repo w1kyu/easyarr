@@ -30,7 +30,7 @@ any specific site.
 | Free                                 | Speed depends on how many people share a file        |
 | Huge choice, also old or rare things | Old or rare things can take a long time              |
 | No account needed to start           | Everyone sharing a file can see your IP address      |
-|                                      | Needs a VPN (EasyArr makes that the default, see below) |
+|                                      | Needs a VPN (EasyArr always uses one, see below)     |
 
 ## Why EasyArr needs a VPN for torrents
 

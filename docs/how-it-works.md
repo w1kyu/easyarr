@@ -47,7 +47,7 @@ Lidarr ask Prowlarr, and Prowlarr asks all your sites at once. You add the sites
 
 **Bazarr** finds subtitles in your languages for your movies and shows.
 
-**Recyclarr** keeps the quality settings of Sonarr and Radarr up to date with tried and tested
+**Recyclarr** sets up the quality settings of Sonarr and Radarr with tried and tested
 recommendations from the community ([TRaSH Guides](https://trash-guides.info)).
 
 **Unpackerr** unpacks downloads that arrive as archives (`.rar` files), so they can be added to
@@ -82,7 +82,7 @@ Everything EasyArr downloads is in **Files → Home → EasyArr** on your Umbrel
 | Folder | What's inside |
 | ------ | ------------- |
 | `media/movies`, `media/tv`, `media/music` | Your library. Jellyfin shows what's in here. |
-| `downloads` | Downloads that aren't finished or sorted yet. |
+| `downloads` | Downloads that aren't finished or sorted yet, and finished torrents that are still being shared. |
 | `backups` | EasyArr's automatic backups. |
 
 Finished downloads are moved into `media` without using extra disk space. For torrents, the file

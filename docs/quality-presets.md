@@ -22,7 +22,7 @@ usually smaller.
   in 4K — then EasyArr takes 1080p, so nothing stays missing.
 - **Save space** for phones, tablets, laptops or a small disk.
 
-Your Umbrel's home screen and Settings show how much space is free.
+The EasyArr home screen shows how much space is free, under **Storage**.
 
 ## What EasyArr sets up
 
@@ -34,7 +34,7 @@ Your Umbrel's home screen and Settings show how much space is free.
     1080p fallback.
   - Balanced: *WEB-1080p* (shows) and *HD Bluray + WEB* (movies).
   - Save space: *WEB-1080p* (shows) and *WEB 1080p* (movies), with sizes leaning to the small end.
-- **Two changes to the TRaSH profiles:**
+- **The main changes to the TRaSH profiles:**
   - Releases from groups the guide calls low quality (for example YTS) aren't blocked. They're a
     last resort: EasyArr takes one only when nothing better exists at the same resolution, and
     replaces it automatically when a better version shows up. On public torrent sites they're often
@@ -67,8 +67,9 @@ What each app does with this:
   1080p release in your second language beats a 720p one in your first. When a better-ranked language
   shows up at the same quality, it replaces the file automatically.
 - **Bazarr:** looks for subtitles in your subtitle languages, in that order.
-- **Jellyfin:** plays your first audio language when a file has several, shows your first subtitle
-  language when the audio is in another language, and uses that language for titles and descriptions.
+- **Jellyfin:** in your own account, plays your first audio language when a file has several, and
+  shows your first subtitle language when the audio is in another language. Family members choose
+  this in their own Jellyfin settings. Titles and descriptions are in your first subtitle language.
 - **Request page (Jellyseerr):** has no language setting of its own. Requests use the EasyArr
   profiles above, so they follow your languages too.
 
@@ -81,8 +82,8 @@ Two things to know:
   in the new language, open the library's menu in Jellyfin, choose **Refresh metadata**, then
   **Replace all metadata**.
 
-If you installed EasyArr before this, your lists now read: audio "Original language, then (the
-language you chose)", subtitles "(the language you chose)", nothing marked as must-have. Change them
+If you installed EasyArr before version 0.0.16, your lists now read: audio "Original language, then
+(the language you chose)", subtitles "(the language you chose)", nothing marked as must-have. Change them
 in **Settings → Libraries & quality**.
 
 ## Whole seasons and trying again
@@ -99,8 +100,8 @@ in **Settings → Libraries & quality**.
 ## When something doesn't arrive
 
 If a movie or episode you asked for still hasn't started downloading after about 12 hours, EasyArr
-asks Sonarr or Radarr why and shows it under **Needs your OK** on the home screen, in plain words,
-with a button where there's a way out:
+asks Sonarr or Radarr why and shows it under **Needs your attention** on the home screen, in plain
+words, with a button where there's a way out:
 
 - Only available in a language you didn't mark as a must-have → **Download in English** (or
   whichever language exists).

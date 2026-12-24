@@ -26,11 +26,21 @@ out without the VPN.
 
 1. Wait five minutes and press **Try again**. EasyArr already waits up to 10 minutes for apps that
    are still starting. A very slow server can need longer after an install or update.
-2. If the same line keeps failing, press **Get help with AI** next to it.
+2. If the same line keeps failing, press **Get help with AI** above the list.
 3. If you need to, press **Finish anyway**. You can repair the connections later in
    **Settings** → **Advanced** → **Repair connections**.
 
 ## On the home screen
+
+### "The VPN isn't set up" or "The VPN isn't connected"
+
+EasyArr can't search or download without the VPN. You can still watch what you already have.
+
+1. Right after a restart or an update, wait a few minutes: the VPN connects again by itself.
+2. Still there? Press **Check the VPN**. If you have no VPN there yet, set it up with the
+   [VPN guide](vpn/README.md).
+3. If you have one, press **Test again**. The message says what's wrong, see
+   [The VPN doesn't connect](#the-vpn-doesnt-connect).
 
 ### "Not answering: …"
 
@@ -130,6 +140,9 @@ arrived:
 
 ### A torrent is stuck on "Downloading metadata"
 
+The EasyArr home screen shows this as **Getting ready**. A torrent that found nobody to download from
+shows **No sources right now**.
+
 Nobody shares this torrent at the moment. EasyArr removes torrents that are stuck for too long by
 itself and searches for another one, usually within 15–30 minutes.
 
@@ -143,9 +156,9 @@ itself and searches for another one, usually within 15–30 minutes.
 
 ### Usenet downloads fail
 
-Check your Usenet provider in **Settings** → **Usenet** and press **Test this provider**. "Server requires
-username and password" means the login is wrong. "Timed out" usually means the server name or port
-is wrong. See [Usenet explained](usenet-101.md).
+Check your Usenet provider in **Settings** → **Usenet** and press **Test this provider**. "The username,
+password or API key was refused" means the login is wrong. "No answer in time" usually means the port
+is wrong. See [Tests fail?](usenet-101.md#tests-fail)
 
 ## Watching
 
