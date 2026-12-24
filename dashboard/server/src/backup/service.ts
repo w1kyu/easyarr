@@ -429,7 +429,10 @@ export class BackupService {
     this.timer = setTimer(() => {
       void (async () => {
         try {
-          await this.dropOldUpload();
+          // On a read-only disk this fails; the backup must still be tried, so that its error is shown (D-132).
+          await this.dropOldUpload().catch((err: unknown) =>
+            this.opts.log?.warn({ err: errorText(err) }, 'could not remove an old upload'),
+          );
           if (await this.due()) await this.runAutomatic();
         } catch (err) {
           this.opts.log?.warn({ err: errorText(err) }, 'backup schedule check failed');
@@ -605,13 +608,23 @@ export class BackupService {
     // EasyArr did in them here stays true. Without it the wiring takes them for new and writes its
     // defaults over the user's changes (D-130, D-133).
     const untouched = (service: string) => !native.includes(service as NativeBackupService);
+    // Gluetun's key never changes, so it tells whose backup this is (D-120).
+    const { gluetun } = current.apiKeys;
+    const own = gluetun !== undefined && backup.secrets.apiKeys['gluetun'] === gluetun;
     const here = currentState.wiring;
     const prune = (st: State): State => ({
       ...st,
       wiring: {
         // Restored services keep the backup's resource ids; one that fell back is wired as new.
         ledger: [
-          ...st.wiring.ledger.filter((e) => restoredNative.has(e.service as NativeBackupService)),
+          ...st.wiring.ledger
+            .filter((e) => restoredNative.has(e.service as NativeBackupService))
+            .map((e) => {
+              // Holds the indexer's key sealed with the other install's Gluetun key: every one would
+              // look changed. Without the note the next run only notes today's answers (D-139).
+              if (own || !e.key.startsWith('prowlarr.indexer.')) return e;
+              return { ...e, written: undefined };
+            }),
           ...here.ledger.filter((e) => untouched(e.service)),
         ],
         applied: [
@@ -625,11 +638,8 @@ export class BackupService {
         lastRun: null,
       },
     });
-    // Gluetun's key never changes, so it tells whose backup this is (D-120). One of this install can
-    // hold a key that was lost here. Cleanuparr's password is random and never changes, so the older one
-    // is right: v0.1.0 made up a new one after a loss, which Cleanuparr refuses (D-132).
-    const { gluetun } = current.apiKeys;
-    const own = gluetun !== undefined && backup.secrets.apiKeys['gluetun'] === gluetun;
+    // A backup of this install can hold a key that was lost here. Cleanuparr's password is random and
+    // never changes, so the older one is right: v0.1.0 made up a new one after a loss, which Cleanuparr refuses (D-132).
     const kept = own ? backup.secrets.apiKeys : {};
     const password = kept['cleanuparr-password'] ?? current.apiKeys['cleanuparr-password'];
     const secrets: Secrets = {

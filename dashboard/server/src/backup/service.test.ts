@@ -319,6 +319,28 @@ describe('creating backups', () => {
     await vi.waitFor(() => expect(fs.stat(upload)).rejects.toThrow(/ENOENT/), 5000);
   });
 
+  it('makes the automatic backup although an old upload cannot be deleted', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    let tick = (): void => undefined;
+    const { svc } = service(a, {
+      now: () => new Date('2026-12-01T10:00:00Z'),
+      setTimer: (fn) => {
+        tick = fn;
+        return { cancel: () => undefined };
+      },
+    });
+    const upload = path.join(a, 'restore', 'upload.easyarr');
+    await svc.saveUpload((await svc.create('manual')).data);
+    await fs.utimes(upload, 0, 0);
+    vi.spyOn(fs, 'rm').mockRejectedValueOnce(new Error('EROFS: read-only file system'));
+    svc.start();
+    tick();
+    const done = async () => (await stateStore(a).load()).value.backups?.lastAuto?.ok;
+    await vi.waitFor(async () => expect(await done()).toBe(true), 5000);
+    expect((await fs.stat(upload)).size).toBeGreaterThan(0);
+  });
+
   it('runs the automatic backup once a day at the chosen local time and keeps the newest N', async () => {
     const a = path.join(root, 'a');
     await finishedInstall(a, new Date('2026-11-08T10:00:00Z'));
@@ -948,6 +970,36 @@ describe('restoring', () => {
     const b = await freshB();
     await restoreIn(b);
     expect((await secretsStore(b).load()).value.apiKeys).toEqual(keysB);
+  });
+
+  it('drops the notes of another install about indexer keys, and keeps its own (D-139)', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    const { value } = await stateStore(a).load();
+    const [first] = value.wiring.ledger;
+    if (!first) throw new Error('no ledger');
+    const indexer = {
+      ...first,
+      key: 'prowlarr.indexer.i1',
+      service: 'prowlarr' as const,
+      kind: 'indexer',
+      target: 'https://indexer.example',
+      written: ['{"apiKey":"sealed with the key of a"}'],
+    };
+    await stateStore(a).save({ ...value, wiring: { ...value.wiring, ledger: [indexer] } });
+    const secrets = (await secretsStore(a).load()).value;
+    await secretsStore(a).save({ ...secrets, apiKeys: { ...keysA, gluetun: '9'.repeat(32) } });
+    const file = (await service(a).svc.create('manual')).data;
+    const restored = async (dir: string) => {
+      const { svc } = service(dir);
+      await svc.saveUpload(file);
+      await (
+        await svc.prepareRestore({ kind: 'upload' }, undefined)
+      )(() => undefined);
+      return (await stateStore(dir).load()).value.wiring.ledger;
+    };
+    expect(await restored(a)).toEqual([indexer]);
+    expect(await restored(await freshB())).toEqual([{ ...indexer, written: undefined }]);
   });
 
   it('refuses a backup from a newer EasyArr, and a restore while the wiring runs', async () => {
