@@ -114,7 +114,8 @@ it('a download without the backup of an app names the app, what is missing and w
   fireEvent.submit(form);
   const text = await within(form).findByText(/^This backup is not complete/);
   expect(text.textContent).toMatch(/history and settings of Jellyfin, Sonarr are not in it/);
-  expect(text.textContent).toMatch(/at least 6 GB are free/);
+  // Jellyfin gives no reason, so both possible ones are named.
+  expect(text.textContent).toMatch(/at least 6 GB are free.*Jellyfin may also have been busy/);
   expect(text.textContent).toMatch(/busy or not running/);
   expect(liveRegions(text)).toHaveLength(1);
 });

@@ -786,7 +786,7 @@
   "backup.auto.reason.disk_read_only": "Your Umbrel's disk can't be written to. Restart your Umbrel. If it happens again, the disk may be broken.",
   "backup.missing.download": "This backup is not complete. The history and settings of {{apps}} are not in it.",
   "backup.missing.auto": "The automatic backup from {{date}} is not complete. The history and settings of {{apps}} are not in it.",
-  "backup.missing.lowDisk": "Jellyfin can't make its own backup when the disk is almost full. Delete things you don't need until at least 6 GB are free.",
+  "backup.missing.lowDisk": "Jellyfin didn't say why it couldn't make its own backup. Most likely the disk is too full: less than 5 GB was free. Delete things you don't need until at least 6 GB are free. Jellyfin may also have been busy; if so, wait a few minutes.",
   "backup.missing.other": "An app can't make its own backup while it is busy or not running. Check the home screen for problems.",
   "backup.missing.again": "Then download a new backup.",
   "backup.files.none": "No automatic backups yet. The first one is made at the time above.",

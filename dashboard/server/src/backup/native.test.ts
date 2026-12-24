@@ -217,14 +217,13 @@ describe('Jellyfin backups', () => {
     const { a } = worlds();
     a.jf.wizardDone = true;
     a.jf.keys = [{ AccessToken: 'k', AppName: 'EasyArr' }];
+    // What Jellyfin 12.4 answers then, without the reason.
+    let answer = async () => new Response('Error processing request.', { status: 500 });
     const ops = realNativeOps({
       url: (id) => `http://${id}`,
       jellyfinBackupsDir: dir,
-      // What Jellyfin 12.4 answers then, without the reason.
       fetch: async (url, init) =>
-        String(url).endsWith('/Backup/Create')
-          ? new Response('Error processing request.', { status: 500 })
-          : a.fetch(url, init),
+        String(url).endsWith('/Backup/Create') ? answer() : a.fetch(url, init),
     });
     const real = await fs.statfs(dir);
     const free = vi.spyOn(fs, 'statfs');
@@ -237,6 +236,17 @@ describe('Jellyfin backups', () => {
     const other = await create();
     expect(other).not.toBeInstanceOf(LowDiskError);
     expect(String(other)).toMatch(/HTTP 500/);
+    // Little space, but Jellyfin gave another answer or none: space is not the reason.
+    free.mockResolvedValue({ ...real, bsize: 4096, bavail: 1_310_000 });
+    for (const [reply, code] of [
+      [async () => new Response('', { status: 401 }), 'auth'],
+      [async () => Promise.reject(new TypeError('fetch failed')), 'unreachable'],
+    ] as const) {
+      answer = reply;
+      const err = await create();
+      expect(err).not.toBeInstanceOf(LowDiskError);
+      expect(err).toMatchObject({ code });
+    }
     free.mockRestore();
   });
 

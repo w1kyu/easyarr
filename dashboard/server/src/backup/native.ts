@@ -308,10 +308,12 @@ export class JellyfinNative {
 
   async create(token: string): Promise<Buffer> {
     const { path: p } = await this.client.createBackup(token).catch(async (err: unknown) => {
-      // Jellyfin answers only "HTTP 500", so look at the disk ourselves.
+      // Too little space is only "HTTP 500" for Jellyfin, so look at the disk ourselves. Any other
+      // answer, or none, has another reason.
+      if (!(err instanceof ServiceError && err.status === 500)) throw err;
       const space = await diskSpace(this.hostDir);
       if (space && space.freeBytes < JELLYFIN_BACKUP_NEEDS_BYTES) {
-        throw new LowDiskError('jellyfin', `less than 5 GiB free (${(err as Error).message})`);
+        throw new LowDiskError('jellyfin', `less than 5 GiB free (${err.message})`);
       }
       throw err;
     });

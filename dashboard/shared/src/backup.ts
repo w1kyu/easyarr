@@ -55,7 +55,10 @@ export interface BackupFileView {
 /** A service whose own backup is missing in an EasyArr backup: its history and own settings. */
 export interface SkippedPart {
   part: string;
-  /** `low_disk` = too little free space for the app's backup; anything else is an error text. */
+  /**
+   * `low_disk` = the app failed without a reason while it had too little free space for its backup;
+   * anything else is an error text.
+   */
   reason: string;
 }
 

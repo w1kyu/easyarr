@@ -1856,6 +1856,9 @@ file. If one of them can't, its history and its own settings are not in the file
 - **Any app** can't make a backup when it isn't running, and Jellyfin can't make one while it scans your
   library. Check the home screen for problems, or wait a few minutes.
 
+Jellyfin doesn't say why its backup failed. If less than 5 GB was free, EasyArr names both possible
+reasons: the full disk and a busy Jellyfin.
+
 Then download a new backup. Keep the older ones until you have a complete one.
 
 ## Restore a backup
