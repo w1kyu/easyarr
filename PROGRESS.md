@@ -154,6 +154,16 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — Failed requests in the dashboard (Claude Code on the MacBook)
+- Branch `web-leftovers` (on top of `preset-reaches`), not pushed. D-133 corrected.
+- Fixed: no message when Simple/Advanced could not be saved; two settings under Advanced showed their default
+  when they did not load; the focus was lost with the last "Needs your attention" item; a backup or restore
+  that lost the race against another job; every failed Jellyfin backup below 5 GiB was called low space.
+- Same kind of fault, also fixed: the VPN step offered to skip a VPN that did not load; "Connecting…" went on
+  when EasyArr stopped answering; "The list below says what went wrong" without a list; the guide search
+  showed nothing when the guides did not load.
+- Known, not fixed: a VPN file of 200 KB or more is ignored without a message.
+
 ### 2026-12-24 — A changed answer reaches every app (Claude Code on the MacBook)
 - Branch `preset-reaches` (on top of `docs-true`), not pushed (D-137, D-138, D-139, D-140).
 - Every answer changed after a finished setup and compared with a fresh setup, with the test fakes.
