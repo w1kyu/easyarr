@@ -111,6 +111,8 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-12-23 — umbrelOS 2.1.1 `environment:` in `umbrel-app.yml`: `{name, services[], default?, options?[], note?}`. `default` is only a placeholder. A bad entry or one unknown service hides the whole entry without a message. Saved values go into an extra compose file for the listed services; an empty field removes the value (D-114). — https://github.com/getumbrel/umbrel/blob/c5b9bffdeccebb0bdce6d3bf13310aa55738e585/packages/umbreld/source/modules/apps/app.ts#L1871
 - 2026-12-23 — qBittorrent 5.3.0 and SABnzbd 5.1.3 end their config file with a line end. SABnzbd copies `sabnzbd.ini` to `sabnzbd.ini.bak` before each save, and restores it by itself only when the last line cannot be parsed. — tested on the pinned images
 - 2026-12-23 — Prowlarr 2.7.0 tests a new indexer proxy that has a tag even with `forceSave=true` (HTTP 400 without FlareSolverr). POST without a tag, then PUT with the tag and `forceSave=true`, works (201, 202). — tested on the pinned image
+- 2026-12-24 — SABnzbd 5.1.3: `mode=version` answers with any API key; `mode=queue` with a wrong key gives HTTP 403 "API Key Incorrect". Sonarr 4 refuses the old key (401) at once after a reset, without a restart. — tested on the real images
+- 2026-12-24 — An Umbrel sign-in for an app ends after 7 days. Then the gateway answers every request of an open page with a redirect to its sign-in on port 2000 (D-142). — umbrelOS `app-gateway.ts`, `handleRequest`
 
 ## Open [VERIFY] items
 Copy from SPEC as they get resolved. Highest priority first:
@@ -154,6 +156,18 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — The weeks after the setup (Claude Code on oni)
+- Branch `everyday` (on top of `web-leftovers`), not pushed (D-141, D-142, D-143).
+- Fixed: a VPN file that is too big was ignored without a message; "Not now" on a stuck download was forgotten
+  after a restart, and solved ones stayed on Home; after 7 days Umbrel signs the browser out, and an open page
+  said "Check that EasyArr is running"; a failed refresh in the background replaced a half-filled form with an
+  error; an app with a new API key showed as fine while nothing worked.
+- Known, not fixed: the address of a custom VPN server given by name is looked up only once (`docs/vpn/custom.md`).
+  An app that needs more than 4 s to answer shows as "Not answering". Seerr's refused key is not shown on Home.
+- Not checked: umbrelOS itself, a real VPN server that goes away, EasyArr running for real weeks.
+- Owner test: leave Home open for more than 7 days. It must say "Umbrel signed you out", and "Reload page" must
+  lead to the Umbrel sign-in.
+
 ### 2026-12-24 — Failed requests in the dashboard (Claude Code on the MacBook)
 - Branch `web-leftovers` (on top of `preset-reaches`), not pushed. D-133 corrected.
 - Fixed: no message when Simple/Advanced could not be saved; two settings under Advanced showed their default
