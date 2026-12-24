@@ -7,6 +7,7 @@ import {
 } from '@easyarr/shared';
 import type { FastifyInstance } from 'fastify';
 import type { z } from 'zod';
+import { diskProblem } from '../fs-util.js';
 import { ApiError, useApiErrorHandler } from '../http-errors.js';
 import type { BackupService } from './service.js';
 
@@ -108,7 +109,7 @@ export async function backupRoutes(app: FastifyInstance, opts: { backup: BackupS
     } catch (err) {
       request.log.error({ err }, 'restore failed');
       if (!res.writableEnded) {
-        const code = err instanceof ApiError ? err.code : 'internal';
+        const code = err instanceof ApiError ? err.code : (diskProblem(err) ?? 'internal');
         res.write(`event: error\ndata: ${JSON.stringify({ error: code })}\n\n`);
       }
     } finally {

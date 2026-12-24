@@ -1,14 +1,16 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
+import { fullDisk, readOnlyDisk } from '../testing/disk.js';
 
 let dir: string;
 beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), 'easyarr-backup-routes-'));
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(dir, { recursive: true, force: true });
 });
 
@@ -99,6 +101,36 @@ describe('/api/backup', () => {
     });
     expect(junk.statusCode).toBe(400);
     expect(junk.json()).toMatchObject({ error: 'not_a_backup' });
+  });
+
+  it('says why an upload or a restore cannot be saved (D-132)', async () => {
+    const app = await make();
+    const json = { 'content-type': 'application/json' };
+    const file = (
+      await app.inject({ method: 'POST', url: '/api/backup', headers: json, payload: {} })
+    ).rawPayload;
+    const upload = () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/backup/upload',
+        headers: { 'content-type': 'application/octet-stream', 'x-easyarr-upload': '1' },
+        payload: file,
+      });
+    readOnlyDisk(dir);
+    const refused = await upload();
+    expect(refused.statusCode).toBe(507);
+    expect(refused.json()).toEqual({ error: 'disk_read_only' });
+    vi.restoreAllMocks();
+
+    expect((await upload()).statusCode).toBe(200);
+    fullDisk();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/backup/restore',
+      headers: json,
+      payload: { source: { kind: 'upload' } },
+    });
+    expect(res.body).toContain('event: error\ndata: {"error":"disk_full"}');
   });
 
   it('refuses short passwords and bad settings', async () => {

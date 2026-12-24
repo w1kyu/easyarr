@@ -101,3 +101,31 @@ it.each(['before an answer', 'after the headers'])(
     expect(screen.getByRole('button', { name: 'Restore this backup' })).toBeTruthy();
   },
 );
+
+it('says that the disk was the reason, in the step and for the whole restore (D-132)', async () => {
+  const events = [
+    { type: 'start', steps: ['easyarr', 'connections', 'wiring'] },
+    { type: 'step', step: 'connections', state: 'failed', note: 'disk_read_only' },
+    { error: 'restore_stopped' },
+  ];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url === '/api/backup/inspect'
+        ? new Response(JSON.stringify(summary))
+        : new Response(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('')),
+    ),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/restore?file=a.easyarr']}>
+        <RestorePage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore this backup' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/restore stopped before the end/);
+  const row = screen.getByTestId('restore-step-connections');
+  expect(row.textContent).toMatch(/disk can't be written to right now/);
+});

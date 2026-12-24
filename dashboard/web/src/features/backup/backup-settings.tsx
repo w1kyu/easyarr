@@ -276,7 +276,9 @@ function AutomaticBackups({ view }: { view: BackupSettingsView }) {
         <ErrorAlert
           description={t('backup.auto.lastFailed', {
             date: formatDate(view.lastAuto.at, i18n.language),
-            error: view.lastAuto.error ?? '',
+            error: t(`backup.auto.reason.${view.lastAuto.error}`, {
+              defaultValue: view.lastAuto.error ?? '',
+            }),
           })}
         />
       )}
@@ -370,7 +372,13 @@ function FileList({
           </li>
         ))}
       </ul>
-      {remove.isError && <ErrorAlert description={t('backup.files.deleteFailed')} />}
+      {remove.isError && (
+        <ErrorAlert
+          description={t(`backup.error.${errorCode(remove.error)}`, {
+            defaultValue: t('backup.files.deleteFailed'),
+          })}
+        />
+      )}
     </>
   );
 }

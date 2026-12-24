@@ -2,7 +2,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fullDisk } from '../testing/disk.js';
 import { ServarrClient, fieldValue, type ServarrApp } from '../wiring/services/servarr.js';
 import { URL_BASE } from '../wiring/steps.js';
 import { World } from '../wiring/testing/fake-world.js';
@@ -185,6 +186,25 @@ describe('Jellyfin backups', () => {
       ops.restore('jellyfin', Buffer.from('zip'), { keys: { jellyfin: 'k' }, accounts: [] }),
     ).rejects.toThrow('Jellyfin to stop for the restore');
     expect(await fs.readdir(dir)).toEqual([]);
+  });
+
+  it('a disk that gets full leaves no half archive in the shared folder (D-132)', async () => {
+    const { b } = worlds();
+    b.jf.wizardDone = true;
+    b.jf.keys = [{ AccessToken: 'k', AppName: 'EasyArr' }];
+    const ops = realNativeOps({
+      url: (id) => `http://${id}`,
+      jellyfinBackupsDir: dir,
+      fetch: b.fetch,
+      waits: instant,
+    });
+    fullDisk();
+    await expect(
+      ops.restore('jellyfin', Buffer.from('zip'), { keys: { jellyfin: 'k' }, accounts: [] }),
+    ).rejects.toMatchObject({ code: 'ENOSPC' });
+    vi.restoreAllMocks();
+    expect(await fs.readdir(dir)).toEqual([]);
+    expect(b.jf.restores).toBe(0);
   });
 
   it('says so when the shared folder is missing', async () => {

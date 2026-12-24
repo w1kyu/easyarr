@@ -315,8 +315,8 @@ export class JellyfinNative {
     const name = `easyarr-restore-${Date.now()}.zip`;
     const file = path.join(this.hostDir, name);
     await fs.mkdir(this.hostDir, { recursive: true });
-    await fs.writeFile(file, archive, { mode: 0o640 });
     try {
+      await fs.writeFile(file, archive, { mode: 0o640 });
       await this.client.restoreBackup(token, path.posix.join(this.containerDir, name));
       // Jellyfin stops ~0.5 s later, restores while its web server is down, then starts again.
       // Seeing it go down once tells the old process from the restored one.

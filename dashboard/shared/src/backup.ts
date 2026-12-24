@@ -92,6 +92,12 @@ export type RestoreEvent =
       /** Plain error text + the service's validation details (D-054 style). */
       error?: { message: string; details: string[] };
       /** web: backup.restore.note.<code> */
-      note?: 'fallback' | 'vpn_failed' | 'wiring_problems' | 'vpn_skipped';
+      note?:
+        | 'fallback'
+        | 'vpn_failed'
+        | 'wiring_problems'
+        | 'vpn_skipped'
+        | 'disk_full'
+        | 'disk_read_only';
     }
   | { type: 'end'; ok: boolean };

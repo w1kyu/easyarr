@@ -18,6 +18,7 @@ import {
   stateStore,
   type State,
 } from '../state/index.js';
+import { fullDisk } from '../testing/disk.js';
 import type { WiringPlan } from '../wiring/engine.js';
 import { ServiceError } from '../wiring/http.js';
 import { writeBackup } from './format.js';
@@ -86,6 +87,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'easyarr-backup-'));
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(root, { recursive: true, force: true });
 });
 
@@ -350,6 +352,24 @@ describe('creating backups', () => {
       'easyarr-backup-2026-11-01-0400.easyarr',
       'easyarr-backup-2026-11-11-0400.easyarr',
     ]);
+  });
+
+  it('a full disk: one try, a reason the owner sees, and no half file (D-132)', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    const now = new Date('2026-11-09T04:30:00Z');
+    const { svc } = service(a, { now: () => now });
+    expect(await svc.due()).toBe(true);
+    fullDisk();
+    await svc.runAutomatic().catch(() => undefined);
+    // Without a note, the backup of every app started again each minute.
+    expect(await svc.due()).toBe(false);
+    expect(await svc.view()).toMatchObject({ lastAuto: { ok: false, error: 'disk_full' } });
+    expect(await fs.readdir(path.join(a, 'backups'))).toEqual([]);
+    vi.restoreAllMocks();
+    // The next save brings the note to the disk.
+    await svc.saveSettings({ enabled: true, hour: 4, minute: 0, keep: 2, timeZone: 'UTC' });
+    expect((await stateStore(a).load()).value.backups?.lastAuto?.error).toBe('disk_full');
   });
 
   it('refuses file names that could leave the backups folder', async () => {
@@ -638,6 +658,77 @@ describe('restoring', () => {
     expect(state.wiring.ledger.map((e) => e.key)).toEqual(['sonarr.rootfolder']);
     expect(state.wiring.applied).toEqual(['sonarr.hardlinks']);
     expect(native.fixed[0]?.restored).toEqual(['sonarr', 'prowlarr']);
+  });
+
+  it('looks into a backup without writing, so a full disk does not make it "damaged" (D-132)', async () => {
+    const file = await backupFromA();
+    const b = await freshB();
+    await fs.mkdir(path.join(b, 'backups'));
+    const name = 'easyarr-backup-2026-11-01-0400.easyarr';
+    await fs.writeFile(path.join(b, 'backups', name), file);
+    fullDisk();
+    expect(await service(b).svc.inspect({ kind: 'file', name })).toMatchObject({ unlocked: true });
+  });
+
+  it('a disk that is full at the start of a restore changes nothing (D-132)', async () => {
+    const file = await backupFromA();
+    const b = await freshB();
+    const { svc, native } = service(b);
+    await svc.saveUpload(file);
+    const files = () =>
+      Promise.all([stateStore(b).file, secretsStore(b).file].map((f) => fs.readFile(f, 'utf8')));
+    const before = await files();
+    const run = await svc.prepareRestore({ kind: 'upload' }, undefined);
+    fullDisk(/\.state\.json\./);
+    const events: RestoreEvent[] = [];
+    await expect(run((e) => events.push(e))).rejects.toMatchObject({ code: 'ENOSPC' });
+    expect(events.at(-1)).toEqual({ type: 'step', step: 'easyarr', state: 'failed' });
+    expect(await files()).toEqual(before);
+    expect(native.restored).toEqual([]);
+  });
+
+  it('stops when it cannot note which apps must be set up again (D-132)', async () => {
+    const file = await backupFromA();
+    const { svc, native, wiring } = service(await freshB());
+    native.failRestore.add('jellyfin');
+    const restore = native.restore.bind(native);
+    native.restore = async (...args) => {
+      if (args[0] === 'jellyfin') fullDisk();
+      return restore(...args);
+    };
+    await svc.saveUpload(file);
+    const run = await svc.prepareRestore({ kind: 'upload' }, undefined);
+    expect(await apiCode(run(() => undefined))).toBe('restore_stopped');
+    expect(wiring.plans).toEqual([]);
+  });
+
+  it('a backup of the same install brings back a key that was lost here (D-132)', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    const store = secretsStore(a);
+    const { value } = await store.load();
+    const keys = { gluetun: '9'.repeat(32), sonarr: 'old', 'cleanuparr-password': 'random' };
+    await store.save({ ...value, apiKeys: keys });
+    const file = (await service(a).svc.create('manual')).data;
+    const now = { gluetun: keys.gluetun, sonarr: 'new' };
+    const restoreIn = async (dir: string) => {
+      const { svc } = service(dir);
+      await svc.saveUpload(file);
+      await (
+        await svc.prepareRestore({ kind: 'upload' }, undefined)
+      )(() => undefined);
+    };
+    // v0.1.0 made up a new password after the loss, which Cleanuparr refuses.
+    for (const lost of [now, { ...now, 'cleanuparr-password': 'made-up' }]) {
+      await store.save({ ...value, apiKeys: lost });
+      await restoreIn(a);
+      const { apiKeys } = (await store.load()).value;
+      expect(apiKeys).toEqual({ ...now, 'cleanuparr-password': 'random' });
+    }
+    // Another install: its Cleanuparr has another password.
+    const b = await freshB();
+    await restoreIn(b);
+    expect((await secretsStore(b).load()).value.apiKeys).toEqual(keysB);
   });
 
   it('refuses a backup from a newer EasyArr, and a restore while the wiring runs', async () => {

@@ -1,6 +1,4 @@
 import { promises as fs } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import {
   APP_NAME,
@@ -20,13 +18,14 @@ import {
   type VpnConfigInput,
 } from '@easyarr/shared';
 import type { Logger } from 'pino';
-import { writeFileAtomic } from '../fs-util.js';
+import { diskProblem, writeFileAtomic } from '../fs-util.js';
 import { ApiError } from '../http-errors.js';
 import { registerSecrets } from '../logger.js';
 import { secretValues, usedServices } from '../status/service.js';
 import { BusyError, type GateTicket } from '../state/activity.js';
 import type { Mutex } from '../state/mutex.js';
 import {
+  saveTogether,
   secretsStore,
   stateStore,
   type Secrets,
@@ -137,6 +136,11 @@ const errorView = (err: unknown) => ({
  */
 export class BackupService {
   private timer: { cancel: () => void } | undefined;
+  /**
+   * The last automatic backup when state.json could not take the note (disk full or read-only).
+   * Without it, the whole backup started again every minute (D-132).
+   */
+  private unsavedAuto: NonNullable<State['backups']>['lastAuto'] = null;
 
   constructor(private readonly opts: BackupServiceOptions) {}
 
@@ -153,7 +157,8 @@ export class BackupService {
   private settingsFrom(
     state: State,
   ): BackupSettings & { lastAuto: NonNullable<State['backups']>['lastAuto'] } {
-    return state.backups ?? { ...BACKUP_DEFAULTS, timeZone: 'UTC', lastAuto: null };
+    const s = state.backups ?? { ...BACKUP_DEFAULTS, timeZone: 'UTC', lastAuto: null };
+    return this.unsavedAuto ? { ...s, lastAuto: this.unsavedAuto } : s;
   }
 
   async view(): Promise<BackupSettingsView> {
@@ -176,8 +181,9 @@ export class BackupService {
     await this.opts.lock.run(async () => {
       const store = stateStore(this.opts.stateDir);
       const { value: state } = await store.load();
-      const lastAuto = state.backups?.lastAuto ?? null;
+      const { lastAuto } = this.settingsFrom(state);
       await store.save({ ...state, backups: { ...input, lastAuto } });
+      this.unsavedAuto = null;
     });
     await this.prune();
     return this.view();
@@ -334,8 +340,9 @@ export class BackupService {
       result = { ok: true, error: null };
     } catch (err) {
       this.opts.log?.error({ err: errorText(err) }, 'automatic backup failed');
-      result = { ok: false, error: errorText(err).slice(0, 300) };
+      result = { ok: false, error: diskProblem(err) ?? errorText(err).slice(0, 300) };
     }
+    this.unsavedAuto = { at: at.toISOString(), day, ...result };
     await this.opts.lock.run(async () => {
       const store = stateStore(this.opts.stateDir);
       const { value: st } = await store.load();
@@ -348,9 +355,10 @@ export class BackupService {
           minute: cur.minute,
           keep: cur.keep,
           timeZone: cur.timeZone,
-          lastAuto: { at: at.toISOString(), day, ...result },
+          lastAuto: cur.lastAuto,
         },
       });
+      this.unsavedAuto = null;
     });
   }
 
@@ -406,7 +414,10 @@ export class BackupService {
     this.refuseWhileBusy();
     const manifest = this.manifestOf(data);
     const file = this.uploadPath();
-    await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+    // Not `recursive`: on a read-only disk Node then reports ENOENT instead of EROFS.
+    await fs.mkdir(path.dirname(file), { mode: 0o700 }).catch((err: NodeJS.ErrnoException) => {
+      if (err.code !== 'EEXIST') throw err;
+    });
     await writeFileAtomic(file, data);
     // Nothing to unlock without a password: show what's inside right away.
     return manifest.encrypted ? this.summaryFrom(manifest, null) : this.inspect({ kind: 'upload' });
@@ -457,18 +468,13 @@ export class BackupService {
       }
       if (typeof v === 'number' && v > current) throw new ApiError(400, 'newer_format');
     }
-    const tmp = await mkdtemp(path.join(os.tmpdir(), 'easyarr-restore-'));
     try {
-      await fs.writeFile(path.join(tmp, 'state.json'), stateRaw, { mode: 0o600 });
-      await fs.writeFile(path.join(tmp, 'secrets.json'), secretsRaw, { mode: 0o600 });
-      const state = (await stateStore(tmp, { notify: false }).load()).value;
-      const secrets = (await secretsStore(tmp, { notify: false }).load()).value;
+      const { stateDir } = this.opts;
+      const state = stateStore(stateDir).parse(stateRaw.toString('utf8')).value;
+      const secrets = secretsStore(stateDir).parse(secretsRaw.toString('utf8')).value;
       return { manifest: opened.manifest, files: opened.files, state, secrets };
-    } catch (err) {
-      if (err instanceof ApiError) throw err;
+    } catch {
       throw new ApiError(400, 'corrupted');
-    } finally {
-      await rm(tmp, { recursive: true, force: true });
     }
   }
 
@@ -530,7 +536,8 @@ export class BackupService {
     let ok = true;
     const step = (s: RestoreStepId, state: 'running' | 'done' | 'skipped') =>
       emit({ type: 'step', step: s, state });
-    const fail = (s: RestoreStepId, err: unknown, note?: 'fallback') => {
+    const fail = (s: RestoreStepId, err: unknown, fallback?: 'fallback') => {
+      const note = fallback ?? diskProblem(err);
       ok = false;
       log?.warn({ step: s, err: errorText(err) }, 'restore step failed');
       emit({
@@ -573,7 +580,21 @@ export class BackupService {
         lastRun: null,
       },
     });
-    const secrets: Secrets = { ...backup.secrets, apiKeys: current.apiKeys };
+    // Gluetun's key never changes, so it tells whose backup this is (D-120). One of this install can
+    // hold a key that was lost here. Cleanuparr's password is random and never changes, so the older one
+    // is right: v0.1.0 made up a new one after a loss, which Cleanuparr refuses (D-132).
+    const { gluetun } = current.apiKeys;
+    const own = gluetun !== undefined && backup.secrets.apiKeys['gluetun'] === gluetun;
+    const kept = own ? backup.secrets.apiKeys : {};
+    const password = kept['cleanuparr-password'] ?? current.apiKeys['cleanuparr-password'];
+    const secrets: Secrets = {
+      ...backup.secrets,
+      apiKeys: {
+        ...kept,
+        ...current.apiKeys,
+        ...(password && { 'cleanuparr-password': password }),
+      },
+    };
     try {
       registerSecrets(secretValues(secrets));
       // The install time and the automatic-backup schedule belong to this device, not the file (the
@@ -588,23 +609,25 @@ export class BackupService {
         ok: true,
         error: null,
       };
-      await this.opts.lock.run(async () => {
-        await secretsFile.save(secrets);
-        await stateFile.save(
-          prune({
-            ...backup.state,
-            createdAt: currentState.createdAt,
-            backups: { ...schedule, lastAuto },
-            // Seerr isn't in the backup: its requests, and so their retries, are this device's.
-            requestRetries: currentState.requestRetries ?? [],
-          }),
-        );
-      });
+      await this.opts.lock.run(() =>
+        saveTogether(
+          secretsFile.change(secrets),
+          stateFile.change(
+            prune({
+              ...backup.state,
+              createdAt: currentState.createdAt,
+              backups: { ...schedule, lastAuto },
+              // Seerr isn't in the backup: its requests, and so their retries, are this device's.
+              requestRetries: currentState.requestRetries ?? [],
+            }),
+          ),
+        ),
+      );
       step('easyarr', 'done');
     } catch (err) {
-      fail('easyarr', err);
-      emit({ type: 'end', ok: false });
-      return { ok: false };
+      // Nothing has changed yet: the page says why, not "the restore finished with problems".
+      emit({ type: 'step', step: 'easyarr', state: 'failed' });
+      throw err;
     }
 
     // 2. The services' own backups. A failure falls back to state replay for that service.
@@ -631,10 +654,16 @@ export class BackupService {
     }
     if (restoredNative.size !== native.length) {
       // Forget the ledger of services that fell back, so the wiring sets them up again.
-      await this.opts.lock.run(async () => {
-        const { value: st } = await stateFile.load();
-        await stateFile.save(prune(st));
-      });
+      try {
+        await this.opts.lock.run(async () => {
+          const { value: st } = await stateFile.load();
+          await stateFile.save(prune(st));
+        });
+      } catch (err) {
+        // The wiring would now leave out what those services lost ("deleted by you").
+        log?.error({ err: errorText(err) }, 'restore stopped half way');
+        throw new ApiError(409, 'restore_stopped');
+      }
     }
 
     // 3. VPN: write the settings for the VPN container again and test the connection. Before the
