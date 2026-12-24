@@ -459,6 +459,19 @@ describe('VPN test + wizard step 5', () => {
       code: 'homeIpVisible',
       homeIpHidden: false,
     });
+    // The VPN goes down and a test sees nothing: that does not take back the leak (D-147).
+    await writeWrapperStatus('crashed', nowMs);
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({
+      ok: false,
+      code: 'unknown',
+      homeIpHidden: false,
+    });
+    expect((await get(app, '/api/vpn/config')).config.lastTest.homeIpHidden).toBe(false);
+    // A test that passes does.
+    await writeWrapperStatus('running', nowMs);
+    home = '84.1.2.3';
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({ ok: true });
+    expect((await get(app, '/api/vpn/config')).config.lastTest.homeIpHidden).toBe(true);
   });
 
   it('home IP unknown → still ok, marked as not checked', async () => {

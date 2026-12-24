@@ -359,7 +359,8 @@ export class VpnService {
         code: status.problem?.code ?? 'unreachable',
         publicIp: null,
         country: null,
-        homeIpHidden: null,
+        // Nothing seen without a connection: a leak found before still counts (D-147).
+        homeIpHidden: state.vpn.lastTest?.homeIpHidden === false ? false : null,
         portForwarding: status.portForwarding,
         problemLine: status.problem?.line ?? null,
       };

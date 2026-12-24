@@ -69,13 +69,16 @@ export function realNativeOps(opts: RealNativeOpsOptions): NativeOps {
       // before the restore was in the replaced database, so sign in again. Best effort: the
       // restore itself worked, and a failure here must not turn it into a fallback.
       try {
+        await jellyfinNative().freshProcess(await jellyfinToken(ctx));
+      } catch {
+        // Old library options stay until the next restart of the app.
+      }
+      try {
         const j = jellyfin();
         const token = await jellyfinToken(ctx);
-        await jellyfinNative().freshProcess(token);
         for (const lib of await j.libraries(token)) await j.refreshMissingImages(token, lib.ItemId);
       } catch {
         // Posters stay blank; "Refresh metadata" on a library in Jellyfin fixes them by hand.
-        // Old library options stay until the next restart of the app.
       }
     },
     async fixConnections(restored, keys) {

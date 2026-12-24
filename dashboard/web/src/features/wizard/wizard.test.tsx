@@ -788,11 +788,20 @@ describe('setup wizard', () => {
     };
     server.db.answers.vpn = { mode: 'skipped' };
     renderAt('/setup/vpn');
+    await screen.findByTestId('vpn-skip-note');
     fireEvent.click(await screen.findByRole('button', { name: /Skip for now/ }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('EasyArr does not block downloads in this case');
     expect(dialog.textContent).not.toContain('Nothing leaks');
     expect(screen.getByTestId('vpn-skip-note').textContent).not.toContain('switched off');
+    // The saved VPN still runs while another provider is only picked.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Set up a VPN now' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Other provider' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Mullvad/ }));
+    await screen.findByRole('heading', { name: /Mullvad/ });
+    expect(screen.getByTestId('vpn-skip-note').textContent).toContain(
+      'EasyArr does not block downloads in this case',
+    );
     cleanup();
 
     server.db.wiringEvents = [{ type: 'end', ok: true, changes: 0 }];
