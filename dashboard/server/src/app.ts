@@ -329,6 +329,7 @@ export async function buildApp({
   await app.register(wiringRoutes, {
     engine,
     stateDir: config.stateDir,
+    lock: svc.lock,
     collectSystemInfo: systemInfo,
   });
   await app.register(vpnRoutes, { vpn: svc.vpn, portSync: svc.portSync });

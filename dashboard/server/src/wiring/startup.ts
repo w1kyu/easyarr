@@ -3,11 +3,13 @@ import type { Logger } from 'pino';
 import { BusyError } from '../state/activity.js';
 import { stateStore } from '../state/index.js';
 import type { WiringEngine } from './engine.js';
-import { planFromState } from './routes.js';
+import type { Mutex } from '../state/mutex.js';
+import { onlyFinishLeft, runSavedAnswers } from './routes.js';
 
 export interface StartupWiringOptions {
   engine: Pick<WiringEngine, 'run' | 'gate'>;
   stateDir: string;
+  lock: Mutex;
   collectSystemInfo: () => Promise<SystemInfo>;
   log?: Logger;
   /**
@@ -48,15 +50,18 @@ export function startupWiring(opts: StartupWiringOptions): { start: () => void; 
     if (stopped) return;
     try {
       const { value: state } = await stateStore(opts.stateDir).load();
-      // Before the setup is done, the Finish step owns the wiring.
-      if (!state.wizard.completedSteps.includes('finish')) return;
+      // Before the setup is done, the Finish step owns the wiring. But a run that a restart stopped
+      // half way goes on by itself (D-135).
+      const { lastRun, ledger, applied } = state.wiring;
+      const started = lastRun !== null || ledger.length > 0 || applied.length > 0;
+      const finished = state.wizard.completedSteps.includes('finish');
+      if (!finished && !(started && onlyFinishLeft(state))) return;
       // A wiring run, a backup or a restore is busy (D-098): try again later.
       if (opts.engine.gate.current !== null) {
         schedule(attempt + 1);
         return;
       }
-      const plan = planFromState(state, await opts.collectSystemInfo());
-      const result = await opts.engine.run('startup', plan);
+      const result = await runSavedAnswers(opts, 'startup');
       opts.log?.info({ attempt: attempt + 1, ...result }, 'startup wiring finished');
       if (!result.ok) schedule(attempt + 1);
     } catch (err) {

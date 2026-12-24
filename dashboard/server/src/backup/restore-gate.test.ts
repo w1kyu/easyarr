@@ -11,6 +11,7 @@ import { currentKnown } from '../support/known.js';
 import { defaultSecrets, defaultState, secretsStore, stateStore } from '../state/index.js';
 import { UPLOAD_HEADER, UPLOAD_PATH } from './routes.js';
 import type { WiringEngine } from '../wiring/engine.js';
+import { Mutex } from '../state/mutex.js';
 import { startupWiring } from '../wiring/startup.js';
 import { BackupService, type NativeOps } from './service.js';
 
@@ -164,6 +165,7 @@ describe('wiring during a restore (D-098)', () => {
     const startup = startupWiring({
       engine: wiring,
       stateDir: path.join(dir, 'state'),
+      lock: new Mutex(),
       collectSystemInfo: async () => system,
       delaysMs: [0, 60_000],
       setTimer: (fn) => {

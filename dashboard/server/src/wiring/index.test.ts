@@ -1,12 +1,13 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { SystemInfo } from '@easyarr/shared';
+import { DEFAULT_LIBRARY_ANSWERS, type SystemInfo } from '@easyarr/shared';
 import Fastify from 'fastify';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
 import { defaultState, stateStore, type LedgerEntry } from '../state/index.js';
 import { Mutex } from '../state/mutex.js';
+import { WiringEngine } from './engine.js';
 import { gpuVendor } from './index.js';
 import { StateLedgerStore } from './ledger.js';
 import { wiringRoutes, type WiringRoutesOptions } from './routes.js';
@@ -71,6 +72,7 @@ describe('/api/wiring', () => {
     await wiringRoutes(app, {
       engine: { gate, run } as unknown as WiringRoutesOptions['engine'],
       stateDir: dir,
+      lock: new Mutex(),
       collectSystemInfo: async () => system,
     });
     await stateStore(dir).save({
@@ -80,6 +82,83 @@ describe('/api/wiring', () => {
     });
     const res = await app.inject({ method: 'POST', url: '/api/wiring/run', payload: {} });
     expect(res.body).toContain(`{"error":"${error}"}`);
+  });
+});
+
+describe('the end of a setup (D-135)', () => {
+  /** All questions are answered; the one step of the wiring waits for the test. */
+  async function readyToFinish() {
+    const lock = new Mutex();
+    const used: string[] = [];
+    const waiting: (() => void)[] = [];
+    const engine = new WiringEngine({
+      store: new StateLedgerStore(dir, lock),
+      health: {},
+      steps: [
+        {
+          id: 's',
+          service: 'sonarr',
+          needs: [],
+          enabled: () => true,
+          run: async (ctx) => {
+            used.push(ctx.plan.quality);
+            await new Promise<void>((r) => waiting.push(r));
+          },
+        },
+      ],
+    });
+    const app = Fastify();
+    await wiringRoutes(app, { engine, stateDir: dir, lock, collectSystemInfo: async () => system });
+    const answer = (quality: string) =>
+      lock.run(async () => {
+        const { value } = await stateStore(dir).load();
+        const library = { ...DEFAULT_LIBRARY_ANSWERS, quality };
+        const answers = { ...value.wizard.answers, library };
+        await stateStore(dir).save({ ...value, wizard: { ...value.wizard, answers } });
+      });
+    await stateStore(dir).save({
+      ...defaultState(),
+      account: { username: 'owner', passwordHash: 'x', updatedAt: '2026-12-22T00:00:00.000Z' },
+      wizard: {
+        completedSteps: ['welcome', 'system', 'account', 'download', 'vpn', 'indexers', 'library'],
+        answers: { download: { method: 'torrents' }, library: DEFAULT_LIBRARY_ANSWERS },
+      },
+    });
+    const start = () => app.inject({ method: 'POST', url: '/api/wiring/run', payload: {} });
+    const step = async (n: number) => {
+      await vi.waitFor(() => expect(waiting).toHaveLength(n), { timeout: 5000 });
+      waiting[n - 1]?.();
+    };
+    const wizard = async () => (await stateStore(dir).load()).value.wizard;
+    return { start, step, answer, used, waiting, wizard };
+  }
+
+  it('a run that worked finishes the setup, also when nobody looks at the page', async () => {
+    const { start, step, wizard } = await readyToFinish();
+    const run = start();
+    await step(1);
+    await run;
+    expect((await wizard()).completedSteps).toContain('finish');
+    expect((await wizard()).answers['finish']).toEqual({ result: 'ok' });
+  });
+
+  it('other browsers wait for the run of the first one, and their answers are used too', async () => {
+    const { start, step, answer, used, waiting, wizard } = await readyToFinish();
+    const first = start();
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    await answer('small');
+    const second = start();
+    const third = start();
+    await step(1);
+    expect((await first).body).toContain('"type":"end","ok":true');
+    // The first run did not know the new answer.
+    expect((await wizard()).completedSteps).not.toContain('finish');
+    await step(2);
+    expect((await second).body).toContain('"type":"end","ok":true');
+    await step(3);
+    expect((await third).body).toContain('"type":"end","ok":true');
+    expect(used).toEqual(['balanced', 'small', 'small']);
+    expect((await wizard()).completedSteps).toContain('finish');
   });
 });
 

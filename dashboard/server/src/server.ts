@@ -56,6 +56,7 @@ export async function startServer(config: ServeConfig): Promise<void> {
       ? startupWiring({
           engine: services.wiring,
           stateDir: config.stateDir,
+          lock: services.lock,
           collectSystemInfo: () => collectSystemInfo({ dataDir: config.dataDir }),
           log,
         })

@@ -5,6 +5,7 @@ import type { SystemInfo } from '@easyarr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ActivityGate } from '../state/activity.js';
 import { defaultState, stateStore, type State } from '../state/index.js';
+import { Mutex } from '../state/mutex.js';
 import type { WiringMode, WiringPlan } from './engine.js';
 import { startupWiring } from './startup.js';
 
@@ -63,12 +64,19 @@ function fakeEngine(results: boolean[]) {
   };
 }
 
+const options = (engine: ReturnType<typeof fakeEngine>) => ({
+  engine,
+  stateDir: dir,
+  lock: new Mutex(),
+  collectSystemInfo: system,
+});
+
 describe('startupWiring', () => {
   it('runs the wiring silently in startup mode once the setup is finished', async () => {
     await writeState(true);
     const timers = manualTimers();
     const engine = fakeEngine([true]);
-    startupWiring({ engine, stateDir: dir, collectSystemInfo: system, ...timers }).start();
+    startupWiring({ ...options(engine), ...timers }).start();
     expect(await timers.fire()).toBe(30_000);
     expect(engine.runs).toHaveLength(1);
     expect(engine.runs[0]?.mode).toBe('startup');
@@ -80,10 +88,43 @@ describe('startupWiring', () => {
     await writeState(false);
     const timers = manualTimers();
     const engine = fakeEngine([]);
-    startupWiring({ engine, stateDir: dir, collectSystemInfo: system, ...timers }).start();
+    startupWiring({ ...options(engine), ...timers }).start();
     await timers.fire();
     expect(engine.runs).toHaveLength(0);
     expect(timers.pending).toHaveLength(0);
+  });
+
+  it('finishes a change that a restart interrupted (D-135)', async () => {
+    await writeState(true);
+    const { value } = await stateStore(dir).load();
+    const steps = ['welcome', 'system', 'account', 'download', 'vpn', 'indexers', 'library'];
+    await stateStore(dir).save({
+      ...value,
+      wizard: { ...value.wizard, completedSteps: steps },
+      wiring: { ...value.wiring, applied: ['sonarr.hardlinks'] },
+    });
+    const timers = manualTimers();
+    const engine = fakeEngine([false, true]);
+    startupWiring({ ...options(engine), ...timers }).start();
+    const finished = async () =>
+      (await stateStore(dir).load()).value.wizard.completedSteps.includes('finish');
+    await timers.fire();
+    expect(engine.runs).toHaveLength(1);
+    expect(await finished()).toBe(false); // the run had problems
+    await timers.fire();
+    expect(await finished()).toBe(true);
+  });
+
+  it('does not start a first setup that the user has not started', async () => {
+    await writeState(true);
+    const { value } = await stateStore(dir).load();
+    const steps = ['welcome', 'system', 'account', 'download', 'vpn', 'indexers', 'library'];
+    await stateStore(dir).save({ ...value, wizard: { ...value.wizard, completedSteps: steps } });
+    const timers = manualTimers();
+    const engine = fakeEngine([]);
+    startupWiring({ ...options(engine), ...timers }).start();
+    await timers.fire();
+    expect(engine.runs).toHaveLength(0);
   });
 
   it('retries a failed run later, then gives up', async () => {
@@ -91,9 +132,7 @@ describe('startupWiring', () => {
     const timers = manualTimers();
     const engine = fakeEngine([false, false, false]);
     startupWiring({
-      engine,
-      stateDir: dir,
-      collectSystemInfo: system,
+      ...options(engine),
       delaysMs: [1, 2, 3],
       ...timers,
     }).start();
@@ -110,7 +149,7 @@ describe('startupWiring', () => {
       const engine = fakeEngine([true]);
       let release!: () => void;
       const busy = engine.gate.run(activity, () => new Promise<void>((r) => (release = r)));
-      startupWiring({ engine, stateDir: dir, collectSystemInfo: system, ...timers }).start();
+      startupWiring({ ...options(engine), ...timers }).start();
       await timers.fire();
       expect(engine.runs).toHaveLength(0);
       release();
@@ -124,7 +163,7 @@ describe('startupWiring', () => {
     await writeState(true);
     const timers = manualTimers();
     const engine = fakeEngine([]);
-    const s = startupWiring({ engine, stateDir: dir, collectSystemInfo: system, ...timers });
+    const s = startupWiring({ ...options(engine), ...timers });
     s.start();
     s.stop();
     expect(timers.pending).toHaveLength(0);

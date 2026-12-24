@@ -1,11 +1,19 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { isDeepStrictEqual } from 'node:util';
 import type { SystemInfo } from '@easyarr/shared';
-import { DEFAULT_LIBRARY_ANSWERS, languageCountry, parseWizardAnswers } from '@easyarr/shared';
+import {
+  DEFAULT_LIBRARY_ANSWERS,
+  languageCountry,
+  nextWizardStep,
+  parseWizardAnswers,
+} from '@easyarr/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { diskProblem } from '../fs-util.js';
 import { ApiError, useApiErrorHandler } from '../http-errors.js';
 import { BusyError } from '../state/activity.js';
 import { stateStore, type State } from '../state/index.js';
+import type { Mutex } from '../state/mutex.js';
 import type { WiringEngine, WiringEvent, WiringMode, WiringPlan } from './engine.js';
 
 /**
@@ -36,7 +44,44 @@ export function planFromState(state: State, system: Pick<SystemInfo, 'gpu'>): Wi
 export interface WiringRoutesOptions {
   engine: WiringEngine;
   stateDir: string;
+  lock: Mutex;
   collectSystemInfo: () => Promise<SystemInfo>;
+}
+
+/**
+ * Runs the wiring with the saved answers. If everything worked, the setup is finished, also when the
+ * browser is gone (D-135). Not when an answer changed meanwhile: this run did not use it.
+ */
+export async function runSavedAnswers(
+  opts: Omit<WiringRoutesOptions, 'engine'> & { engine: Pick<WiringEngine, 'run'> },
+  mode: WiringMode,
+  emit?: (e: WiringEvent) => void,
+): Promise<{ ok: boolean; changes: number }> {
+  const store = stateStore(opts.stateDir);
+  const { value: before } = await store.load();
+  const plan = planFromState(before, await opts.collectSystemInfo());
+  const result = await opts.engine.run(mode, plan, emit);
+  if (!result.ok) return result;
+  await opts.lock.run(async () => {
+    const { value: state } = await store.load();
+    if (!onlyFinishLeft(state) || !isDeepStrictEqual(state.wizard.answers, before.wizard.answers)) {
+      return;
+    }
+    await store.save({
+      ...state,
+      recovered: undefined,
+      wizard: {
+        completedSteps: [...state.wizard.completedSteps, 'finish'],
+        answers: { ...state.wizard.answers, finish: { result: 'ok' } },
+      },
+    });
+  });
+  return result;
+}
+
+/** Every question is answered, but the wiring has not used the answers yet. */
+export function onlyFinishLeft({ wizard }: State): boolean {
+  return nextWizardStep(parseWizardAnswers(wizard.answers), wizard.completedSteps) === 'finish';
 }
 
 const runBodySchema = z.object({ mode: z.enum(['run', 'repair']).optional() }).default({});
@@ -64,6 +109,17 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
     };
   });
 
+  /** False: another waiting browser was faster. */
+  const runUnlessTaken = async (mode: WiringMode, send: (e: WiringEvent) => void) => {
+    try {
+      await runSavedAnswers(opts, mode, send);
+      return true;
+    } catch (err) {
+      if (err instanceof BusyError && err.activity === 'wiring') return false;
+      throw err;
+    }
+  };
+
   const stream = async (request: FastifyRequest, reply: FastifyReply, fixedMode?: WiringMode) => {
     const body = runBodySchema.safeParse(request.body ?? {});
     if (!body.success) throw new ApiError(400, 'invalid');
@@ -71,9 +127,9 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
     // One gate for wiring, backup and restore (D-098): "restore_running" while a restore runs.
     // Checked first: a restore rewrites state.json, so the plan read now could be half-restored.
     const busy = opts.engine.gate.current;
-    if (busy) throw new ApiError(409, `${busy}_running`);
-    const { value: state } = await stateStore(opts.stateDir).load();
-    const plan = planFromState(state, await opts.collectSystemInfo());
+    if (busy && busy !== 'wiring') throw new ApiError(409, `${busy}_running`);
+    // Refused as a plain 409, before the stream starts.
+    planFromState((await stateStore(opts.stateDir).load()).value, await opts.collectSystemInfo());
 
     reply.hijack();
     const res = reply.raw;
@@ -93,7 +149,11 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
     }, 15_000);
     try {
       // The run continues if the browser goes away; the result lands in state.json.
-      await opts.engine.run(mode, plan, send);
+      // Another browser or the start of EasyArr runs it: wait, then run with this browser's answers too.
+      for (let done = false; !done && !res.destroyed;) {
+        done = opts.engine.gate.current !== 'wiring' && (await runUnlessTaken(mode, send));
+        if (!done) await sleep(500);
+      }
     } catch (err) {
       if (err instanceof BusyError) {
         if (!res.writableEnded) {
