@@ -82,11 +82,13 @@ export function useSaveErrorText() {
       ? t(err.code === 'signed_out' ? 'wizard.error.signedOut' : 'wizard.error.network')
       : err instanceof ApiError && err.code === 'previous_steps_incomplete'
         ? t('wizard.error.previousSteps')
-        : err instanceof ApiError && err.code === 'disk_full'
-          ? t('wizard.error.diskFull')
-          : err instanceof ApiError && err.code === 'disk_read_only'
-            ? t('wizard.error.diskReadOnly')
-            : t('wizard.error.saveFailed');
+        : err instanceof ApiError && err.code === 'answers_changed'
+          ? t('wizard.error.answersChanged')
+          : err instanceof ApiError && err.code === 'disk_full'
+            ? t('wizard.error.diskFull')
+            : err instanceof ApiError && err.code === 'disk_read_only'
+              ? t('wizard.error.diskReadOnly')
+              : t('wizard.error.saveFailed');
 }
 
 /** Props every step form gets. Steps are plain forms so Settings can reuse them later (SPEC §12). */

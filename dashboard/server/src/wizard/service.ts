@@ -31,11 +31,12 @@ import {
   type State,
 } from '../state/index.js';
 import type { Mutex } from '../state/mutex.js';
+import { answersUsed } from '../wiring/routes.js';
 
 export class WizardError extends ApiError {
   constructor(
     status: 400 | 404 | 409,
-    code: 'invalid' | 'unknown_step' | 'previous_steps_incomplete',
+    code: 'invalid' | 'unknown_step' | 'previous_steps_incomplete' | 'answers_changed',
     issues: Issue[] = [],
   ) {
     super(status, code, issues);
@@ -173,6 +174,9 @@ export class WizardService {
             throw new WizardError(400, 'invalid', [
               { path: 'result', message: 'wizard.error.wiringNotDone' },
             ]);
+          }
+          if (parsed.result === 'ok' && !answersUsed(state)) {
+            throw new WizardError(409, 'answers_changed');
           }
           stepAnswers = parsed;
           break;

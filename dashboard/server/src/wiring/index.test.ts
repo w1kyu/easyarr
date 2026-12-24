@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
 import { defaultState, stateStore, type LedgerEntry } from '../state/index.js';
 import { Mutex } from '../state/mutex.js';
+import { WizardService } from '../wizard/service.js';
 import { WiringEngine } from './engine.js';
 import { gpuVendor } from './index.js';
 import { StateLedgerStore } from './ledger.js';
@@ -85,54 +86,58 @@ describe('/api/wiring', () => {
   });
 });
 
-describe('the end of a setup (D-135)', () => {
-  /** All questions are answered; the one step of the wiring waits for the test. */
-  async function readyToFinish() {
-    const lock = new Mutex();
-    const used: string[] = [];
-    const waiting: (() => void)[] = [];
-    const engine = new WiringEngine({
-      store: new StateLedgerStore(dir, lock),
-      health: {},
-      steps: [
-        {
-          id: 's',
-          service: 'sonarr',
-          needs: [],
-          enabled: () => true,
-          run: async (ctx) => {
-            used.push(ctx.plan.quality);
-            await new Promise<void>((r) => waiting.push(r));
-          },
+/** All questions are answered; the one step of the wiring waits for the test. */
+async function readyToFinish() {
+  const lock = new Mutex();
+  const used: string[] = [];
+  const waiting: (() => void)[] = [];
+  const engine = new WiringEngine({
+    store: new StateLedgerStore(dir, lock),
+    health: {},
+    steps: [
+      {
+        id: 's',
+        service: 'sonarr',
+        needs: [],
+        enabled: () => true,
+        run: async (ctx) => {
+          used.push(ctx.plan.quality);
+          await new Promise<void>((r) => waiting.push(r));
         },
-      ],
-    });
-    const app = Fastify();
-    await wiringRoutes(app, { engine, stateDir: dir, lock, collectSystemInfo: async () => system });
-    const answer = (quality: string) =>
-      lock.run(async () => {
-        const { value } = await stateStore(dir).load();
-        const library = { ...DEFAULT_LIBRARY_ANSWERS, quality };
-        const answers = { ...value.wizard.answers, library };
-        await stateStore(dir).save({ ...value, wizard: { ...value.wizard, answers } });
-      });
-    await stateStore(dir).save({
-      ...defaultState(),
-      account: { username: 'owner', passwordHash: 'x', updatedAt: '2026-12-22T00:00:00.000Z' },
-      wizard: {
-        completedSteps: ['welcome', 'system', 'account', 'download', 'vpn', 'indexers', 'library'],
-        answers: { download: { method: 'torrents' }, library: DEFAULT_LIBRARY_ANSWERS },
       },
+    ],
+  });
+  const app = Fastify();
+  await wiringRoutes(app, { engine, stateDir: dir, lock, collectSystemInfo: async () => system });
+  const answer = (quality: string) =>
+    lock.run(async () => {
+      const { value } = await stateStore(dir).load();
+      const library = { ...DEFAULT_LIBRARY_ANSWERS, quality };
+      const answers = { ...value.wizard.answers, library };
+      await stateStore(dir).save({ ...value, wizard: { ...value.wizard, answers } });
     });
-    const start = () => app.inject({ method: 'POST', url: '/api/wiring/run', payload: {} });
-    const step = async (n: number) => {
-      await vi.waitFor(() => expect(waiting).toHaveLength(n), { timeout: 5000 });
-      waiting[n - 1]?.();
-    };
-    const wizard = async () => (await stateStore(dir).load()).value.wizard;
-    return { start, step, answer, used, waiting, wizard };
-  }
+  await stateStore(dir).save({
+    ...defaultState(),
+    account: { username: 'owner', passwordHash: 'x', updatedAt: '2026-12-22T00:00:00.000Z' },
+    wizard: {
+      completedSteps: ['welcome', 'system', 'account', 'download', 'vpn', 'indexers', 'library'],
+      answers: { download: { method: 'torrents' }, library: DEFAULT_LIBRARY_ANSWERS },
+    },
+  });
+  const start = () => app.inject({ method: 'POST', url: '/api/wiring/run', payload: {} });
+  const step = async (n: number) => {
+    await vi.waitFor(() => expect(waiting).toHaveLength(n), { timeout: 5000 });
+    waiting[n - 1]?.();
+  };
+  const wizard = async () => (await stateStore(dir).load()).value.wizard;
+  const finish = () =>
+    new WizardService(dir, () => Promise.reject(new Error('not used')), lock).saveStep('finish', {
+      result: 'ok',
+    });
+  return { app, engine, start, step, answer, used, waiting, wizard, finish };
+}
 
+describe('the end of a setup (D-135)', () => {
   it('a run that worked finishes the setup, also when nobody looks at the page', async () => {
     const { start, step, wizard } = await readyToFinish();
     const run = start();
@@ -162,6 +167,47 @@ describe('the end of a setup (D-135)', () => {
     expect(used).toEqual(['balanced', 'small', 'small']);
     expect((await wizard()).completedSteps).toContain('finish');
   }, 20_000);
+});
+
+describe('an answer that changes during a run (D-144)', () => {
+  it('reaches the apps although the browsers that wait are closed, and only once', async () => {
+    const { app, engine, start, step, answer, used, waiting, wizard } = await readyToFinish();
+    const url = await app.listen({ port: 0, host: '127.0.0.1' });
+    try {
+      const first = start();
+      await vi.waitFor(() => expect(waiting).toHaveLength(1));
+      await answer('small');
+      const tab = new AbortController();
+      const press = () => fetch(`${url}/api/wiring/run`, { method: 'POST', signal: tab.signal });
+      await Promise.all([press(), press()]);
+      tab.abort();
+      const open = () => new Promise((r) => app.server.getConnections((_err, count) => r(count)));
+      await vi.waitFor(async () => expect(await open()).toBe(0));
+      await step(1);
+      await first;
+      await step(2);
+      await vi.waitFor(async () => expect((await wizard()).completedSteps).toContain('finish'));
+      await new Promise((r) => setTimeout(r, 1200)); // both looked again
+      expect(engine.isRunning).toBe(false);
+      expect(used).toEqual(['balanced', 'small']);
+    } finally {
+      await app.close();
+    }
+  }, 20_000);
+
+  it('does not count as applied: "ok" is refused until a run used it', async () => {
+    const { start, step, answer, waiting, finish } = await readyToFinish();
+    const first = start();
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    await answer('small');
+    await step(1);
+    expect((await first).body).toContain('"type":"end","ok":true');
+    await expect(finish()).rejects.toMatchObject({ code: 'answers_changed' });
+    const second = start();
+    await step(2);
+    await second;
+    expect((await finish()).next).toBeNull();
+  });
 });
 
 describe('StateLedgerStore', () => {

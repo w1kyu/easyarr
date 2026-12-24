@@ -392,6 +392,7 @@
   "wizard.error.languageTooMany": "Pick at most 4 languages.",
   "wizard.error.languageTwice": "Each language can only be in the list once.",
   "wizard.error.qualityRequired": "Choose a quality.",
+  "wizard.error.answersChanged": "An answer was changed while EasyArr connected the apps. Connect them once more to use the new answer.",
   "wizard.error.wiringNotDone": "Connect the apps first (the button below).",
   "usenet.explain.providerTitle": "Provider — where the files are",
   "usenet.explain.provider": "A paid service (for example Newshosting or Eweka) that stores everything posted to Usenet. You get a server address, a username and a password.",

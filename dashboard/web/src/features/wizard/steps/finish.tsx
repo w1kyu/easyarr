@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { ApiError } from '~/lib/api';
 import { useSaveErrorText, useSaveStep, type StepFormProps } from '../wizard-api';
 
 type Phase = 'idle' | 'running' | 'ok' | 'failed';
@@ -74,7 +75,17 @@ export function FinishStep({ formId, view, onSaved }: StepFormProps) {
     setPhase(end?.ok ? 'ok' : 'failed');
   };
 
-  const finish = (result: 'ok' | 'problems') => save.mutate({ result }, { onSuccess: onSaved });
+  const finish = (result: 'ok' | 'problems') =>
+    save.mutate(
+      { result },
+      {
+        onSuccess: onSaved,
+        // The apps must be connected again: back to the button that does it.
+        onError: (err) => {
+          if (err instanceof ApiError && err.code === 'answers_changed') setPhase('idle');
+        },
+      },
+    );
 
   return (
     <>

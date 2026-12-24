@@ -160,7 +160,13 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
 - A restore went on with the next app when the disk was full or read-only in the middle. It now stops there
   and the step says why; the apps that did not come back are set up again (D-132).
 - Two messages about a failed save also name a read-only disk.
-- Verified: unit tests, lint, typecheck, build. Not checked: a restore on a real full disk.
+- Also when a restore had problems, the end names the apps that are not in the backup (D-133).
+- An answer that changes while EasyArr connects the apps is always used, also when that browser was closed
+  (D-144).
+- Smaller: a slow reader no longer puts an old `state.json` over a newer one (D-136); a step that is tried
+  again keeps its notes; after a restore, Cleanuparr also searches for a library that only the backup had
+  (D-140); an indexer whose change got no answer can still be removed (D-139).
+- Verified: unit tests, lint, typecheck, build, e2e. Not checked: a restore on a real full disk, umbrelOS.
 
 ### 2026-12-24 — The weeks after the setup (Claude Code on oni)
 - Branch `everyday` (on top of `web-leftovers`), not pushed (D-141, D-142, D-143).

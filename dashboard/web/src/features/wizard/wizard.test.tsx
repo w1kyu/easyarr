@@ -773,6 +773,27 @@ describe('setup wizard', () => {
     expect(server.posts.at(-1)).toEqual({ step: 'finish', body: { result: 'ok' } });
   });
 
+  it('Finish: an answer changed during the run: says so and offers to connect again', async () => {
+    finishedSteps();
+    server.db.wiringEvents = [{ type: 'end', ok: true, changes: 0 }];
+    renderAt('/setup/finish');
+    await screen.findByRole('heading', { name: 'Connect everything' });
+    fireEvent.click(screen.getByRole('button', { name: /^Connect everything/ }));
+    await screen.findByTestId('finish-tour');
+    const answer = fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input, init) =>
+        input === '/api/wizard/finish'
+          ? Response.json({ error: 'answers_changed' }, { status: 409 })
+          : answer(input, init),
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Go to my dashboard/ }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/answer was changed/);
+    expect(screen.getByRole('button', { name: /^Connect everything/ })).toBeTruthy();
+  });
+
   it('Finish: a failed step is explained in plain words, with Retry and "Finish anyway"', async () => {
     finishedSteps();
     server.db.wiringEvents = [

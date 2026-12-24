@@ -715,7 +715,7 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** When a run of the Finish step works, the server marks the setup as finished. If EasyArr restarts in the middle of that run, it goes on at the next start. If two browsers press "Connect everything", the second one waits and then runs again with the newest answers. If an answer changed during a run, that run does not finish the setup.
 **Why:** Only the browser marked the setup as finished. With a closed page or a restart, the apps were connected, but the setup stayed open. The second browser got "already running", and its answers were not used.
 **Alternatives:** Lock the setup for one browser (a closed tab would then block the other person).
-**Trade-off:** For two people with different answers, the last saved answer wins. A second browser that closes its page while it waits gets no run of its own.
+**Trade-off:** For two people with different answers, the last saved answer wins. (A second browser that closes its page while it waits: see D-144.)
 
 ### D-136 — A settings file that breaks while EasyArr runs is put back (2026-12-24)
 **Decision:** The dashboard keeps the last good text of `state.json` and `secrets.json` in memory. If a file is damaged or missing, EasyArr writes it back and keeps the damaged one as `<file>.broken-while-running`. A file from a newer version is never replaced. At a start only the disk counts (D-120).
@@ -762,3 +762,9 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** Real images (Sonarr 4.0, SABnzbd 5.1.3): after a key reset the app refuses the old key at once, but Home showed every app as fine while nothing worked. The steps were only in the guide.
 **Alternatives:** Read the new key without a restart (the dashboard can't read the apps' config files; only init can).
 **Trade-off:** Seerr isn't checked: its status answer needs no key, and Repair already gets its new key without a restart.
+
+### D-144 — Every saved answer is used before the setup ends (2026-12-24)
+**Decision:** Changes D-135. A browser that waits for another run also gets its run after its page is closed. That run is skipped if a good run already used the saved answers. EasyArr notes the answers of the last good run (`wiring.answers`). The Finish step does not accept "ok" while the saved answers differ from them: the page then says so and offers "Connect everything" again. An install from an older version has no such note, and its last good run counts as before.
+**Why:** The page says "You can close this page". But the answer of a closed second browser was saved and never used, and the first browser could finish the setup with it unused.
+**Alternatives:** Start a run after every saved answer during a run (runs with half of the answers).
+**Trade-off:** The note has no passwords or keys. One that changes during a run is used at the next run, without a message.

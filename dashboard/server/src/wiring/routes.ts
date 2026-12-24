@@ -63,10 +63,9 @@ export async function runSavedAnswers(
   const result = await opts.engine.run(mode, plan, emit);
   if (!result.ok) return result;
   await opts.lock.run(async () => {
-    const { value: state } = await store.load();
-    if (!onlyFinishLeft(state) || !isDeepStrictEqual(state.wizard.answers, before.wizard.answers)) {
-      return;
-    }
+    const { value } = await store.load();
+    const state = { ...value, wiring: { ...value.wiring, answers: before.wizard.answers } };
+    if (!onlyFinishLeft(state) || !answersUsed(state)) return store.save(state);
     await store.save({
       ...state,
       recovered: undefined,
@@ -82,6 +81,12 @@ export async function runSavedAnswers(
 /** Every question is answered, but the wiring has not used the answers yet. */
 export function onlyFinishLeft({ wizard }: State): boolean {
   return nextWizardStep(parseWizardAnswers(wizard.answers), wizard.completedSteps) === 'finish';
+}
+
+/** False: an answer changed since the last good run. Older versions did not note its answers: true. */
+export function answersUsed({ wizard, wiring }: State): boolean {
+  const { answers = wizard.answers } = wiring;
+  return isDeepStrictEqual({ ...answers, finish: null }, { ...wizard.answers, finish: null });
 }
 
 const runBodySchema = z.object({ mode: z.enum(['run', 'repair']).optional() }).default({});
@@ -120,6 +125,13 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
     }
   };
 
+  /** True: a run that ended meanwhile did what this browser asked for, and nobody waits for the answer. */
+  const doneByOther = async (mode: WiringMode, closed: boolean) => {
+    if (!closed || mode !== 'run') return false;
+    const { value: state } = await stateStore(opts.stateDir).load();
+    return state.wiring.lastRun?.ok === true && answersUsed(state);
+  };
+
   const stream = async (request: FastifyRequest, reply: FastifyReply, fixedMode?: WiringMode) => {
     const body = runBodySchema.safeParse(request.body ?? {});
     if (!body.success) throw new ApiError(400, 'invalid');
@@ -150,8 +162,11 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
     try {
       // The run continues if the browser goes away; the result lands in state.json.
       // Another browser or the start of EasyArr runs it: wait, then run with this browser's answers too.
-      for (let done = false; !done && !res.destroyed;) {
-        done = opts.engine.gate.current !== 'wiring' && (await runUnlessTaken(mode, send));
+      // Also when the browser is gone: the page said that it can be closed (D-144).
+      for (let done = false; !done;) {
+        done =
+          opts.engine.gate.current !== 'wiring' &&
+          ((await doneByOther(mode, res.destroyed)) || (await runUnlessTaken(mode, send)));
         if (!done) await sleep(500);
       }
     } catch (err) {

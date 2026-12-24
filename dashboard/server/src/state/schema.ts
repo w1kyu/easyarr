@@ -147,6 +147,8 @@ export const stateSchema = z.object({
     /** The two lists above started empty in an install that existed before (D-124). */
     historyLost: z.boolean().optional(),
     lastRun: wiringRunSchema.nullable(),
+    /** The wizard's answers that the last good run used (D-144). Missing in older files. */
+    answers: z.record(z.string(), z.unknown()).optional(),
   }),
 });
 export type State = z.infer<typeof stateSchema>;
