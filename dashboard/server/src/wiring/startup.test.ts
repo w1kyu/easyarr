@@ -14,7 +14,8 @@ beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), 'easyarr-startup-'));
 });
 afterEach(async () => {
-  await fs.rm(dir, { recursive: true, force: true });
+  // The run still saves its state when a test ends.
+  await fs.rm(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
 const system = async () => ({ gpu: { kind: 'none', devices: [] } }) as unknown as SystemInfo;
