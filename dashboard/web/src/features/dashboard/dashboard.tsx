@@ -41,7 +41,7 @@ import { AiHelpButton } from '~/features/support/ai-help';
 import { useSetMode, useStatus } from './status-api';
 import { StuckList } from './stuck';
 import { WarningsBanner } from './warnings';
-import { useWizard } from '~/features/wizard/wizard-api';
+import { useSaveErrorText, useWizard } from '~/features/wizard/wizard-api';
 import { useBackupTimeZone } from '~/features/backup/backup-settings';
 
 const JELLYFIN_PORT = getService('jellyfin').publishedPort ?? 39096;
@@ -52,6 +52,7 @@ export function Dashboard() {
   const { t } = useTranslation();
   const status = useStatus();
   const setMode = useSetMode();
+  const errorText = useSaveErrorText();
   useBackupTimeZone();
   // Jellyfin's login wants the account's name, not "EasyArr" (owner test 2026-12-06).
   const username = useWizard().data?.account?.username;
@@ -103,6 +104,7 @@ export function Dashboard() {
           {t('dash.settings')}
         </Link>
       </div>
+      {setMode.isError && <ErrorAlert description={errorText(setMode.error)} />}
 
       <WarningsBanner warnings={view.warnings} />
       <StuckList items={view.stuck} />
