@@ -68,3 +68,14 @@ it("after a guide that can't load, the next guide still opens", async () => {
   await act(() => router.navigate('/help/usenet-101'));
   expect(await screen.findByRole('heading', { name: 'Loaded' })).toBeTruthy();
 });
+
+it("a search in guides that can't load says so instead of showing nothing", async () => {
+  render(
+    <QueryClientProvider client={client()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  await act(() => router.navigate('/help'));
+  fireEvent.change(await screen.findByTestId('docs-search'), { target: { value: 'usenet' } });
+  expect(await screen.findByTestId('load-failed')).toBeTruthy();
+});

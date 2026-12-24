@@ -39,7 +39,7 @@ function Ready({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-function LoadFailed() {
+export function LoadFailed() {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col items-start gap-3" data-testid="load-failed">

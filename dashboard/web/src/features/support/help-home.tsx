@@ -4,6 +4,7 @@ import { useDeferredValue, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { GlassPanel } from '~/components/glass-panel';
+import { LoadFailed } from '~/components/lazy-boundary';
 import { PageTitle } from '~/components/page-title';
 import { DOC_SECTIONS, searchDocs } from '~/features/docs/docs';
 import { docHref } from '~/features/docs/docs-page';
@@ -47,6 +48,7 @@ export function HelpHome() {
             className="w-full rounded-16 border border-white/10 bg-white/4 py-3 pr-4 pl-10 text-14 text-white/90 placeholder:text-white/30 focus-visible:border-white/50 focus-visible:outline-hidden"
           />
         </div>
+        {deferred && docs.isError && <LoadFailed />}
         {hits && (
           <div aria-live="polite" className="flex flex-col gap-2" data-testid="docs-search-results">
             <p className="text-13 text-white/55">
