@@ -118,6 +118,7 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-12-24 — umbrelOS 2.0 limits the log of every container to 10 files of 10 MB (`max-size`, `max-file` in Docker's `daemon.json`), so the compose file needs no `logging:`. umbrelOS 1.x had no such limit; EasyArr needs 2.0. — https://github.com/getumbrel/umbrel/blob/2.1.1/packages/os/overlay/etc/docker/daemon.json
 - 2026-12-24 — Sonarr and Radarr set no upper limit for `pageSize` in `/wanted/missing`; Radarr's list also has films that are not out yet. — https://github.com/Sonarr/Sonarr/blob/v4.0.20.3012/src/Sonarr.Http/PagingResource.cs
 - 2026-12-24 — Seerr's `/api/v1/status` waits for GitHub without a time limit, so a health check on it fails when GitHub does not answer (tested with v3.5.1). `/api/v1/settings/public` does not ask GitHub. — docs/dev/research/jellyfin-seerr.md §7
+- 2026-12-24 — Seerr 3.5.1 sends the username and password of `POST /auth/jellyfin` to the server in its settings, whichever that is. `POST /auth/jellyfin/quickconnect/initiate` is anonymous; `GET /QuickConnect/Connect?secret=` in Jellyfin 12.4 answers 200 for its own codes, 404 for others and 401 when Quick Connect is off. — tested on the pinned images; Seerr `server/routes/auth.ts`
 
 ## Open [VERIFY] items
 Copy from SPEC as they get resolved. Highest priority first:
@@ -161,6 +162,17 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — Request page that somebody else set up (Claude Code on oni)
+- Branch `page-taken` (on top of `last-read`), not pushed (D-155). Real apps (Jellyseerr 3.5.1, Jellyfin 12.4), an
+  install from v0.1.0 with music only, updated: the request page set up before by another account, with another
+  Jellyfin, half set up, or by hand with the EasyArr account; then music → movies → music.
+- Fixed: EasyArr signed in to a request page without a check whose Jellyfin it uses. It now checks first, also after a
+  password change.
+- Fixed: the failed step said that a restart helps. It now says who must do what, or how to start the page fresh.
+- Nothing else was ever blocked: all other steps ended, and there is no loop (three tries, then the next start).
+- Known, not fixed: when the other server takes the connection but never answers, the step says "busy, try again".
+- Owner test: none needed.
+
 ### 2026-12-24 — The parts that nobody had read closely (Claude Code on oni)
 - Branch `last-read` (on top of all finished branches), not pushed (D-154). Read: Home, requests, accounts in
   Jellyfin and Jellyseerr, the support file and AI prompt, error texts, the guides; all pages at 360 px and by keyboard.

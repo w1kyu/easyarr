@@ -818,3 +818,9 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** EasyArr signs in to Jellyseerr and finishes its setup in every install. Without movies and shows, Home, the Finish step and its tour do not offer the request page; the tour names Lidarr instead.
 **Why:** The app runs in every install, so it needs the EasyArr account in every install. Checked with the real apps (Jellyseerr 3.5.1, Jellyfin 12.4).
 **Alternatives:** Not start the app without movies and shows (an Umbrel app cannot leave one container out).
+
+### D-155 — EasyArr checks whose Jellyfin the request page uses before it signs in (2026-12-24)
+**Decision:** Jellyseerr passes a sign-in on to the media server it is linked to. Before EasyArr signs in to a Jellyseerr that is set up already, it asks Jellyseerr for a Quick Connect code and asks its own Jellyfin whether it knows that code. If not, EasyArr does not sign in. The step says what is wrong and what to do; there is one text each for another media server, for another administrator, and for Quick Connect switched off. After a password change, the test sign-in is left out when the check does not pass.
+**Why:** D-154 also reaches installs where somebody set Jellyseerr up by hand. The EasyArr account belongs to EasyArr's own Jellyfin only. The public settings of Jellyseerr do not name its server. The check needs no password and no session, and works with any address of the same Jellyfin.
+**Alternatives:** Compare the address in Jellyseerr's settings (needs the administrator there). Try a made-up user first (Jellyfin 12.4 keeps no trace of it that EasyArr can find). Reset Jellyseerr (deletes requests; the owner of the install decides).
+**Trade-off:** Quick Connect must be on in Jellyfin for this one sign-in (it is on by default). A server that passes the codes on to EasyArr's Jellyfin on purpose would pass the check. With the stored API key, nothing is checked and nothing changes.
