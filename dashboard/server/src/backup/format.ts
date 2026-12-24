@@ -6,7 +6,7 @@ import {
   scrypt,
   type DecipherGCM,
 } from 'node:crypto';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { constants, gunzipSync, gzipSync } from 'node:zlib';
 import { z } from 'zod';
 import { readTar, TarError, writeTar, type TarEntry } from './tar.js';
 
@@ -303,6 +303,26 @@ export function readManifest(file: Buffer, opts: ReadOptions = {}): BackupManife
       : parseManifest(migrateAll(rawManifest, new Map(), version, opts).manifest);
   verifyPayload(manifest, entries);
   return manifest;
+}
+
+/** So many first bytes of a file hold the whole manifest: a few KB, compressed. */
+export const MANIFEST_HEAD_BYTES = 16 * 1024;
+
+/**
+ * The manifest from the first bytes of a file: cheap, but without the checks of `readManifest`, so
+ * only to show something about a file. null = not readable.
+ */
+export function peekManifest(head: Buffer): BackupManifest | null {
+  try {
+    const tar = gunzipSync(head, { finishFlush: constants.Z_SYNC_FLUSH });
+    // writeBackup puts manifest.json first: a 512-byte tar header with the size in octal, then the data.
+    const size = parseInt(tar.toString('ascii', 124, 135), 8);
+    return parseManifest(
+      JSON.parse(tar.toString('utf8', 512, 512 + size)) as Record<string, unknown>,
+    );
+  } catch {
+    return null;
+  }
 }
 
 function verifyPayload(manifest: BackupManifest, entries: TarEntry[]): Buffer {

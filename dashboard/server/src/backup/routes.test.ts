@@ -1,9 +1,13 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { BACKUP_SKIPPED_HEADER } from '@easyarr/shared';
+import Fastify from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
 import { fullDisk, readOnlyDisk } from '../testing/disk.js';
+import { backupRoutes } from './routes.js';
+import type { BackupService } from './service.js';
 
 let dir: string;
 beforeEach(async () => {
@@ -131,6 +135,25 @@ describe('/api/backup', () => {
       payload: { source: { kind: 'upload' } },
     });
     expect(res.body).toContain('event: error\ndata: {"error":"disk_full"}');
+  });
+
+  it('names the apps that are missing in a download', async () => {
+    const skipped = [{ part: 'jellyfin', reason: 'jellyfin: “not\nrunning”' }];
+    const app = Fastify();
+    let missing: typeof skipped = skipped;
+    const create = async () => ({
+      name: 'x',
+      data: Buffer.from('x'),
+      manifest: { skipped: missing },
+    });
+    await app.register(backupRoutes, { backup: { create } as unknown as BackupService });
+    const post = async () =>
+      (await app.inject({ method: 'POST', url: '/api/backup', payload: {} })).headers[
+        BACKUP_SKIPPED_HEADER
+      ];
+    expect(JSON.parse(decodeURIComponent(String(await post())))).toEqual(skipped);
+    missing = [];
+    expect(await post()).toBeUndefined();
   });
 
   it('refuses short passwords and bad settings', async () => {

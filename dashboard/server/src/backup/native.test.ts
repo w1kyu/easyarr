@@ -7,7 +7,13 @@ import { fullDisk } from '../testing/disk.js';
 import { ServarrClient, fieldValue, type ServarrApp } from '../wiring/services/servarr.js';
 import { URL_BASE } from '../wiring/steps.js';
 import { World } from '../wiring/testing/fake-world.js';
-import { fixConnectionKeys, rekeyServarrZip, ServarrNative, servarrZipApiKey } from './native.js';
+import {
+  fixConnectionKeys,
+  LowDiskError,
+  rekeyServarrZip,
+  ServarrNative,
+  servarrZipApiKey,
+} from './native.js';
 import { realNativeOps } from './native-ops.js';
 
 const instant = { sleep: async () => undefined, pollMs: 0, timeoutMs: 5_000 };
@@ -205,6 +211,33 @@ describe('Jellyfin backups', () => {
     vi.restoreAllMocks();
     expect(await fs.readdir(dir)).toEqual([]);
     expect(b.jf.restores).toBe(0);
+  });
+
+  it('knows when Jellyfin refuses its backup because less than 5 GiB are free', async () => {
+    const { a } = worlds();
+    a.jf.wizardDone = true;
+    a.jf.keys = [{ AccessToken: 'k', AppName: 'EasyArr' }];
+    const ops = realNativeOps({
+      url: (id) => `http://${id}`,
+      jellyfinBackupsDir: dir,
+      // What Jellyfin 12.4 answers then, without the reason.
+      fetch: async (url, init) =>
+        String(url).endsWith('/Backup/Create')
+          ? new Response('Error processing request.', { status: 500 })
+          : a.fetch(url, init),
+    });
+    const real = await fs.statfs(dir);
+    const free = vi.spyOn(fs, 'statfs');
+    const create = () =>
+      ops.create('jellyfin', { keys: { jellyfin: 'k' }, accounts: [] }).catch((e: unknown) => e);
+    free.mockResolvedValue({ ...real, bsize: 4096, bavail: 1_310_000 });
+    expect(await create()).toBeInstanceOf(LowDiskError);
+    // Enough space: another reason, for example a library scan that is running.
+    free.mockResolvedValue({ ...real, bsize: 4096, bavail: 1_320_000 });
+    const other = await create();
+    expect(other).not.toBeInstanceOf(LowDiskError);
+    expect(String(other)).toMatch(/HTTP 500/);
+    free.mockRestore();
   });
 
   it('says so when the shared folder is missing', async () => {

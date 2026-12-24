@@ -1,27 +1,29 @@
-import type {
-  AiPromptView,
-  BackupSettings,
-  BackupSettingsView,
-  RestoreEvent,
-  RestoreSource,
-  RestoreSummary,
-  LogSource,
-  PasswordChangeInput,
-  PasswordChangeResult,
-  SearchSitesView,
-  StuckAction,
-  LogView,
-  StatusView,
-  SystemCheckResult,
-  UsenetIndexerTestInput,
-  UsenetServerTestInput,
-  UsenetTestResult,
-  VpnConfigInput,
-  VpnConfigView,
-  VpnStatusView,
-  VpnTestView,
-  WizardStepId,
-  WizardView,
+import {
+  BACKUP_SKIPPED_HEADER,
+  type AiPromptView,
+  type BackupSettings,
+  type BackupSettingsView,
+  type RestoreEvent,
+  type RestoreSource,
+  type RestoreSummary,
+  type LogSource,
+  type PasswordChangeInput,
+  type PasswordChangeResult,
+  type SearchSitesView,
+  type SkippedPart,
+  type StuckAction,
+  type LogView,
+  type StatusView,
+  type SystemCheckResult,
+  type UsenetIndexerTestInput,
+  type UsenetServerTestInput,
+  type UsenetTestResult,
+  type VpnConfigInput,
+  type VpnConfigView,
+  type VpnStatusView,
+  type VpnTestView,
+  type WizardStepId,
+  type WizardView,
 } from '@easyarr/shared';
 
 export interface Health {
@@ -220,8 +222,8 @@ export const backupApi = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     }),
-  /** Builds a backup on the server and saves it in the browser. */
-  async download(password?: string): Promise<void> {
+  /** Builds a backup on the server and saves it in the browser. Returns what is missing in it. */
+  async download(password?: string): Promise<SkippedPart[]> {
     let res: Response;
     try {
       res = await fetch('/api/backup', {
@@ -234,6 +236,8 @@ export const backupApi = {
     }
     if (!res.ok) throw new ApiError(res.status, await errorCode(res));
     await saveDownload(res, 'easyarr-backup.easyarr');
+    const skipped = res.headers.get(BACKUP_SKIPPED_HEADER);
+    return skipped ? (JSON.parse(decodeURIComponent(skipped)) as SkippedPart[]) : [];
   },
   fileUrl: (name: string) => `/api/backup/files/${encodeURIComponent(name)}`,
   deleteFile: (name: string) =>

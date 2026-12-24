@@ -22,6 +22,7 @@ import { fullDisk } from '../testing/disk.js';
 import type { WiringPlan } from '../wiring/engine.js';
 import { ServiceError } from '../wiring/http.js';
 import { writeBackup } from './format.js';
+import { LowDiskError } from './native.js';
 import { BackupService, type NativeContext, type NativeOps } from './service.js';
 
 const FAST = { N: 2 ** 10, r: 8, p: 1 };
@@ -215,6 +216,45 @@ describe('creating backups', () => {
     expect(manifest.parts).toEqual(['easyarr', 'sonarr', 'prowlarr']);
     expect(manifest.skipped).toEqual([{ part: 'jellyfin', reason: 'jellyfin: not running' }]);
     expect(manifest.encrypted).toBe(true);
+  });
+
+  it('says which apps are missing in the newest automatic backup, from the file itself', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    let now = new Date('2026-11-09T04:30:00Z');
+    const { svc, native } = service(a, { now: () => now });
+    expect((await svc.view()).newestAuto).toBe(null);
+    native.failCreate.add('jellyfin');
+    await svc.runAutomatic();
+    const bad = path.join(a, 'backups', 'easyarr-backup-2026-11-09-0430.easyarr');
+    await fs.utimes(bad, now, now);
+    const missing = {
+      createdAt: now.toISOString(),
+      skipped: [{ part: 'jellyfin', reason: 'jellyfin: not running' }],
+    };
+    expect(await svc.view()).toMatchObject({ lastAuto: { ok: true }, newestAuto: missing });
+    // A newer file that is not an automatic backup says nothing about them.
+    const { data } = await svc.create('manual');
+    await fs.writeFile(path.join(a, 'backups', 'my-copy.easyarr'), data);
+    await fs.writeFile(path.join(a, 'backups', 'broken.easyarr'), 'x');
+    expect((await svc.view()).newestAuto).toEqual(missing);
+
+    native.failCreate.clear();
+    now = new Date('2026-11-10T04:30:00Z');
+    await svc.runAutomatic();
+    expect((await svc.view()).newestAuto).toEqual({ createdAt: now.toISOString(), skipped: [] });
+  });
+
+  it('notes a disk that is too full for the backup of an app as a code, not as a text', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    const { svc, native } = service(a);
+    native.create = async (id) => {
+      if (id === 'jellyfin') throw new LowDiskError(id, 'HTTP 500');
+      return Buffer.from('x');
+    };
+    const { manifest } = await svc.create('manual');
+    expect(manifest.skipped).toEqual([{ part: 'jellyfin', reason: 'low_disk' }]);
   });
 
   it('before the apps were ever set up, backs up EasyArr only', async () => {

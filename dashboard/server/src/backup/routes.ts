@@ -1,4 +1,5 @@
 import {
+  BACKUP_SKIPPED_HEADER,
   backupFileNameSchema,
   backupSettingsSchema,
   createBackupSchema,
@@ -50,7 +51,10 @@ export async function backupRoutes(app: FastifyInstance, opts: { backup: BackupS
   // Manual backup: built on demand and sent straight to the browser (not stored).
   app.post('/api/backup', async (request, reply) => {
     const { password } = parse(createBackupSchema, request.body);
-    const { name, data } = await svc.create('manual', password);
+    const { name, data, manifest } = await svc.create('manual', password);
+    if (manifest.skipped.length > 0) {
+      reply.header(BACKUP_SKIPPED_HEADER, encodeURIComponent(JSON.stringify(manifest.skipped)));
+    }
     return reply
       .header('content-type', 'application/octet-stream')
       .header('content-disposition', attachment(name))

@@ -1,8 +1,11 @@
+import { randomBytes } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   backupFileName,
   BackupFormatError,
+  MANIFEST_HEAD_BYTES,
+  peekManifest,
   readBackup,
   readManifest,
   writeBackup,
@@ -153,6 +156,23 @@ describe('.easyarr format', () => {
     expect(readManifest(v1, { currentVersion: 2, migrations }).parts).toEqual(['state', 'sonarr']);
     // Without a migration path, an older file can't be read either.
     expect(await code(readBackup(v1, { currentVersion: 2, migrations: [] }))).toBe('corrupted');
+  });
+
+  it('reads the manifest from the first bytes of a file, whatever its length', async () => {
+    const skipped = [{ part: 'jellyfin', reason: 'low_disk' }];
+    const files = [{ name: 'native/sonarr.zip', data: randomBytes(100_000) }];
+    // Every length up to 512: with a full tar block there is no padding after the manifest.
+    for (let n = 1; n <= 512; n += 1) {
+      const app = { name: 'EasyArr', version: 'v'.repeat(n) };
+      const head = (await writeBackup(input({ app, skipped, files }))).subarray(
+        0,
+        MANIFEST_HEAD_BYTES,
+      );
+      expect(head).toHaveLength(MANIFEST_HEAD_BYTES);
+      expect(peekManifest(head)).toMatchObject({ app, skipped });
+    }
+    expect(peekManifest(Buffer.from('not a backup'))).toBe(null);
+    expect(peekManifest(Buffer.alloc(0))).toBe(null);
   });
 
   it('names files by date in the chosen time zone', () => {

@@ -52,9 +52,21 @@ export interface BackupFileView {
   createdAt: string;
 }
 
+/** A service whose own backup is missing in an EasyArr backup: its history and own settings. */
+export interface SkippedPart {
+  part: string;
+  /** `low_disk` = too little free space for the app's backup; anything else is an error text. */
+  reason: string;
+}
+
+/** Response header of a manual backup: its `SkippedPart[]` as URI-encoded JSON. Absent = complete. */
+export const BACKUP_SKIPPED_HEADER = 'x-easyarr-skipped';
+
 export interface BackupSettingsView extends BackupSettings {
   /** Last automatic backup attempt. */
   lastAuto: { at: string; ok: boolean; error: string | null } | null;
+  /** The newest automatic backup in `files`, as its own manifest describes it. */
+  newestAuto: { createdAt: string; skipped: SkippedPart[] } | null;
   files: BackupFileView[];
 }
 
@@ -69,7 +81,7 @@ export interface RestoreSummary {
   /** Services whose own backup is inside (full history), e.g. ["sonarr", "jellyfin"]. */
   native: string[];
   /** Services whose own backup couldn't be made when the backup was created. */
-  skipped: { part: string; reason: string }[];
+  skipped: SkippedPart[];
   setup: {
     account: string | null;
     downloadMethod: string | null;

@@ -53,6 +53,7 @@ function show(page: ReactNode, path = '/') {
             keep: 7,
             timeZone: 'Europe/Berlin',
             lastAuto: null,
+            newestAuto: null,
             files,
           } satisfies BackupSettingsView),
         );

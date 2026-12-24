@@ -1,6 +1,12 @@
-import type { BackupFileView, BackupSettings, BackupSettingsView } from '@easyarr/shared';
+import {
+  SERVICES,
+  type BackupFileView,
+  type BackupSettings,
+  type BackupSettingsView,
+  type SkippedPart,
+} from '@easyarr/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FolderOpen, History, Lock, Trash2 } from 'lucide-react';
+import { Download, FolderOpen, History, Lock, Trash2, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -10,7 +16,7 @@ import { SelectField } from '~/components/select-field';
 import { WhatsThis } from '~/features/docs/whats-this';
 import { useFocusFirstError, useSaveErrorText } from '~/features/wizard/wizard-api';
 import { ApiError, backupApi } from '~/lib/api';
-import { ErrorAlert, InfoAlert } from '@/components/ui/alert';
+import { ErrorAlert, InfoAlert, WarningAlert } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,6 +52,9 @@ export function formatDate(iso: string, lang: string): string {
     new Date(iso),
   );
 }
+
+export const appNames = (parts: readonly string[]) =>
+  parts.map((id) => SERVICES.find((s) => s.id === id)?.name ?? id).join(', ');
 
 const browserTimeZone = () => {
   try {
@@ -181,12 +190,20 @@ function DownloadBackup() {
           <Download className="size-3.5" aria-hidden />
           {t(download.isPending ? 'backup.download.working' : 'backup.download.button')}
         </BusyButton>
-        <div role="status">
+        <div role="status" className="flex flex-col gap-2">
           {download.isPending && (
             <span className="text-12 text-white/50">{t('backup.download.slow')}</span>
           )}
           {download.isSuccess && (
             <span className="text-12 text-emerald-300">{t('backup.download.done')}</span>
+          )}
+          {download.data && download.data.length > 0 && (
+            <Incomplete
+              text={t('backup.missing.download', {
+                apps: appNames(download.data.map((s) => s.part)),
+              })}
+              skipped={download.data}
+            />
           )}
         </div>
       </div>
@@ -198,6 +215,27 @@ function DownloadBackup() {
         />
       )}
     </form>
+  );
+}
+
+/** A backup without the own backups of some apps: which ones, and what helps. */
+function Incomplete({ text, skipped }: { text: string; skipped: SkippedPart[] }) {
+  const { t } = useTranslation();
+  const lowDisk = skipped.some((s) => s.reason === 'low_disk');
+  const other = skipped.some((s) => s.reason !== 'low_disk');
+  return (
+    <WarningAlert
+      icon={TriangleAlert}
+      className="md:max-w-xl"
+      description={[
+        text,
+        lowDisk && t('backup.missing.lowDisk'),
+        other && t('backup.missing.other'),
+        t('backup.missing.again'),
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    />
   );
 }
 
@@ -272,7 +310,7 @@ function AutomaticBackups({ view }: { view: BackupSettingsView }) {
         description={t('backup.auto.whereNote')}
         className="md:max-w-xl"
       />
-      {view.lastAuto && !view.lastAuto.ok && (
+      {view.enabled && view.lastAuto && !view.lastAuto.ok && (
         <ErrorAlert
           description={t('backup.auto.lastFailed', {
             date: formatDate(view.lastAuto.at, i18n.language),
@@ -282,17 +320,28 @@ function AutomaticBackups({ view }: { view: BackupSettingsView }) {
           })}
         />
       )}
+      {view.newestAuto && view.newestAuto.skipped.length > 0 && (
+        <Incomplete
+          text={t('backup.missing.auto', {
+            date: formatDate(view.newestAuto.createdAt, i18n.language),
+            apps: appNames(view.newestAuto.skipped.map((s) => s.part)),
+          })}
+          skipped={view.newestAuto.skipped}
+        />
+      )}
       {save.isError && <ErrorAlert description={errorText(save.error)} />}
-      <FileList files={view.files} heading={heading} />
+      <FileList files={view.files} enabled={view.enabled} heading={heading} />
     </div>
   );
 }
 
 function FileList({
   files,
+  enabled,
   heading,
 }: {
   files: BackupFileView[];
+  enabled: boolean;
   heading: RefObject<HTMLHeadingElement | null>;
 }) {
   const { t, i18n } = useTranslation();
@@ -307,7 +356,11 @@ function FileList({
     },
   });
   if (files.length === 0) {
-    return <p className="text-13 text-white/50">{t('backup.files.none')}</p>;
+    return (
+      <p className="text-13 text-white/50">
+        {t(enabled ? 'backup.files.none' : 'backup.files.noneOff')}
+      </p>
+    );
   }
   return (
     <>

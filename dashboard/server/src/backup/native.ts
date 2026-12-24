@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { z } from 'zod';
+import { diskSpace } from '../system/check.js';
 import { ServiceError } from '../wiring/http.js';
 import type { JellyfinClient } from '../wiring/services/jellyfin.js';
 import {
@@ -283,6 +284,17 @@ export async function forceProwlarrSync(prowlarr: ServarrClient, waits: Waits = 
   }
 }
 
+/** The app can't make its own backup because too little disk space is free. */
+export class LowDiskError extends ServiceError {
+  constructor(service: string, message: string) {
+    super(service, 'rejected', message);
+    this.name = 'LowDiskError';
+  }
+}
+
+/** Jellyfin 12.4 refuses its own backup below this (`FiveGigabyte` in its BackupService.cs). */
+const JELLYFIN_BACKUP_NEEDS_BYTES = 5 * 1024 ** 3;
+
 /** Jellyfin's built-in backup, handed over through its backups folder (mounted into the dashboard). */
 export class JellyfinNative {
   constructor(
@@ -295,7 +307,14 @@ export class JellyfinNative {
   ) {}
 
   async create(token: string): Promise<Buffer> {
-    const { path: p } = await this.client.createBackup(token);
+    const { path: p } = await this.client.createBackup(token).catch(async (err: unknown) => {
+      // Jellyfin answers only "HTTP 500", so look at the disk ourselves.
+      const space = await diskSpace(this.hostDir);
+      if (space && space.freeBytes < JELLYFIN_BACKUP_NEEDS_BYTES) {
+        throw new LowDiskError('jellyfin', `less than 5 GiB free (${(err as Error).message})`);
+      }
+      throw err;
+    });
     const file = path.join(this.hostDir, path.posix.basename(p));
     let data: Buffer;
     try {

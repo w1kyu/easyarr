@@ -41,6 +41,8 @@ import {
   BACKUP_EXTENSION,
   backupFileName,
   BackupFormatError,
+  MANIFEST_HEAD_BYTES,
+  peekManifest,
   readBackup,
   readManifest,
   SECRETS_FILE,
@@ -48,6 +50,7 @@ import {
   writeBackup,
   type BackupManifest,
 } from './format.js';
+import { LowDiskError } from './native.js';
 
 /** What a native backup needs to log in to a service. */
 export interface NativeContext {
@@ -164,6 +167,7 @@ export class BackupService {
   async view(): Promise<BackupSettingsView> {
     const { value: state } = await stateStore(this.opts.stateDir).load();
     const s = this.settingsFrom(state);
+    const files = await this.files();
     return {
       enabled: s.enabled,
       hour: s.hour,
@@ -173,8 +177,30 @@ export class BackupService {
       lastAuto: s.lastAuto
         ? { at: s.lastAuto.at, ok: s.lastAuto.ok, error: s.lastAuto.error }
         : null,
-      files: await this.files(),
+      newestAuto: await this.newestAuto(files),
+      files,
     };
+  }
+
+  private async newestAuto(files: BackupFileView[]): Promise<BackupSettingsView['newestAuto']> {
+    for (const f of files) {
+      const manifest = await this.peek(f.name).catch(() => null);
+      if (manifest?.kind === 'automatic') {
+        return { createdAt: manifest.createdAt, skipped: manifest.skipped };
+      }
+    }
+    return null;
+  }
+
+  private async peek(name: string): Promise<BackupManifest | null> {
+    const handle = await fs.open(this.filePath(name), 'r');
+    try {
+      const head = Buffer.alloc(MANIFEST_HEAD_BYTES);
+      const { bytesRead } = await handle.read(head, 0, head.length, 0);
+      return peekManifest(head.subarray(0, bytesRead));
+    } finally {
+      await handle.close();
+    }
   }
 
   async saveSettings(input: BackupSettings): Promise<BackupSettingsView> {
@@ -302,7 +328,10 @@ export class BackupService {
           parts.push(id);
         } catch (err) {
           this.opts.log?.warn({ service: id, err: errorText(err) }, 'native backup failed');
-          skipped.push({ part: id, reason: errorText(err).slice(0, 300) });
+          skipped.push({
+            part: id,
+            reason: err instanceof LowDiskError ? 'low_disk' : errorText(err).slice(0, 300),
+          });
         }
       }
       const createdAt = this.now();
