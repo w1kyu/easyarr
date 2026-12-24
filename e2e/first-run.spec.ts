@@ -320,6 +320,20 @@ test('on a small phone with text at 200 %, no page scrolls sideways', async ({ p
   await page.request.put('/api/ui', { data: { mode: 'simple' } });
 });
 
+test('on a small phone, a long file name in a warning is not cut off', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.route('**/api/status', async (route) => {
+    const response = await route.fetch();
+    const names = ['A.Very.Long.Name.Of.A.Show.Without.Spaces.S01E01.1080p.WEB.x264-GROUP'];
+    const warnings = [{ code: 'subtitlesMissing', count: 1, names, languages: ['de'] }];
+    await route.fulfill({ response, json: { ...(await response.json()), warnings } });
+  });
+  await page.goto('/');
+  const box = page.getByTestId('warnings');
+  await expect(box).toContainText('A.Very.Long.Name');
+  expect(await box.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+});
+
 test('settings: a change is saved and applied with the live checklist', async ({ page }, info) => {
   const shots = process.env['E2E_SHOTS'];
   await page.goto('/');

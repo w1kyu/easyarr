@@ -81,7 +81,7 @@ export function WarningsBanner({ warnings }: { warnings: StatusWarning[] }) {
             data-warning={w.code}
           >
             <TriangleAlert className="size-5 shrink-0 text-amber-300" aria-hidden />
-            <div className="flex-1">
+            <div className="min-w-0 flex-1 wrap-anywhere">
               <p className="text-14 font-semibold text-amber-50">
                 {t(`dash.warning.${w.code}.title`, params)}
               </p>
