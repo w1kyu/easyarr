@@ -13,7 +13,7 @@ import { secretsStore, stateStore } from '../state/index.js';
 import type { Mutex } from '../state/mutex.js';
 import { ServiceError } from '../wiring/http.js';
 import { JellyfinClient } from '../wiring/services/jellyfin.js';
-import { SeerrClient } from '../wiring/services/seerr.js';
+import { requireOwnJellyfin, SeerrClient } from '../wiring/services/seerr.js';
 import { hashPassword } from './password.js';
 
 /** Wrong current passwords before the form pauses, and for how long. */
@@ -172,15 +172,17 @@ export class AccountPassword {
       result.easyarr = 'failed';
     }
     // Seerr stores no password, only the Jellyfin token of the last sign-in, which the change ended.
+    const seerr = new SeerrClient(url('jellyseerr'), this.opts.fetch);
     try {
-      await new SeerrClient(url('jellyseerr'), this.opts.fetch).loginWithJellyfin(
-        username,
-        password,
-        null,
-      );
+      await requireOwnJellyfin(seerr, jellyfin);
+      await seerr.loginWithJellyfin(username, password, null);
     } catch (err) {
       log?.warn({ code: errorCode(err) }, 'password change: Seerr sign-in failed');
-      result.jellyseerr = 'failed';
+      // Not (surely) EasyArr's Jellyfin: no test, because the password must not go there (D-155).
+      const notOurs =
+        err instanceof ServiceError &&
+        err.details?.some((d) => /^jellyseerr_(other_server|quick_connect_off)$/.test(d));
+      result.jellyseerr = notOurs ? 'skipped' : 'failed';
     }
     log?.info(result, 'account password changed');
     return result;

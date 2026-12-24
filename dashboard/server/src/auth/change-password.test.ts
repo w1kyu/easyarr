@@ -191,6 +191,16 @@ describe('change the account password (#1)', () => {
     expect(await service.change(form)).toEqual(allDone);
   });
 
+  it.each([
+    ["Seerr uses somebody else's Jellyfin", () => (world.seerr.foreign = true)],
+    ['Quick Connect is off, so EasyArr cannot check', () => (world.jf.quickConnect = false)],
+  ])('no test sign-in on the request page when %s (D-155)', async (_, change) => {
+    change();
+    expect(await start().change(form)).toEqual({ ...allDone, jellyseerr: 'skipped' });
+    expect(world.seerr.passwords).toEqual([]);
+    expect(world.calls).not.toContain('POST jellyseerr/api/v1/auth/jellyfin');
+  });
+
   it('a password changed by hand in Jellyfin counts, not the copy in EasyArr', async () => {
     world.jf.user = { name: 'owner', pw: 'by-hand-garden-5' };
     await expect(start().change(form)).rejects.toMatchObject({ code: 'wrong_password' });

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { HttpClient, ServiceError } from '../http.js';
+import type { JellyfinClient } from './jellyfin.js';
 
 /**
  * Seerr (Jellyseerr) v3.5.1 API, the parts the wiring engine needs. The first admin can only be
@@ -74,6 +75,16 @@ export class SeerrClient {
   /** Anonymous; also the readiness probe (/status would call GitHub). */
   publicSettings() {
     return this.http.json('/api/v1/settings/public', publicSettingsSchema);
+  }
+
+  /** Anonymous: Seerr asks the Jellyfin it is linked to for a Quick Connect code. */
+  async quickConnectSecret(): Promise<string> {
+    const r = await this.http.json(
+      '/api/v1/auth/jellyfin/quickconnect/initiate',
+      z.object({ secret: z.string().min(1) }),
+      { method: 'POST' },
+    );
+    return r.secret;
   }
 
   /**
@@ -260,4 +271,38 @@ export class SeerrClient {
       headers: { 'x-api-key': apiKey },
     });
   }
+}
+
+/**
+ * Call this before a sign-in to a Seerr that is set up already. Seerr passes the password on to the
+ * media server it is linked to, and that can be somebody else's. Only the Jellyfin that made a
+ * Quick Connect code knows it, so this check needs no password and no session (D-155).
+ */
+export async function requireOwnJellyfin(
+  seerr: SeerrClient,
+  jellyfin: JellyfinClient,
+): Promise<void> {
+  try {
+    if (await jellyfin.knowsQuickConnect(await seerr.quickConnectSecret())) return;
+  } catch (err) {
+    // Seerr's 403 = not a Jellyfin; 500 = that Jellyfin refuses Quick Connect or does not answer.
+    // Anything else says nothing about the server: try again later.
+    const status = err instanceof ServiceError && err.service === 'jellyseerr' ? err.status : null;
+    if (status !== 403 && status !== 500) throw err;
+    if (status === 500 && !(await jellyfin.quickConnectEnabled()))
+      throw new ServiceError(
+        'jellyseerr',
+        'rejected',
+        "Quick Connect is off in Jellyfin, so EasyArr can't check which Jellyfin Jellyseerr uses",
+        status,
+        ['jellyseerr_quick_connect_off'],
+      );
+  }
+  throw new ServiceError(
+    'jellyseerr',
+    'rejected',
+    "Jellyseerr was set up with a media server that isn't EasyArr's Jellyfin",
+    undefined,
+    ['jellyseerr_other_server'],
+  );
 }

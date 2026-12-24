@@ -31,7 +31,12 @@ import {
 import { QBITTORRENT_DEFAULTS, QbittorrentApi } from './services/qbittorrent.js';
 import { qualityProfileName, recyclarrConfig, type RecyclarrFiles } from './services/recyclarr.js';
 import { SabnzbdApi } from './services/sabnzbd.js';
-import { JELLYFIN, MEDIA_SERVER_NOT_CONFIGURED, SeerrClient } from './services/seerr.js';
+import {
+  JELLYFIN,
+  MEDIA_SERVER_NOT_CONFIGURED,
+  requireOwnJellyfin,
+  SeerrClient,
+} from './services/seerr.js';
 import { usenetIndexerPreset, usenetProviderPreset } from '@easyarr/shared';
 import {
   fieldValue,
@@ -1088,18 +1093,34 @@ export function buildSteps(deps: StepDeps): {
       return stored;
     const { username, password } = await deps.account();
     const firstRun = pub.mediaServerType === MEDIA_SERVER_NOT_CONFIGURED;
-    const cookie = await s.loginWithJellyfin(
-      username,
-      password,
-      firstRun ? { hostname: containerName('jellyfin'), port: 8096 } : null,
-    );
+    if (!firstRun) await requireOwnJellyfin(s, jellyfin());
+    // 403 when Seerr was set up already: EasyArr's account is not an administrator there.
+    const explain = (err: unknown) =>
+      !firstRun && err instanceof ServiceError && err.status === 403
+        ? new ServiceError(
+            'jellyseerr',
+            'auth',
+            'Jellyseerr was already set up by another account',
+            403,
+            ['jellyseerr_other_admin'],
+          )
+        : err;
+    let session: string;
+    try {
+      session = await s.loginWithJellyfin(
+        username,
+        password,
+        firstRun ? { hostname: containerName('jellyfin'), port: 8096 } : null,
+      );
+    } catch (err) {
+      throw explain(err);
+    }
     if (firstRun) ctx.changed();
     // Seen in CI right after Seerr's very first sign-in (fresh Seerr after a restore): Seerr
     // refused the new admin's session, sometimes also the session of a sign-in 2 s later. Probably
     // the session that was not saved yet (D-128, fixed). Up to 4 more sign-ins, ~37 s in total.
     const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     const waits = firstRun ? [2000, 5000, 10_000, 20_000] : [];
-    let session = cookie;
     let apiKey: string;
     for (let attempt = 0; ; attempt++) {
       try {
@@ -1107,7 +1128,8 @@ export function buildSteps(deps: StepDeps): {
         break;
       } catch (err) {
         const wait = waits[attempt];
-        if (wait === undefined || !(err instanceof ServiceError && err.code === 'auth')) throw err;
+        if (wait === undefined || !(err instanceof ServiceError && err.code === 'auth'))
+          throw explain(err);
         ctx.log?.warn(`Seerr refused the session; signing in again in ${wait / 1000} s`);
         await sleep(wait);
         session = await s.loginWithJellyfin(username, password, null);

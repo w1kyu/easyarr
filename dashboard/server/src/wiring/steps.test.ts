@@ -322,6 +322,56 @@ describe('wiring steps', () => {
     expect(world.keys['jellyseerr']).toBe('seerr-key');
   });
 
+  it.each(['music', 'movies'] as const)(
+    "never sends the password to somebody else's media server through Seerr (D-155): %s",
+    async (library) => {
+      const world = new World();
+      const { run } = setup(world);
+      const libraries = { movies: library === 'movies', tv: false, music: library === 'music' };
+      Object.assign(world.seerr, { type: 2, initialized: true, foreign: true });
+      world.seerr.jellyfin['ip'] = '192.168.1.9';
+      for (const mode of ['run', 'repair'] as const)
+        expect((await run(mode, { ...everything, libraries })).failed).toMatchObject([
+          { step: 'jellyseerr.setup', error: { details: ['jellyseerr_other_server'] } },
+        ]);
+      world.seerr.type = 1; // Plex
+      expect((await run('run', { ...everything, libraries })).failed).toMatchObject([
+        { step: 'jellyseerr.setup', error: { details: ['jellyseerr_other_server'] } },
+      ]);
+      expect(world.seerr.passwords).toEqual([]);
+      expect(world.calls).not.toContain('POST jellyseerr/api/v1/auth/jellyfin');
+    },
+  );
+
+  it('does not sign in to a Seerr it cannot check, and says why (D-155)', async () => {
+    const { world, run } = setup();
+    await run();
+    delete world.keys['jellyseerr'];
+    world.jf.quickConnect = false;
+    const signIns = () =>
+      world.calls.filter((c) => c === 'POST jellyseerr/api/v1/auth/jellyfin').length;
+    const before = signIns();
+    expect((await run()).failed).toMatchObject([
+      { step: 'jellyseerr.setup', error: { details: ['jellyseerr_quick_connect_off'] } },
+    ]);
+    expect(signIns()).toBe(before);
+    world.jf.quickConnect = true;
+    expect((await run()).failed).toEqual([]);
+  });
+
+  it('says so when another account set Seerr up, and goes on once it is an administrator', async () => {
+    const { world, run } = setup();
+    await run();
+    delete world.keys['jellyseerr'];
+    const admin = world.seerr.admin as { jellyfinUserId: string };
+    admin.jellyfinUserId = 'u-partner';
+    expect((await run()).failed).toMatchObject([
+      { step: 'jellyseerr.setup', error: { details: ['jellyseerr_other_admin'] } },
+    ]);
+    admin.jellyfinUserId = world.jf.userId; // the fake knows one administrator
+    expect((await run()).failed).toEqual([]);
+  });
+
   it('gives up on Seerr after four more sign-ins', async () => {
     const world = new World();
     world.seerr.refuseSessions = 5;

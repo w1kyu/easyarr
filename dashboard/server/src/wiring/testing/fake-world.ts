@@ -558,6 +558,8 @@ export class World {
     restores: 0,
     /** Sign-in tokens. They live in Jellyfin's database, so a restore replaces them. */
     sessions: [] as string[],
+    /** Quick Connect is on in a fresh Jellyfin. */
+    quickConnect: true,
     /** POST /Items/{id}/Refresh calls: the item id plus the query. Not in a backup. */
     refreshes: [] as Json[],
   };
@@ -576,6 +578,9 @@ export class World {
     apiKey: 'seerr-key',
     /** GET /settings/logs `results`: newest first; extra fields are repeated in `data`. */
     log: [] as Json[],
+    /** Linked to somebody else's Jellyfin: `passwords` = what that server got to see. */
+    foreign: false,
+    passwords: [] as unknown[],
     /** How many sessions Seerr refuses after the first sign-in (seen after a restore, CI). */
     refuseSessions: 0,
     /** How many POST /settings/jellyfin time out (a slow Jellyfin right after a restore). */
@@ -879,6 +884,13 @@ export class World {
       if (path === '/Startup/Complete') this.jf.wizardDone = true;
       return [204, undefined];
     }
+    if (path === '/QuickConnect/Enabled') return [200, this.jf.quickConnect];
+    if (path === '/QuickConnect/Connect') {
+      if (!this.jf.quickConnect) return [401, '"Quick connect is disabled"'];
+      return q.get('secret') === 'own-secret'
+        ? [200, { Authenticated: false, Secret: 'own-secret', Code: '123456' }]
+        : [404, '"Unknown secret"'];
+    }
     if (path === '/Users/AuthenticateByName') {
       if (this.jf.user?.name !== b['Username'] || this.jf.user?.pw !== b['Pw'])
         return [401, 'Error processing request.'];
@@ -1026,12 +1038,24 @@ export class World {
     const b = body as Json;
     if (path === '/api/v1/settings/public')
       return [200, { initialized: this.seerr.initialized, mediaServerType: this.seerr.type }];
+    if (path === '/api/v1/auth/jellyfin/quickconnect/initiate' && m === 'POST') {
+      if (this.seerr.type !== 2)
+        return [403, { message: 'Quick Connect is only supported by Jellyfin.' }];
+      if (this.seerr.foreign) return [200, { code: '654321', secret: 'foreign-secret' }];
+      return this.jf.quickConnect && this.seerr.jellyfin['ip'] !== ''
+        ? [200, { code: '123456', secret: 'own-secret' }]
+        : [500, { message: 'Failed to initiate quick connect.' }];
+    }
     // Seerr v3.5.1 server/routes/auth.ts POST /jellyfin.
     if (path === '/api/v1/auth/jellyfin') {
       const sj = this.seerr.jellyfin;
       if (sj['ip'] !== '' && b['hostname'])
         return [500, { error: 'Jellyfin hostname already configured' }];
       if (sj['ip'] === '' && !b['hostname']) return [500, { error: 'No hostname provided.' }];
+      if (this.seerr.foreign) {
+        this.seerr.passwords.push(b['password']);
+        return [401, { message: 'INVALID_CREDENTIALS' }];
+      }
       if (this.jf.user?.name !== b['username'] || this.jf.user?.pw !== b['password'])
         return [401, { message: 'INVALID_CREDENTIALS' }];
       if (this.seerr.type === 4) {

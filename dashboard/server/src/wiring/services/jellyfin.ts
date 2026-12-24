@@ -95,6 +95,22 @@ export class JellyfinClient {
     return this.http.json('/System/Info/Public', publicInfoSchema);
   }
 
+  /** Anonymous. */
+  quickConnectEnabled() {
+    return this.http.json('/QuickConnect/Enabled', z.boolean());
+  }
+
+  /** Whether this Jellyfin made that Quick Connect secret (anonymous; 401 = Quick Connect is off). */
+  async knowsQuickConnect(secret: string): Promise<boolean> {
+    try {
+      await this.http.json(`/QuickConnect/Connect?secret=${encodeURIComponent(secret)}`);
+      return true;
+    } catch (err) {
+      if (err instanceof ServiceError && [400, 401, 404].includes(err.status ?? 0)) return false;
+      throw err;
+    }
+  }
+
   /**
    * First-run wizard without a browser. GET /Startup/User creates the initial user (Jellyfin has no
    * other caller), POST names it and sets the password (403 = it already has one).

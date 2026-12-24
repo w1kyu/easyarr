@@ -30,7 +30,7 @@ it('Jellyfin with another account: also says what to do when the name exists the
 
 const failed = (
   id: string,
-  code: 'auth' | 'disk_full' | 'disk_read_only',
+  code: 'auth' | 'rejected' | 'disk_full' | 'disk_read_only',
   details: string[] = [],
 ) =>
   render(
@@ -53,6 +53,18 @@ it("Cleanuparr's lost password: says what helps, and that is not a restart (D-13
   expect(text).toMatch(/If not, download a backup there, uninstall EasyArr/);
   expect(text).not.toMatch(/[Rr]estart/);
 });
+
+it.each([
+  ['jellyseerr_other_admin', 'auth', /Somebody else set up the request page.*tick Admin/],
+  ['jellyseerr_other_server', 'rejected', /another media server.*didn't send your password/],
+  ['jellyseerr_quick_connect_off', 'rejected', /tick "Enable Quick Connect on this server"/],
+] as const)(
+  'a request page that is set up already: %s says what helps (D-155)',
+  (d, code, text) => {
+    failed('jellyseerr.setup', code, [d]);
+    expect(screen.getByText(text).textContent).not.toMatch(/[Rr]estarting/);
+  },
+);
 
 it.each([
   ['disk_full', /disk is full/],

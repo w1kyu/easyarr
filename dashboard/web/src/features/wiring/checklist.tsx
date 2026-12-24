@@ -106,6 +106,10 @@ export function useStepProblem() {
       });
     if (e.details.includes('cleanuparr_password_lost'))
       return t('wiring.problem.cleanuparrPasswordLost');
+    if (e.details.includes('jellyseerr_other_admin')) return t('wiring.problem.seerrOtherAdmin');
+    if (e.details.includes('jellyseerr_other_server')) return t('wiring.problem.seerrOtherServer');
+    if (e.details.includes('jellyseerr_quick_connect_off'))
+      return t('wiring.problem.seerrQuickConnectOff');
     if (e.code === 'disk_full' || e.code === 'disk_read_only') return t(`wiring.error.${e.code}`);
     if (row.id === 'recyclarr.sync') return t('wiring.problem.recyclarr');
     if (row.id === 'prowlarr.indexers')
