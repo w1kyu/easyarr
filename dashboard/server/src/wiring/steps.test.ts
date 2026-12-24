@@ -1052,6 +1052,94 @@ describe('wiring steps', () => {
     });
   });
 
+  describe('Jellyseerr and Lidarr follow a preset change, never over a change by hand (D-137)', () => {
+    const preset = (quality: WiringPlan['quality']): WiringPlan => ({ ...everything, quality });
+    const profile = (w: World, app: 'sonarr' | 'radarr' | 'lidarr', id: unknown) =>
+      w.arr[app].coll('qualityprofile').items.find((p) => p['id'] === id)?.['name'];
+    /** What new requests and new artists get, by name. */
+    const used = (w: World) => ({
+      shows: profile(w, 'sonarr', w.seerr.sonarr.items[0]?.['activeProfileId']),
+      movies: profile(w, 'radarr', w.seerr.radarr.items[0]?.['activeProfileId']),
+      music: profile(
+        w,
+        'lidarr',
+        w.arr.lidarr.coll('rootfolder').items[0]?.['defaultQualityProfileId'],
+      ),
+    });
+    const all = (name: string) => ({ shows: name, movies: name, music: name });
+    const choose = (w: World, name: string) => {
+      const id = (app: 'sonarr' | 'lidarr') =>
+        w.arr[app].coll('qualityprofile').items.find((p) => p['name'] === name)?.['id'];
+      Object.assign(w.seerr.sonarr.items[0] as Json, {
+        activeProfileId: id('sonarr'),
+        activeProfileName: name,
+      });
+      Object.assign(w.arr.lidarr.coll('rootfolder').items[0] as Json, {
+        defaultQualityProfileId: id('lidarr'),
+      });
+    };
+    /** An install as v0.1.0 left it: nothing recorded about the values it wrote. */
+    const asOldVersion = (store: MemoryLedger) => {
+      store.ledger = store.ledger.map((e) => ({ ...e, written: undefined }));
+    };
+
+    it('updates both on every change, and changes nothing on the next run', async () => {
+      const { world: w, run } = setup();
+      await run('run', preset('balanced'));
+      Object.assign(w.seerr.sonarr.items[0] as Json, { tagRequests: true }); // the user's
+      for (const [quality, name] of [
+        ['best', 'EasyArr (Best quality)'],
+        ['small', 'EasyArr (Save space)'],
+        ['balanced', 'EasyArr (Balanced)'],
+      ] as const) {
+        expect((await run('run', preset(quality))).failed).toEqual([]);
+        expect(used(w)).toEqual(all(name));
+        expect(w.seerr.sonarr.items[0]).toMatchObject({
+          activeProfileName: name,
+          tagRequests: true,
+        });
+        expect(await run('run', preset(quality))).toMatchObject({ failed: [], changes: 0 });
+      }
+    });
+
+    it('keeps a profile chosen by hand', async () => {
+      const { world: w, run } = setup();
+      await run('run', preset('balanced'));
+      choose(w, 'Any');
+      for (const mode of ['run', 'repair'] as const)
+        expect((await run(mode, preset('best'))).failed).toEqual([]);
+      expect(used(w)).toEqual({ shows: 'Any', movies: 'EasyArr (Best quality)', music: 'Any' });
+    });
+
+    it('gets the EasyArr profile later when Recyclarr could not make it at first', async () => {
+      const { world: w, run } = setup();
+      w.recyclarrFailures = 1;
+      await run('run', preset('balanced'));
+      expect(used(w)).toMatchObject({ shows: 'HD-1080p', movies: 'HD-1080p' });
+      expect((await run('run', preset('balanced'))).failed).toEqual([]);
+      expect(used(w)).toEqual(all('EasyArr (Balanced)'));
+    });
+
+    it('repairs an install of v0.1.0 that changed its preset, but not a choice by hand', async () => {
+      for (const byHand of [null, 'Any']) {
+        const { world: w, store, run } = setup();
+        await run('run', preset('balanced'));
+        const before = structuredClone([
+          w.seerr.sonarr.items,
+          w.arr.lidarr.coll('rootfolder').items,
+        ]);
+        await run('run', preset('small'));
+        // v0.1.0 made the new profiles and left Jellyseerr and Lidarr's folder as they were.
+        [w.seerr.sonarr.items, w.arr.lidarr.coll('rootfolder').items] = before as [Json[], Json[]];
+        asOldVersion(store);
+        if (byHand) choose(w, byHand);
+        expect((await run('run', preset('small'))).failed).toEqual([]);
+        const name = byHand ?? 'EasyArr (Save space)';
+        expect(used(w)).toMatchObject({ shows: name, music: name });
+      }
+    });
+  });
+
   const usenetPlan: WiringPlan = {
     ...everything,
     torrents: false,

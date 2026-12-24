@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import {
   containerName,
+  QUALITY_PRESETS,
   languageCountry,
   primaryLanguage,
   type LanguageCode,
@@ -109,8 +110,41 @@ const RENAME_FIELD = {
   lidarr: 'renameTracks',
 } as const;
 
-/** Same naming as the Recyclarr-managed Sonarr/Radarr profiles: "EasyArr (Balanced)". */
-const lidarrProfileName = (plan: WiringPlan) => qualityProfileName(plan.quality);
+const EASYARR_PROFILES: readonly string[] = QUALITY_PRESETS.map(qualityProfileName);
+
+interface NamedProfile {
+  id: number;
+  name: string;
+}
+
+/** The preset's profile, else the app's own `fallback` (Recyclarr's sync may have failed). */
+const presetProfile = (profiles: NamedProfile[], plan: WiringPlan, fallback: string) =>
+  profiles.find((p) => p.name === qualityProfileName(plan.quality)) ??
+  profiles.find((p) => p.name === fallback) ??
+  profiles[0];
+
+/**
+ * Brings a stored profile id in line with the preset (D-137), once the preset's profile exists.
+ * v0.1.0 noted no value: it always wrote the profile of the first setup, and that is EasyArr's oldest.
+ */
+const followPreset = async (
+  ctx: StepContext,
+  key: string,
+  profiles: NamedProfile[],
+  current: unknown,
+  write: (profile: NamedProfile) => Promise<unknown>,
+) => {
+  const wanted = profiles.find((p) => p.name === qualityProfileName(ctx.plan.quality));
+  if (!wanted) return;
+  const ours = profiles.filter((p) => EASYARR_PROFILES.includes(p.name)).map((p) => p.id);
+  await ctx.follow(
+    key,
+    String(current),
+    String(wanted.id),
+    async () => void (await write(wanted)),
+    current === Math.min(...ours),
+  );
+};
 
 const libsFor = (plan: WiringPlan) => LIBRARIES.filter((l) => plan.libraries[l.lib]);
 const anyTorrentOrUsenet = (plan: WiringPlan) => plan.torrents || plan.usenet;
@@ -258,7 +292,7 @@ export function buildSteps(deps: StepDeps): {
     enabled: (p) => p.libraries.music,
     async run(ctx) {
       const l = await servarr('lidarr');
-      const name = lidarrProfileName(ctx.plan);
+      const name = qualityProfileName(ctx.plan.quality);
       const byName = async () => (await l.qualityProfiles()).find((p) => p.name === name);
       await ctx.resource({
         key: `lidarr.qualityprofile.${ctx.plan.quality}`,
@@ -304,20 +338,19 @@ export function buildSteps(deps: StepDeps): {
     async run(ctx) {
       const a = await servarr(app);
       const path = `/data/media/${category}`;
-      await ctx.resource({
+      // Only Lidarr's folder has a default profile.
+      const profiles = app === 'lidarr' ? await a.qualityProfiles() : [];
+      const quality = presetProfile(profiles, ctx.plan, 'Standard');
+      const folder = await ctx.resource({
         key: `${app}.rootfolder`,
         kind: 'rootfolder',
         name: path,
+        ...(quality ? { written: String(quality.id) } : {}),
         exists: async (id) => (await a.rootFolders()).some((r) => String(r.id) === id),
         find: () => a.rootFolderByPath(path),
         create: async () => {
           let body: Record<string, unknown> = { path };
           if (app === 'lidarr') {
-            const profiles = await a.qualityProfiles();
-            const quality =
-              profiles.find((p) => p.name === lidarrProfileName(ctx.plan)) ??
-              profiles.find((p) => p.name === 'Standard') ??
-              profiles[0];
             const metadata = (await a.metadataProfiles()).find((p) => p.name === 'Standard');
             if (!quality || !metadata)
               throw new ServiceError('lidarr', 'starting', 'default profiles missing');
@@ -335,6 +368,18 @@ export function buildSteps(deps: StepDeps): {
           return String(created.id);
         },
       });
+      if (app === 'lidarr') {
+        const have = (await a.rootFolders()).find((r) => String(r.id) === folder);
+        if (have) {
+          await followPreset(
+            ctx,
+            `${app}.rootfolder`,
+            profiles,
+            have['defaultQualityProfileId'],
+            (p) => a.put(`/rootfolder/${have.id}`, { ...have, defaultQualityProfileId: p.id }),
+          );
+        }
+      }
 
       const client = async (
         impl: 'QBittorrent' | 'Sabnzbd',
@@ -1116,9 +1161,12 @@ export function buildSteps(deps: StepDeps): {
           baseUrl: URL_BASE[kind],
         };
         const externalUrl = `${publicUrl}${URL_BASE[kind]}`;
-        await ctx.resource({
+        const profiles = await (await servarr(kind)).qualityProfiles();
+        const profile = presetProfile(profiles, ctx.plan, 'HD-1080p');
+        const id = await ctx.resource({
           key: `jellyseerr.${kind}`,
           kind: 'server',
+          ...(profile ? { written: String(profile.id) } : {}),
           name: l.app === 'sonarr' ? 'Sonarr' : 'Radarr',
           exists: async (id) => (await s.list(apiKey, kind)).some((x) => String(x.id) === id),
           find: async () => {
@@ -1129,11 +1177,6 @@ export function buildSteps(deps: StepDeps): {
           },
           create: async () => {
             const test = await s.test(apiKey, kind, target);
-            const wanted = qualityProfileName(ctx.plan.quality);
-            const profile =
-              test.profiles.find((p) => p.name === wanted) ??
-              test.profiles.find((p) => p.name === 'HD-1080p') ??
-              test.profiles[0];
             const folder =
               test.rootFolders.find(
                 (r) => r.path.replace(/\/$/, '') === `/data/media/${l.category}`,
@@ -1174,6 +1217,16 @@ export function buildSteps(deps: StepDeps): {
             return String(await s.add(apiKey, kind, body));
           },
         });
+        const server = (await s.list(apiKey, kind)).find((x) => String(x.id) === id);
+        if (server) {
+          await followPreset(ctx, `jellyseerr.${kind}`, profiles, server['activeProfileId'], (p) =>
+            s.update(apiKey, kind, server.id, {
+              ...server,
+              activeProfileId: p.id,
+              activeProfileName: p.name,
+            }),
+          );
+        }
         if (ctx.mode === 'repair') {
           // The app's key was reset (D-126).
           for (const x of await s.list(apiKey, kind)) {
