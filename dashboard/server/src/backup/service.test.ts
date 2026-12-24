@@ -321,7 +321,7 @@ describe('creating backups', () => {
 
   it('runs the automatic backup once a day at the chosen local time and keeps the newest N', async () => {
     const a = path.join(root, 'a');
-    await finishedInstall(a);
+    await finishedInstall(a, new Date('2026-11-08T10:00:00Z'));
     let now = new Date('2026-11-09T02:30:00Z'); // 03:30 in Berlin
     const { svc } = service(a, { now: () => now });
     await svc.saveSettings({
@@ -376,6 +376,66 @@ describe('creating backups', () => {
     });
     now = new Date('2026-11-12T09:00:00Z');
     expect(await svc.due()).toBe(false);
+  });
+
+  it('catches up at any hour when the device is off every night at the chosen time (D-150)', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a, new Date('2026-11-08T10:00:00Z'));
+    let now = new Date('2026-11-08T11:00:00Z');
+    const { svc } = service(a, { now: () => now });
+    const berlin = { enabled: true, hour: 23, minute: 30, keep: 7, timeZone: 'Europe/Berlin' };
+    await svc.saveSettings(berlin);
+    const made: string[] = [];
+    // On from 08:00 to 22:00 in Berlin, for ten days.
+    for (let day = 9; day < 19; day++) {
+      for (let hour = 7; hour < 21; hour++) {
+        now = new Date(Date.UTC(2026, 10, day, hour));
+        if (await svc.due()) await svc.runAutomatic().then(() => made.push(now.toISOString()));
+      }
+    }
+    expect(made.map((m) => m.slice(8, 13))).toEqual(['10T11', '12T12', '14T13', '16T14', '18T15']);
+  });
+
+  it('keeps the new backup when a wrong clock dated an older one in the future', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    const { svc } = service(a, { now: () => new Date('2026-11-09T04:00:00Z') });
+    await svc.saveSettings({ enabled: true, hour: 4, minute: 0, keep: 1, timeZone: 'UTC' });
+    const wrong = path.join(a, 'backups', 'easyarr-backup-2041-01-01-0400.easyarr');
+    await fs.mkdir(path.dirname(wrong), { recursive: true });
+    await fs.writeFile(wrong, 'x');
+    const later = new Date('2041-01-01T04:00:00Z');
+    await fs.utimes(wrong, later, later);
+    await svc.runAutomatic();
+    expect((await svc.files()).map((f) => f.name)).toEqual([
+      'easyarr-backup-2026-11-09-0400.easyarr',
+    ]);
+  });
+
+  it.each([
+    // Berlin skips 02:00–03:00 on 28 March 2027 and has it twice on 31 October 2027.
+    ['summer time begins', '2027-03-27T12:00:00Z', 3, ['27-1300', '28-0300', '29-0230']],
+    ['summer time ends', '2027-10-30T12:00:00Z', 3, ['30-1400', '31-0230', '01-0230']],
+    ['29 February', '2028-02-28T12:00:00Z', 3, ['28-1300', '29-0230', '01-0230']],
+    ['New Year', '2027-12-31T12:00:00Z', 3, ['31-1300', '01-0230', '02-0230']],
+  ])('%s: one backup a day at the local time', async (_, start, days, expected) => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a, new Date(Date.parse(start) - 86_400_000));
+    let now = new Date(start);
+    const { svc } = service(a, { now: () => now });
+    await svc.saveSettings({
+      enabled: true,
+      hour: 2,
+      minute: 30,
+      keep: 7,
+      timeZone: 'Europe/Berlin',
+    });
+    for (let min = 0; min < (days - 1) * 1440; min += 10) {
+      now = new Date(Date.parse(start) + min * 60_000);
+      if (await svc.due()) await svc.runAutomatic();
+    }
+    const names = (await svc.files()).map((f) => f.name.slice(-15, -8));
+    expect(names.sort()).toEqual([...expected].sort());
   });
 
   it('tries the automatic backup again when another job started in the same moment', async () => {

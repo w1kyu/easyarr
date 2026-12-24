@@ -259,14 +259,15 @@ export class BackupService {
    * Keeps the newest `keep` automatic backups of this install. Files the user put there by other
    * names stay, and so do automatic backups older than this install: after an uninstall the
    * backups folder in Home survives, and those files are the only copy of the old setup (D-089).
+   * `made`: just written, so it stays, even when a wrong clock dated an older file later.
    */
-  private async prune(): Promise<void> {
+  private async prune(made?: string): Promise<void> {
     const { value: state } = await stateStore(this.opts.stateDir).load();
     const keep = this.settingsFrom(state).keep;
     const auto = (await this.files()).filter(
-      (f) => AUTO_NAME.test(f.name) && f.createdAt >= state.createdAt,
+      (f) => AUTO_NAME.test(f.name) && f.createdAt >= state.createdAt && f.name !== made,
     );
-    for (const f of auto.slice(keep)) {
+    for (const f of auto.slice(made ? keep - 1 : keep)) {
       await fs.unlink(path.join(this.opts.backupsDir, f.name)).catch(() => undefined);
     }
   }
@@ -365,7 +366,7 @@ export class BackupService {
     try {
       const { name, data } = await this.create('automatic');
       await writeFileAtomic(path.join(this.opts.backupsDir, name), data);
-      await this.prune();
+      await this.prune(name);
       result = { ok: true, error: null };
     } catch (err) {
       // Another job took the gate since due(): no failure, the timer tries again in a minute.
@@ -394,7 +395,8 @@ export class BackupService {
   }
 
   /**
-   * Is an automatic backup due? Once a day, at or after the chosen time (catches missed runs).
+   * Is an automatic backup due? Once a day, at or after the chosen time (catches missed runs). At any
+   * time after two days without one: the device may be off every day at the chosen time (D-150).
    * Never on the day of the install: right after Finish the apps are still busy (Jellyfin answered
    * its backup request with 500 in the owner test) and there is nothing worth keeping yet (D-089).
    */
@@ -411,6 +413,8 @@ export class BackupService {
     if (!s.lastAuto && localParts(new Date(state.createdAt), s.timeZone).day === now.day) {
       return false;
     }
+    const last = Date.parse(s.lastAuto?.at ?? state.createdAt);
+    if (this.now().getTime() - last > 2 * 86_400_000) return true;
     return now.hour * 60 + now.minute >= s.hour * 60 + s.minute;
   }
 
