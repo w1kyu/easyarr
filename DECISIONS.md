@@ -746,3 +746,8 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** Cleanuparr adds a new app with its search off, so missing movies were never searched again.
 **Alternatives:** Switch it on in every run (overwrites the user).
 **Trade-off:** On an older install, somebody who switched it off by hand for a library that came later gets it on once more.
+
+### D-141 — "Not now" is kept across a restart (2026-12-24)
+**Decision:** The items hidden with "Not now" are in `state.stuckDismissed` (id → until when, 7 days as before). Changes D-068, which kept them in memory. If the file can't be written, the item is still hidden until the next restart. A restore keeps this device's list.
+**Why:** Every update, power cut or restart brought back everything the user had hidden.
+**Alternatives:** Hide for good (the user would never hear of it again).

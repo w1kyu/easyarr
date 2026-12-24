@@ -659,6 +659,7 @@ export class BackupService {
               backups: { ...schedule, lastAuto },
               // Seerr isn't in the backup: its requests, and so their retries, are this device's.
               requestRetries: currentState.requestRetries ?? [],
+              stuckDismissed: currentState.stuckDismissed ?? {},
             }),
           ),
         ),

@@ -56,6 +56,11 @@ export interface StuckDeps extends ProbeDeps {
   autoAccept(): Promise<boolean>;
   /** Uses up a failed request's one automatic retry; false = not (or no longer) allowed. */
   claimRetry(key: string): Promise<boolean>;
+  /** What the user hid with "Not now": id → until when (ms). */
+  dismissals: {
+    load(): Promise<Record<string, number>>;
+    save(all: Record<string, number>): Promise<void>;
+  };
   log?: Pick<Logger, 'info' | 'warn'>;
   now?: () => number;
 }
@@ -204,11 +209,33 @@ export function claimRequestRetry(stateDir: string, lock: Mutex, key: string): P
   });
 }
 
+/** Keeps "Not now" in state.json, so an update or a restart doesn't bring everything back (D-141). */
+export function storedDismissals(stateDir: string, lock: Mutex): StuckDeps['dismissals'] {
+  const store = stateStore(stateDir);
+  return {
+    load: async () => (await store.load()).value.stuckDismissed ?? {},
+    save: (stuckDismissed) =>
+      lock.run(async () => store.save({ ...(await store.load()).value, stuckDismissed })),
+  };
+}
+
+const GENERIC_TITLES = ['A movie', 'A show'];
+
 const pad = (n: unknown) => String(n ?? 0).padStart(2, '0');
+
+class AppHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
 
 export class StuckFinder {
   private readonly entries = new Map<string, Entry>();
-  private readonly dismissed = new Map<string, number>();
+  private dismissed = new Map<string, number>();
+  private dismissedLoaded = false;
   private running = false;
   private timer: NodeJS.Timeout | undefined;
   private first: NodeJS.Timeout | undefined;
@@ -232,8 +259,16 @@ export class StuckFinder {
     if (this.running) return 'skipped';
     this.running = true;
     try {
+      if (!this.dismissedLoaded) {
+        this.dismissed = new Map(Object.entries(await this.deps.dismissals.load()));
+        this.dismissedLoaded = true;
+      }
       const used = await this.deps.used();
       const keys = await this.deps.keys();
+      for (const id of [...this.entries.keys()]) {
+        const app = id.split(':')[0];
+        if (!used.has(app === 'seerr' ? 'jellyseerr' : (app as App))) this.entries.delete(id);
+      }
       if (used.has('jellyseerr') && keys['jellyseerr']) {
         await this.failedRequests(keys['jellyseerr']).catch((err: unknown) =>
           this.deps.log?.warn({ err: (err as Error).message }, 'request page check failed'),
@@ -262,12 +297,36 @@ export class StuckFinder {
   async act(id: string, action: StuckAction): Promise<'ok' | 'changed' | 'unknown'> {
     const e = this.entries.get(id);
     if (!e || !e.item.actions.includes(action)) return 'unknown';
-    const keys = await this.deps.keys();
     if (action === 'dismiss') {
-      this.dismissed.set(id, this.now() + DISMISS_MS);
+      const now = this.now();
+      for (const [old, until] of this.dismissed) if (until < now) this.dismissed.delete(old);
+      this.dismissed.set(id, now + DISMISS_MS);
       if (e.item.kind === 'autoAccepted') this.entries.delete(id);
+      // A full disk must not keep the item on the page: it's hidden until the next restart then.
+      await this.deps.dismissals
+        .save(Object.fromEntries(this.dismissed))
+        .catch((err: unknown) =>
+          this.deps.log?.warn({ err: (err as Error).message }, 'could not save "Not now"'),
+        );
       return 'ok';
     }
+    try {
+      return await this.actInApp(id, e, action);
+    } catch (err) {
+      // Deleted or finished in the app since the last check. "accept" can also get a 404 for a
+      // release the app can't match, and that one the user must see.
+      if (action === 'accept' || !(err instanceof AppHttpError && err.status === 404)) throw err;
+      this.entries.delete(id);
+      return 'unknown';
+    }
+  }
+
+  private async actInApp(
+    id: string,
+    e: Entry,
+    action: StuckAction,
+  ): Promise<'ok' | 'changed' | 'unknown'> {
+    const keys = await this.deps.keys();
     if (action === 'retry' && e.item.kind === 'requestFailed' && e.ref !== undefined) {
       await this.seerr(keys['jellyseerr'] ?? '', 'POST', `/request/${e.ref}/retry`);
       this.entries.delete(id);
@@ -308,9 +367,6 @@ export class StuckFinder {
 
   private async check(app: App, key: string) {
     const now = this.now();
-    for (const [id, until] of this.dismissed) {
-      if (until < now) this.dismissed.delete(id);
-    }
     const queue = await this.call<{ records?: Record<string, unknown>[] }>(
       app,
       key,
@@ -330,7 +386,6 @@ export class StuckFinder {
         continue;
       const id = `${app}:queue:${String(q['id'])}`;
       live.add(id);
-      if (this.entries.has(id)) continue;
       const messages = (q['statusMessages'] as { messages?: string[] }[] | undefined) ?? [];
       const detail =
         messages.flatMap((m) => m.messages ?? [])[0] ?? String(q['errorMessage'] ?? '');
@@ -341,7 +396,7 @@ export class StuckFinder {
           type: app === 'radarr' ? 'movie' : 'series',
           title: queueTitle(app, q),
           ...(detail ? { detail } : {}),
-          since: new Date(now).toISOString(),
+          since: this.entries.get(id)?.item.since ?? new Date(now).toISOString(),
           actions: ACTIONS.downloadProblem,
         },
         checkedAt: now,
@@ -506,7 +561,9 @@ export class StuckFinder {
     for (const r of res.results ?? []) {
       const id = `seerr:request:${String(r['id'])}`;
       live.add(id);
-      if (this.entries.has(id)) continue;
+      const known = this.entries.get(id);
+      // The network fault that made the request fail may have hidden its title too: ask again.
+      if (known && !GENERIC_TITLES.includes(known.item.title)) continue;
       const media = (r['media'] as Record<string, unknown> | undefined) ?? {};
       const movie = (r['type'] ?? media['mediaType']) === 'movie';
       let title = movie ? 'A movie' : 'A show';
@@ -598,7 +655,8 @@ export class StuckFinder {
       ...(body ? { body: JSON.stringify(body) } : {}),
       signal: AbortSignal.timeout(timeoutMs ?? this.deps.timeoutMs ?? 15_000),
     });
-    if (!res.ok) throw new Error(`${method} ${url.split('?')[0]}: HTTP ${res.status}`);
+    if (!res.ok)
+      throw new AppHttpError(`${method} ${url.split('?')[0]}: HTTP ${res.status}`, res.status);
     const text = await res.text();
     return (text ? JSON.parse(text) : {}) as T;
   }

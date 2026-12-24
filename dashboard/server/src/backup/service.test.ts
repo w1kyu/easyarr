@@ -632,7 +632,7 @@ describe('restoring', () => {
     expect(await svc.due()).toBe(true);
   });
 
-  it('a restore keeps the backup schedule, last backup and request retries of this device', async () => {
+  it('a restore keeps the backup schedule, last backup and request notes of this device', async () => {
     const file = await backupFromA();
     const b = await freshB();
     const backups = {
@@ -644,16 +644,22 @@ describe('restoring', () => {
       lastAuto: { at: '2026-12-08T04:30:00.000Z', day: '2026-12-08', ok: true, error: null },
     };
     const requestRetries = ['5@2026-12-08T10:00:00.000Z'];
+    const stuckDismissed = { 'seerr:request:5': Date.parse('2026-12-15T10:00:00Z') };
     await stateStore(b).save({
       ...(await stateStore(b).load()).value,
       backups,
       requestRetries,
+      stuckDismissed,
     });
     const { svc } = service(b, { now: () => new Date('2026-12-09T01:00:00Z') });
     await svc.saveUpload(file);
     const run = await svc.prepareRestore({ kind: 'upload' }, undefined);
     expect(await run(() => undefined)).toEqual({ ok: true });
-    expect((await stateStore(b).load()).value).toMatchObject({ backups, requestRetries });
+    expect((await stateStore(b).load()).value).toMatchObject({
+      backups,
+      requestRetries,
+      stuckDismissed,
+    });
   });
 
   it('keeps what EasyArr noted about the apps that are never in a backup (D-130)', async () => {

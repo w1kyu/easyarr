@@ -104,6 +104,18 @@ describe('Needs your attention (D-068)', () => {
     expect(liveRegions(await screen.findByText(/Something changed since/))).toHaveLength(1);
   });
 
+  it('a click on something that is already gone only loads the list again', async () => {
+    renderList([item({})]);
+    const calls = vi.fn(async () => Response.json({ error: 'not_found' }, { status: 404 }));
+    vi.stubGlobal('fetch', calls);
+    fireEvent.click(screen.getByRole('button', { name: 'Download in English' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: /Needs your/ })),
+    );
+    expect(calls).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/That didn't work/)).toBeNull();
+  });
+
   it('shows nothing when nothing is stuck', () => {
     renderList([]);
     expect(screen.queryByRole('heading', { name: /Needs your attention/ })).toBeNull();

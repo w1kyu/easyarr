@@ -9,6 +9,7 @@ import { NONE_YOU_NEED } from '../wiring/languages.js';
 import {
   claimRequestRetry,
   classify,
+  storedDismissals,
   REQUEST_RETRY_AFTER_MS,
   STUCK_AFTER_MS,
   StuckFinder,
@@ -212,6 +213,7 @@ function make(over: Partial<StuckDeps> = {}) {
     used: async () => new Set<ServiceId>(['radarr', 'sonarr', 'jellyseerr']),
     autoAccept: async () => false,
     claimRetry: async (key) => !claimed.has(key) && !!claimed.add(key),
+    dismissals: { load: async () => ({}), save: async () => undefined },
     now: () => NOW,
     ...over,
   });
@@ -508,6 +510,94 @@ describe('StuckFinder (D-068)', () => {
         await fs.rm(dir, { recursive: true, force: true });
       }
     });
+  });
+
+  const importBlocked = (message: string) => ({
+    id: 99,
+    movieId: 7,
+    title: 'Sintel.2010.1080p.WEB-DL',
+    movie: { title: 'Sintel', year: 2010 },
+    trackedDownloadState: 'importBlocked',
+    trackedDownloadStatus: 'warning',
+    statusMessages: [{ title: 'Sintel', messages: [message] }],
+  });
+
+  it('forgets the items of an app that is no longer used', async () => {
+    const used = new Set<ServiceId>(['radarr', 'sonarr', 'jellyseerr']);
+    const { finder, data } = make({ used: async () => used });
+    data.radarrMissing = [sintel];
+    await finder.runOnce();
+    expect(finder.list()).toHaveLength(1);
+    used.delete('radarr');
+    await finder.runOnce();
+    expect(finder.list()).toEqual([]);
+  });
+
+  it('shows the current reason of a stuck download, with the time it began', async () => {
+    let now = NOW;
+    const { finder, data } = make({ now: () => now });
+    data.radarrQueue = [importBlocked('No files found are eligible for import')];
+    await finder.runOnce();
+    now += 3600_000;
+    data.radarrQueue = [importBlocked('Not enough free space')];
+    await finder.runOnce();
+    expect(finder.list()).toMatchObject([{ detail: 'Not enough free space', since: ago(0) }]);
+  });
+
+  it('looks up the title of a failed request again when Seerr could not say it', async () => {
+    let offline = true;
+    const arr = fakeArr();
+    const { finder } = make({
+      fetch: (async (url, init) =>
+        offline && String(url).includes('/api/v1/movie/')
+          ? Response.json({ message: 'Unable to retrieve movie.' }, { status: 500 })
+          : arr.fetchImpl(url, init)) as typeof fetch,
+    });
+    arr.data.seerrFailed = [{ id: 5, type: 'movie', media: { tmdbId: 9761 }, createdAt: ago(DAY) }];
+    await finder.runOnce();
+    offline = false;
+    await finder.runOnce();
+    expect(finder.list()).toMatchObject([{ title: 'Elephants Dream' }]);
+  });
+
+  it('a button for something that is gone in the app removes it from the list', async () => {
+    const arr = fakeArr();
+    // Radarr's and Seerr's answers for an id they no longer have.
+    const { finder } = make({
+      fetch: (async (url, init) =>
+        init?.method === 'DELETE' || init?.method === 'POST'
+          ? Response.json({ message: 'NotFound' }, { status: 404 })
+          : arr.fetchImpl(url, init)) as typeof fetch,
+    });
+    arr.data.radarrQueue = [importBlocked('Not enough free space')];
+    arr.data.seerrFailed = [{ id: 5, type: 'movie', media: { tmdbId: 9761 }, createdAt: ago(DAY) }];
+    await finder.runOnce();
+    expect(finder.list()).toHaveLength(2);
+    expect(await finder.act('radarr:queue:99', 'replace')).toBe('unknown');
+    expect(await finder.act('seerr:request:5', 'retry')).toBe('unknown');
+    expect(finder.list()).toEqual([]);
+  });
+
+  it('"Not now" still holds after a restart, until its week is over', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'easyarr-stuck-'));
+    try {
+      const start = (now: number) => {
+        const it = make({ now: () => now, dismissals: storedDismissals(dir, new Mutex()) });
+        it.data.radarrMissing = [sintel];
+        return it.finder;
+      };
+      const before = start(NOW);
+      await before.runOnce();
+      await before.act('radarr:movie:7', 'dismiss');
+      const after = start(NOW + DAY);
+      await after.runOnce();
+      expect(after.list()).toEqual([]);
+      const later = start(NOW + 8 * DAY);
+      await later.runOnce();
+      expect(later.list()).toHaveLength(1);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 
   it('stays quiet while the VPN is down or every search site is paused', async () => {
