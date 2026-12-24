@@ -907,7 +907,8 @@ describe('restoring', () => {
   it('a disk that is full at the start of a restore changes nothing (D-132)', async () => {
     const file = await backupFromA();
     const b = await freshB();
-    const { svc, native } = service(b);
+    // A version of its own: the sync that this needs must not be marked either (D-153).
+    const { svc, native, recyclarr } = service(b, { version: '0.0.18' });
     await svc.saveUpload(file);
     const files = () =>
       Promise.all([stateStore(b).file, secretsStore(b).file].map((f) => fs.readFile(f, 'utf8')));
@@ -918,6 +919,7 @@ describe('restoring', () => {
     await expect(run((e) => events.push(e))).rejects.toMatchObject({ code: 'ENOSPC' });
     expect(events.at(-1)).toEqual({ type: 'step', step: 'easyarr', state: 'failed' });
     expect(await files()).toEqual(before);
+    expect(recyclarr.requireSync).not.toHaveBeenCalled();
     expect(native.restored).toEqual([]);
   });
 

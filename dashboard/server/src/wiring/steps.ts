@@ -876,7 +876,7 @@ export function buildSteps(deps: StepDeps): {
             ]);
           },
           // A rollback to v0.1.0 drops the note of what was written, but keeps the entry.
-          before.includes(profileValue(mine)),
+          [...before, profileValue(subtitleProfile(1, []))].includes(profileValue(mine)),
         );
       }
       let created = false;

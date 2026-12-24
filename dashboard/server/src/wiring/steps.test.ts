@@ -867,6 +867,11 @@ describe('wiring steps', () => {
       rollback();
       expect((await run('run', fr)).failed).toEqual([]);
       expect(subtitles(w)).toEqual([[1, 'French', 'fr']]);
+      // Also when the languages were removed: that list is never noted as set up.
+      await run('run', plan('fr', 'FR', []));
+      rollback();
+      expect((await run('run', fr)).failed).toEqual([]);
+      expect(subtitles(w)).toEqual([[1, 'French', 'fr']]);
       // A change by hand still stays.
       Object.assign(((w.bz.profiles[0] as Json)['items'] as Json[])[0] ?? {}, { hi: 'True' });
       rollback();

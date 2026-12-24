@@ -170,7 +170,8 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   stack killed in the first setup after the update; the update on a full disk, once there is space and the app was
   stopped and started; the rollback starts and keeps the setup; a v0.1.0 backup on the same and on a new install.
 - Known, not fixed: when the quality was changed in the new version, then a rollback to v0.1.0 and a new update
-  follow, later changes of the quality do not reach Jellyseerr and Lidarr's default. v0.1.0 drops the note (D-137).
+  follow, later changes of the quality do not reach Jellyseerr and Lidarr's default, and a second change of
+  the language does not reach Jellyfin's libraries. v0.1.0 drops the note (D-137).
 - Not from EasyArr: Sonarr, Radarr and Prowlarr that start on a full disk wait until somebody restarts EasyArr, and
   Jellyfin does not start with less than 2 GB of free space. Home shows both.
 - Not checked: umbrelOS itself, arm64, a real VPN, real downloads. The app package still pins the old images.

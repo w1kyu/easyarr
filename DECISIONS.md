@@ -812,4 +812,4 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 ### D-153 — After a restore from another version, the quality profiles are synced (2026-12-24)
 **Decision:** If another version of EasyArr made the backup, and Sonarr or Radarr is in it, the restore marks a Recyclarr sync as due (the mark of D-101). The wiring at the end of the restore then does it.
 **Why:** The backup brings back the profiles of the old version, but `recyclarr.yml` on the disk is already the new one, so no sync started. Found with the real apps: after a v0.1.0 backup was restored on the updated install, "Language: Not Original" was at −10000 again and Sonarr refused every dub (D-145).
-**Trade-off:** Changed scores in the "EasyArr (…)" profiles go back to the guide, as after an update (D-048). A backup of the same version keeps them.
+**Trade-off:** Changed scores in the "EasyArr (…)" profiles go back to the guide, as after an update (D-048). A backup of the same version keeps them. The mark is for both apps: when only one of them is in the backup, the scores of the other one go back to the guide too.

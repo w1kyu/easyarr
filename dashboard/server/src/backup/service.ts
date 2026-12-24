@@ -653,11 +653,6 @@ export class BackupService {
       },
     };
     try {
-      // Another version set up the quality profiles in this backup, and only a sync updates them (D-153).
-      const profiles = native.includes('sonarr') || native.includes('radarr');
-      if (profiles && backup.manifest.app.version !== this.opts.version) {
-        await this.opts.recyclarr.requireSync();
-      }
       registerSecrets(secretValues(secrets));
       // The install time and the automatic-backup schedule belong to this device, not the file (the
       // install time decides which automatic backups rotation may delete, D-089). A device without
@@ -710,6 +705,13 @@ export class BackupService {
       }
       step(id, 'running');
       try {
+        // Another version set up these quality profiles, and only a sync updates them (D-153).
+        if (
+          (id === 'sonarr' || id === 'radarr') &&
+          backup.manifest.app.version !== this.opts.version
+        ) {
+          await this.opts.recyclarr.requireSync();
+        }
         await this.opts.native.restore(id, backup.files.get(nativeFile(id)) as Buffer, {
           keys: current.apiKeys,
           accounts,
