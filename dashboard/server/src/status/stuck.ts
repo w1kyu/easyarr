@@ -472,7 +472,7 @@ export class StuckFinder {
       if (id.startsWith(`${app}:`) && !wanted.has(id)) this.checkedAt.delete(id);
     // Ask about the ones not looked at for the longest time.
     const due = [...wanted.entries()]
-      .filter(([id]) => (this.checkedAt.get(id) ?? 0) < now - VERDICT_TTL_MS)
+      .filter(([id]) => Math.abs(now - (this.checkedAt.get(id) ?? 0)) > VERDICT_TTL_MS)
       .filter(([id]) => (this.dismissed.get(id) ?? 0) < now)
       .sort((a, b) => (this.checkedAt.get(a[0]) ?? 0) - (this.checkedAt.get(b[0]) ?? 0))
       .slice(0, SEARCHES_PER_CHECK);

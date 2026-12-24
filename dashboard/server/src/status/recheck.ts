@@ -10,6 +10,8 @@ export type App = keyof typeof APPS;
 
 /** Searches started per app per check; checks run every 10 min → at most 18 per hour per app. */
 export const MAX_SEARCHES_PER_CHECK = 3;
+/** Sonarr asks the search sites once per episode of an EpisodeSearch: a long show must not flood them. */
+export const MAX_EPISODES_PER_CHECK = 50;
 /** Pause between two searches, so indexers see a trickle, not a burst. */
 export const SEARCH_GAP_MS = 20_000;
 /** The apps set no upper limit; 1000 films are 2.5 MB and a second of work for Radarr. */
@@ -131,9 +133,11 @@ export class MissingRecheck {
     const busy = new Set(
       (queue.records ?? []).map((r) => Number(r[app === 'radarr' ? 'movieId' : 'episodeId'])),
     );
-    const batch: Record<string, unknown>[] = [];
+    let batch: Record<string, unknown>[] = [];
+    const missing: Missing[] = [];
     for await (const page of missingPages<Missing>(app, (p) => this.call(app, key, 'GET', p))) {
-      batch.push(...this.commandsFor(app, page, busy, hours));
+      missing.push(...page);
+      batch = this.commandsFor(app, missing, busy, hours);
       if (batch.length >= MAX_SEARCHES_PER_CHECK) break;
     }
     batch.splice(MAX_SEARCHES_PER_CHECK);
@@ -147,12 +151,12 @@ export class MissingRecheck {
     return batch.length;
   }
 
-  /** What to search for among one page of missing items. */
-  private commandsFor(app: App, page: Missing[], busy: Set<number>, hours: number) {
+  /** What to search for among the missing items read so far. */
+  private commandsFor(app: App, all: Missing[], busy: Set<number>, hours: number) {
     const cutoff = this.now() - hours * 3600_000;
     const due = (m: Missing) =>
       Number.isFinite(hours) && (!m.lastSearchTime || Date.parse(m.lastSearchTime) < cutoff);
-    const missing = page.filter(
+    const missing = all.filter(
       (m) => !busy.has(m.id) && due(m) && (app === 'sonarr' || m.isAvailable !== false),
     );
     const commands: Record<string, unknown>[] = [];
@@ -166,7 +170,7 @@ export class MissingRecheck {
         if (Number.isFinite(hours) && now - at > 7 * 24 * 3600_000) this.episodeFallback.delete(id);
       }
       const fallback = new Map<string, Missing[]>();
-      for (const m of page) {
+      for (const m of all) {
         if (busy.has(m.id) || !m.lastSearchTime) continue;
         const searchedAt = Date.parse(m.lastSearchTime);
         const ownAt = this.episodeFallback.get(m.id);
@@ -178,7 +182,11 @@ export class MissingRecheck {
       }
       const handled = new Set<number>();
       for (const eps of fallback.values()) {
-        commands.push({ name: 'EpisodeSearch', episodeIds: eps.map((e) => e.id) });
+        const ids = eps
+          .map((e) => e.id)
+          .slice(0, Math.max(0, MAX_EPISODES_PER_CHECK - handled.size));
+        if (ids.length > 0) commands.push({ name: 'EpisodeSearch', episodeIds: ids });
+        // The rest of the season waits for the next check, too.
         for (const e of eps) handled.add(e.id);
       }
       // 2. The regular re-search: a season pack first, again.

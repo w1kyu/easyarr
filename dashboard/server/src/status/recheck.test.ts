@@ -201,6 +201,19 @@ describe('MissingRecheck (D-067)', () => {
     await expect(recheck.runOnce()).resolves.toBe('off');
   });
 
+  it('searches at most 50 single episodes per check, however long the seasons are', async () => {
+    const arr = fakeArr({
+      sonarrMissing: Array.from({ length: 1300 }, (_, i) => ({
+        id: i + 1,
+        seriesId: 5,
+        seasonNumber: i % 3,
+        lastSearchTime: hoursAgo(7),
+      })),
+    });
+    await expect(make(arr).recheck.runOnce()).resolves.toEqual({ searched: 1 });
+    expect(arr.commands[0]?.body['episodeIds']).toHaveLength(50);
+  });
+
   it('is rate-limited per check', async () => {
     const arr = fakeArr({
       radarrMissing: Array.from({ length: 20 }, (_, i) => ({
