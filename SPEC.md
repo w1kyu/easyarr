@@ -173,6 +173,8 @@ init (one-shot)                            Recyclarr, Unpackerr, Cleanuparr
   running, so its firewall rules are gone. The EasyArr wrapper must install its own
   **default-deny egress rules** (allow only loopback + Docker-internal subnet) whenever Gluetun
   is not running. → No leak before setup, during reloads, or after a crash.
+- When a VPN test saw the home address, no app traffic enters the tunnel until a test passes; a
+  restart, an update, new settings or a restore do not end this (D-156).
 - Inbound from the Docker network to service ports must keep working in all states
   (so the dashboard can always reach the *arr apps, even with the VPN down).
 - Acceptance test: with VPN unconfigured, `curl` to the internet from inside qBittorrent fails;

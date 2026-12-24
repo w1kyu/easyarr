@@ -119,6 +119,11 @@ namespace, so the container never restarts (that would cut every service off).
   crashed), the wrapper installs its own default-deny egress rules: only loopback and the Docker
   network are allowed, and Docker's DNS (`127.0.0.11`) is blocked too, because it resolves outside
   the tunnel (D-040, D-043). Gluetun's own firewall takes over while it runs.
+- **A VPN that hides nothing** (D-156): when a connection test sees the home address, the dashboard
+  creates `easyarr/blocked`. While that file exists, the wrapper drops everything that the apps send
+  into the tunnel (chain `EASYARR_BLOCK` in the mangle table). Only root gets through, which is
+  Gluetun itself, so the VPN can be tested again. Every app must therefore run as another user. Only
+  a test that passes removes the file. If the rules can't be set, Gluetun stays off.
 - **Only the dashboard and the request page** may open connections into the namespace from the
   shared Docker network. The dashboard keeps that list in `easyarr/allowed-clients` (D-046).
 - **Live reload without the Docker socket:** the dashboard writes `easyarr/vpn.env` (0600) into the

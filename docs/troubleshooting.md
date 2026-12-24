@@ -16,9 +16,12 @@ most common messages:
 - **No server matches your choice**: pick another country, or turn off **Port forwarding** or
   **Free plan** if you don't need them.
 - **Couldn't reach the VPN server**: try again in a few minutes, or pick another country.
-- **Your home IP is NOT hidden**: don't use EasyArr for downloads until this is fixed. Check the
-  settings against the guide and connect again. The home screen says **Not protected** until a
-  test passes.
+- **Your home IP is NOT hidden**: EasyArr has stopped all downloads and searches, and the home
+  screen says **Downloads stopped**. Check the settings against the guide or enter new ones, then
+  press **Test again**. Downloads start again when a test passes. A restart does not start them.
+- **Downloads stay stopped: no answer to the check**: an earlier test saw your home address, and
+  this one couldn't look it up. Check that your internet works, wait a few minutes, then press
+  **Test again**.
 
 While the VPN is down, downloads stop. That's on purpose: the kill switch makes sure nothing goes
 out without the VPN.

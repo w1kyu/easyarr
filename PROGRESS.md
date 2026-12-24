@@ -174,6 +174,20 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
 - Known, not fixed: most text has its size in pixels, so the browser's font size setting enlarges little (zoom works).
 - Owner test: open Settings → Libraries & quality on a tablet.
 
+### 2026-12-24 — A VPN test that sees the home address stops downloads (Claude Code on oni)
+- Branch `vpn-stop` (on top of `page-taken`), not pushed (D-156). The owner has not decided yet whether it goes in; it is
+  easy to leave out.
+- Changed: when a VPN test sees the home address, the VPN container lets no app traffic into the tunnel until a test
+  passes. Home, the VPN page, the end of the setup and the guides say so and name the way out.
+- Proof with real containers (own WireGuard server behind the home connection, self-made torrents): the leak test,
+  force start by hand, restarts, new settings, unclear test, passed test, restore, update from 89848cd with and
+  without a leak. A torrent paused by hand stayed paused.
+- Not checked: umbrelOS itself and arm64 (the kernel module `xt_owner`; without it the VPN stays off), a VPN over
+  OpenVPN, a real VPN provider.
+- The app package still pins the old images. Both images need new pins with the next release (D-085).
+- Owner test: after the update, press **Test again** on the VPN page. It must say "Your home IP is hidden", and a
+  download must go on.
+
 ### 2026-12-24 — Request page that somebody else set up (Claude Code on oni)
 - Branch `page-taken` (on top of `last-read`), not pushed (D-155). Real apps (Jellyseerr 3.5.1, Jellyfin 12.4), an
   install from v0.1.0 with music only, updated: the request page set up before by another account, with another

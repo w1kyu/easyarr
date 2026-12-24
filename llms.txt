@@ -202,8 +202,8 @@ answers, and repairs those connections when you ask it to.
 ## Safety
 
 - **VPN with a kill switch.** All searching and downloading goes through a VPN. If the VPN drops,
-  downloads stop instead of using your normal connection. Your home address is never used for
-  downloads.
+  downloads stop instead of using your normal connection. If a VPN test sees your home address, they
+  stop too, until a test passes.
 - **Your Umbrel login protects EasyArr.** The dashboard and the apps you open from it (Sonarr,
   Radarr, Prowlarr and the others) can only be reached after you sign in to your Umbrel.
 - **Jellyfin and Jellyseerr have their own login**, so family members can use them without your
@@ -686,11 +686,13 @@ After you connect, EasyArr runs a **connection test** and shows:
 - **The VPN's address and country** — that's where your downloads appear to come from.
 - **"Your home IP is hidden"** — EasyArr also looks up your real home address (outside the VPN)
   and compares the two. If they're different, the VPN is protecting you. If they're the same,
-  EasyArr warns you. Don't download anything until this is fixed.
+  the VPN hides nothing: EasyArr stops all downloads and searches. They start again when a test
+  passes. Check your VPN settings or enter new ones, then test again.
 - **Port forwarding** — on or off, and which port (see below).
 
 Sometimes EasyArr can't look up your home address (that check needs the internet outside the VPN).
-It then says so. The VPN itself is still connected and the kill switch still works.
+It then says so. The VPN itself is still connected and the kill switch still works. Such a test
+changes nothing: downloads that run go on, and downloads that EasyArr stopped stay stopped.
 
 ## Port forwarding in plain words
 
@@ -1946,9 +1948,12 @@ most common messages:
 - **No server matches your choice**: pick another country, or turn off **Port forwarding** or
   **Free plan** if you don't need them.
 - **Couldn't reach the VPN server**: try again in a few minutes, or pick another country.
-- **Your home IP is NOT hidden**: don't use EasyArr for downloads until this is fixed. Check the
-  settings against the guide and connect again. The home screen says **Not protected** until a
-  test passes.
+- **Your home IP is NOT hidden**: EasyArr has stopped all downloads and searches, and the home
+  screen says **Downloads stopped**. Check the settings against the guide or enter new ones, then
+  press **Test again**. Downloads start again when a test passes. A restart does not start them.
+- **Downloads stay stopped: no answer to the check**: an earlier test saw your home address, and
+  this one couldn't look it up. Check that your internet works, wait a few minutes, then press
+  **Test again**.
 
 While the VPN is down, downloads stop. That's on purpose: the kill switch makes sure nothing goes
 out without the VPN.

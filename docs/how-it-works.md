@@ -66,8 +66,8 @@ answers, and repairs those connections when you ask it to.
 ## Safety
 
 - **VPN with a kill switch.** All searching and downloading goes through a VPN. If the VPN drops,
-  downloads stop instead of using your normal connection. Your home address is never used for
-  downloads.
+  downloads stop instead of using your normal connection. If a VPN test sees your home address, they
+  stop too, until a test passes.
 - **Your Umbrel login protects EasyArr.** The dashboard and the apps you open from it (Sonarr,
   Radarr, Prowlarr and the others) can only be reached after you sign in to your Umbrel.
 - **Jellyfin and Jellyseerr have their own login**, so family members can use them without your

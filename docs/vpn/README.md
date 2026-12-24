@@ -48,11 +48,13 @@ After you connect, EasyArr runs a **connection test** and shows:
 - **The VPN's address and country** — that's where your downloads appear to come from.
 - **"Your home IP is hidden"** — EasyArr also looks up your real home address (outside the VPN)
   and compares the two. If they're different, the VPN is protecting you. If they're the same,
-  EasyArr warns you. Don't download anything until this is fixed.
+  the VPN hides nothing: EasyArr stops all downloads and searches. They start again when a test
+  passes. Check your VPN settings or enter new ones, then test again.
 - **Port forwarding** — on or off, and which port (see below).
 
 Sometimes EasyArr can't look up your home address (that check needs the internet outside the VPN).
-It then says so. The VPN itself is still connected and the kill switch still works.
+It then says so. The VPN itself is still connected and the kill switch still works. Such a test
+changes nothing: downloads that run go on, and downloads that EasyArr stopped stay stopped.
 
 ## Port forwarding in plain words
 
