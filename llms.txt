@@ -1807,6 +1807,9 @@ backup or a restore. To keep a copy of them, copy that folder to another drive.
 4. Keep the file (it ends in `.easyarr`) somewhere other than your Umbrel, for example on your
    computer or a USB stick.
 
+If an app couldn't make its own backup, EasyArr still gives you the file and names the app. See
+[This backup is not complete](#this-backup-is-not-complete).
+
 Why a password? The backup contains your VPN key and your passwords. With a password, the file is
 encrypted (AES-256), so anyone who finds it can't read them.
 
@@ -1821,7 +1824,8 @@ If a power cut damages EasyArr's own settings file, EasyArr goes back to the new
 by itself at the next start and tells you on the home screen.
 
 If the disk is full or can't be written to, EasyArr can't make the backup. **Settings → Backups** then
-shows why. The older backups stay.
+shows why. The older backups stay. The page also tells you when the newest automatic backup is
+[not complete](#this-backup-is-not-complete).
 
 Automatic backups stay on your Umbrel, without a password, in **Files → Home → EasyArr → backups**. That
 protects you from mistakes and broken apps, but not from a broken Umbrel. To keep a copy somewhere
@@ -1832,6 +1836,18 @@ else:
 3. Store it somewhere other than your Umbrel.
 
 Or download a password-protected backup from **Settings → Backups** (above).
+
+## This backup is not complete
+
+Sonarr, Radarr, Lidarr, Prowlarr and Jellyfin each make their own backup, and EasyArr puts it in the
+file. If one of them can't, its history and its own settings are not in the file. Everything else is.
+
+- **Jellyfin** needs at least 5 GB of free space for its backup. Delete things you don't need until at least
+  6 GB are free (see [The disk is full](https://github.com/w1kyu/easyarr/blob/main/docs/troubleshooting.md#the-disk-is-full)).
+- **Any app** can't make a backup when it isn't running, and Jellyfin can't make one while it scans your
+  library. Check the home screen for problems, or wait a few minutes.
+
+Then download a new backup. Keep the older ones until you have a complete one.
 
 ## Restore a backup
 
@@ -1856,9 +1872,11 @@ Restoring replaces EasyArr's current settings with the ones in the backup.
 - **"Made by a newer version of EasyArr"**: update EasyArr in the Umbrel App Store first.
 - **"Your Umbrel's disk is full"** or **"The restore stopped before the end"**: free some space (see
   [The disk is full](https://github.com/w1kyu/easyarr/blob/main/docs/troubleshooting.md#the-disk-is-full)), then restore the same backup again.
-- **An app couldn't take its own backup**: EasyArr set it up again from your answers instead.
-  It works, but its history from the backup is missing. Jellyfin, for example, can only back itself up
-  when at least 5 GB of the disk are free.
+- **"EasyArr couldn't restore the backup of …"**: EasyArr set that app up again from your answers
+  instead. It works, but its history from the backup is missing.
+- **"… but without the history and settings of …"**: the app was missing when the backup was made (see
+  [This backup is not complete](#this-backup-is-not-complete)). On an EasyArr that is already set up, the
+  app stays as it is now. On a new install, EasyArr sets it up from your answers.
 - **The VPN didn't connect**: open **Settings → VPN** and test it. Your VPN account may have
   changed since the backup was made.
 - **Some connections need attention**: open **Settings → Advanced** → **Repair connections**.

@@ -698,3 +698,9 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Cleanuparr:** EasyArr no longer makes up a password for a Cleanuparr that is already set up. A restore of a backup from the same install brings lost keys back. Where both exist, the current key stays, but Cleanuparr's password comes from the backup, because v0.1.0 made up a wrong one after a loss. So the new hint (restore, else reinstall) is true; "restart EasyArr" was not.
 **Alternatives:** Write a test file in every status check (more writes, and it can itself fill the last space).
 **Trade-off:** A power cut exactly between two renames can still leave one new and one old file. The media folder is mounted read-only in the dashboard, so a read-only disk that holds only media is not seen, except through the backup folder.
+
+### D-133 — An incomplete backup says so when it is made (2026-12-24)
+**Decision:** The manifest already lists the apps whose own backup is missing (`skipped`). A manual download now sends that list in a response header, and Settings → Backups reads it from the newest automatic file itself. Nothing is stored twice. If Jellyfin's backup fails and less than 5 GiB is free, the reason is the code `low_disk`. A restore keeps this device's notes (D-130) about every app that is not in the backup, not only about the apps that never are.
+**Why:** The owner saw that Jellyfin was missing only at a restore, when it was too late. A restore of such a backup on the same device also made the wiring take Jellyfin for new and write its defaults over the owner's settings.
+**Alternatives:** Refuse an incomplete backup (then a nearly full disk means no backup at all). Save the list in `state.json` (it can differ from the file).
+**Trade-off:** Jellyfin gives no reason ("HTTP 500"), so any failure below 5 GiB is shown as low space. The limit is Jellyfin's own (`BackupService.cs`, 12.4) and can change there.

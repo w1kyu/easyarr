@@ -154,6 +154,16 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — An incomplete backup says so (Claude Code on oni)
+- Branch `backup-missing` (on top of `bad-disk`), not pushed (D-133).
+- Fixed: a download and an automatic backup without an app's own backup looked complete; now Settings →
+  Backups names the apps and what helps. A restore of a backup without an app reset the owner's settings in
+  that app. The restore ended with "Your setup is back" although an app's history was missing. With automatic
+  backups off, the page still promised a next one. The note for a failed app restore blamed the backup.
+- Known, not fixed: "keep the newest N" also counts incomplete backups, so they can push out complete ones.
+- Not checked: the real Jellyfin with little free space; umbrelOS.
+- No owner test needed.
+
 ### 2026-12-24 — Full, read-only and damaged disk (Claude Code on oni)
 - Branch `bad-disk`, not pushed. Tested the built server on real small ext4 disks (loop mounts), full and
   read-only, before and after the fixes (D-132).
