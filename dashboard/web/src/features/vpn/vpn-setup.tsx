@@ -84,7 +84,7 @@ export function VpnSetup({
   const [picking, setPicking] = useState(false);
 
   if (config.isPending) return <Loading />;
-  if (config.isError) return <ErrorAlert description={t('vpn.error.load')} />;
+  if (config.isError && !config.data) return <ErrorAlert description={t('vpn.error.load')} />;
   const saved = config.data.config;
   const current = provider ?? (saved && !picking ? (getVpnProvider(saved.provider) ?? null) : null);
 

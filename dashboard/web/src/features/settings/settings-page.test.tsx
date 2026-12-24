@@ -1,7 +1,7 @@
 import '~/lib/i18n';
 import type { WizardView } from '@easyarr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -10,6 +10,7 @@ import { SettingsPage } from './settings-page';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function open(path: string) {
@@ -127,4 +128,25 @@ it.each([
   expect((await screen.findByRole('alert')).textContent).toMatch(reason);
   // There is no list with a failed step to look at.
   expect(screen.getByTestId('settings-apply').textContent).not.toMatch(/list below/);
+});
+
+it('keeps what the user typed when the connection drops for a moment', async () => {
+  open('/settings/download');
+  const usenet = await screen.findByRole('radio', { name: 'Usenet' });
+  fireEvent.click(usenet);
+  expect(usenet.getAttribute('aria-checked') ?? String((usenet as HTMLInputElement).checked)).toBe(
+    'true',
+  );
+  // The laptop wakes up: the browser is online again, but the Umbrel isn't reachable yet.
+  const down = vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')));
+  vi.stubGlobal('fetch', down);
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+  act(() => {
+    window.dispatchEvent(new Event('offline'));
+    window.dispatchEvent(new Event('online'));
+  });
+  await waitFor(() => expect(down).toHaveBeenCalled());
+  await act(async () => new Promise((r) => setTimeout(r, 20)));
+  expect(screen.queryByText(/couldn't load your setup progress/)).toBeNull();
+  expect(screen.getByRole('radio', { name: 'Usenet' })).toBe(usenet);
 });

@@ -87,7 +87,8 @@ export function SettingsPage() {
   const { section } = useParams();
   const wizard = useWizard();
   if (wizard.isPending) return <Loading />;
-  if (wizard.isError) {
+  // With data, a failed background refresh must not replace a form the user is typing in.
+  if (wizard.isError && !wizard.data) {
     return (
       <GlassPanel className="flex flex-col items-start gap-3">
         <ErrorAlert description={t('wizard.error.loadFailed')} />

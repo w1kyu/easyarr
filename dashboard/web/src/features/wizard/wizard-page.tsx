@@ -30,7 +30,8 @@ function pathAfter(view: WizardView, current: string): string {
 export function SetupIndex() {
   const wizard = useWizard();
   if (wizard.isPending) return <Loading />;
-  if (wizard.isError) return <WizardLoadError onRetry={() => void wizard.refetch()} />;
+  if (wizard.isError && !wizard.data)
+    return <WizardLoadError onRetry={() => void wizard.refetch()} />;
   return <Navigate to={`/setup/${wizard.data.next ?? 'welcome'}`} replace />;
 }
 
@@ -63,7 +64,8 @@ export function WizardPage() {
   }, [stepId]);
 
   if (wizard.isPending) return <Loading />;
-  if (wizard.isError) return <WizardLoadError onRetry={() => void wizard.refetch()} />;
+  if (wizard.isError && !wizard.data)
+    return <WizardLoadError onRetry={() => void wizard.refetch()} />;
   const view = wizard.data;
   if (!isWizardStepId(stepId)) return <Navigate to="/setup" replace />;
   const completed = view.steps.filter((s) => s.completed).map((s) => s.id);
