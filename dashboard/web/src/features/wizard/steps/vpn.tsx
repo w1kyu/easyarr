@@ -20,7 +20,7 @@ import { useSaveErrorText, useSaveStep, type StepFormProps } from '../wizard-api
 
 /**
  * Step 5: connect a VPN and pass the connection test, or skip with an honest warning (SPEC §8, §9).
- * Skipping keeps the kill switch closed, so nothing leaks — downloads just don't work yet.
+ * Without a connected VPN the kill switch stays closed, so nothing leaks — downloads just don't work yet.
  */
 export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) {
   const { t } = useTranslation();
@@ -34,6 +34,8 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
   const opener = useRef<HTMLElement | null>(null);
   const last = tested === undefined ? (config.data?.config?.lastTest ?? null) : tested;
   const passed = last?.ok === true;
+  // Connected, but the test saw the home address: skipping does not stop that VPN (D-147).
+  const exposed = last?.homeIpHidden === false;
 
   const submit = async () => {
     // Loading failed: the button says "Try again", and does no more than that.
@@ -67,7 +69,13 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
           >
             <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-300" aria-hidden />
             <span>
-              {t(inSettings ? 'settings.vpn.offNote' : 'wizard.vpn.skipNote')}{' '}
+              {t(
+                exposed
+                  ? 'vpn.problem.homeIpVisible.fix'
+                  : inSettings
+                    ? 'settings.vpn.offNote'
+                    : 'wizard.vpn.skipNote',
+              )}{' '}
               <WhatsThis slug="vpn/README" />
             </span>
           </p>
@@ -89,7 +97,9 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
         >
           <AlertDialogHeader>
             <AlertDialogTitle>{t('wizard.vpn.skipTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('wizard.vpn.skipBody')}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {t(exposed ? 'vpn.problem.homeIpVisible.fix' : 'wizard.vpn.skipBody')}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogAction

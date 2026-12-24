@@ -13,6 +13,7 @@ const ACTION: Record<
 > = {
   vpnNotConfigured: { to: '/settings/vpn', label: 'dash.warning.action.vpn' },
   vpnDown: { to: '/settings/vpn', label: 'dash.warning.action.vpn' },
+  vpnHomeIpVisible: { to: '/settings/vpn', label: 'dash.warning.action.vpn' },
   diskFull: null,
   diskReadOnly: null,
   diskLow: null,
@@ -30,6 +31,7 @@ const ACTION: Record<
 /** Real problems get "Get help with AI"; notices (update, second Jellyfin, subtitles) don't. */
 const AI_HELP = new Set<StatusWarning['code']>([
   'vpnDown',
+  'vpnHomeIpVisible',
   'serviceDown',
   'keyRefused',
   'wiringProblems',
@@ -107,7 +109,7 @@ export function WarningsBanner({ warnings }: { warnings: StatusWarning[] }) {
             )}
             {AI_HELP.has(w.code) && (
               <AiHelpButton
-                context={{ area: w.code === 'vpnDown' ? 'vpn' : 'dashboard' }}
+                context={{ area: w.code.startsWith('vpn') ? 'vpn' : 'dashboard' }}
                 error={`${t(`dash.warning.${w.code}.title`, params)}. ${t(`dash.warning.${w.code}.body`, params)}`}
                 className="self-start sm:self-auto"
               />

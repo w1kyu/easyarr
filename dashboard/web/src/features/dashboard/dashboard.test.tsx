@@ -71,6 +71,24 @@ it('says so when Simple/Advanced could not be saved, and goes back to the saved 
   );
 });
 
+it('does not say "Protected" while the VPN shows the home address (D-147)', async () => {
+  const vpn: StatusView['vpn'] = {
+    connection: 'connected',
+    provider: 'custom',
+    protocol: 'wireguard',
+    wrapper: 'running',
+    runningFor: 60,
+    publicIp: { ip: '203.0.113.7', country: 'Germany', city: null },
+    portForwarding: { mode: 'off', port: null, state: 'off' },
+    problem: null,
+  };
+  open({ vpn, warnings: [{ code: 'vpnHomeIpVisible' }] }, () => undefined);
+  const strip = await screen.findByTestId('status-strip');
+  expect(strip.textContent).toContain('Not protected');
+  expect(strip.textContent).not.toContain('Protected · Germany');
+  expect(screen.getByTestId('warnings').textContent).toContain('Your home IP is NOT hidden');
+});
+
 it('keeps the focus on the page when the last "Needs your attention" item goes away', async () => {
   const view = open({ stuck: [stuck] }, (url) => {
     if (!url.startsWith('/api/stuck/')) return undefined;

@@ -48,6 +48,7 @@ export interface RecentItem {
 export const STATUS_WARNING_CODES = [
   'vpnNotConfigured',
   'vpnDown',
+  'vpnHomeIpVisible',
   'diskFull',
   'diskReadOnly',
   'diskLow',

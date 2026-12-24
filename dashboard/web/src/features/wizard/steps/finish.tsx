@@ -11,6 +11,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { AiHelpButton, HelpErrorAlert } from '~/features/support/ai-help';
+import { useVpnConfig } from '~/features/vpn/vpn-api';
 import { useWiringRun, WiringChecklist, type StepRow } from '~/features/wiring/checklist';
 import {
   AlertDialog,
@@ -231,6 +232,7 @@ export function Tour({ view }: { view: WizardView }) {
   const requests = SERVICES.find((s) => s.id === 'jellyseerr')?.publishedPort ?? 39055;
   const jellyfin = SERVICES.find((s) => s.id === 'jellyfin')?.publishedPort ?? 39096;
   const vpnSkipped = view.answers.vpn?.mode === 'skipped';
+  const exposed = useVpnConfig().data?.config?.lastTest?.homeIpHidden === false;
   const indexersLater = view.answers.indexers?.mode === 'later';
   const steps = [
     { icon: Clapperboard, key: 'request', href: portUrl(requests) },
@@ -250,7 +252,9 @@ export function Tour({ view }: { view: WizardView }) {
       </div>
       {(vpnSkipped || indexersLater) && (
         <div className="flex flex-col gap-1.5 rounded-12 border border-amber-300/25 bg-amber-300/8 p-3 text-13 leading-relaxed text-amber-100">
-          {vpnSkipped && <p>{t('finish.done.vpnSkipped')}</p>}
+          {vpnSkipped && (
+            <p>{t(exposed ? 'vpn.problem.homeIpVisible.fix' : 'finish.done.vpnSkipped')}</p>
+          )}
           {indexersLater && <p>{t('finish.done.indexersLater')}</p>}
         </div>
       )}

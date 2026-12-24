@@ -259,16 +259,19 @@ function BigTile({
 function StatusStrip({ view }: { view: StatusView }) {
   const { t } = useTranslation();
   const vpn = view.vpn;
-  const vpnState: Status =
-    vpn.connection === 'connected'
+  const exposed = view.warnings.some((w) => w.code === 'vpnHomeIpVisible');
+  const vpnState: Status = exposed
+    ? 'error'
+    : vpn.connection === 'connected'
       ? 'ok'
       : vpn.connection === 'connecting'
         ? 'warning'
         : vpn.connection === 'not_configured'
           ? 'idle'
           : 'error';
-  const vpnLabel =
-    vpn.connection === 'connected'
+  const vpnLabel = exposed
+    ? t('dash.strip.vpnExposed')
+    : vpn.connection === 'connected'
       ? vpn.publicIp?.country
         ? t('dash.strip.vpnCountry', { country: vpn.publicIp.country })
         : t('dash.strip.vpnOn')
@@ -279,7 +282,7 @@ function StatusStrip({ view }: { view: StatusView }) {
   return (
     <GlassPanel className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3" data-testid="status-strip">
       <StripItem
-        icon={vpn.connection === 'connected' ? ShieldCheck : ShieldAlert}
+        icon={vpnState === 'ok' ? ShieldCheck : ShieldAlert}
         label={t('dash.strip.vpn')}
         to="/settings/vpn"
         actionLabel={t('dash.strip.vpnOpen')}

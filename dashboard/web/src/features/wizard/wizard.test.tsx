@@ -773,6 +773,38 @@ describe('setup wizard', () => {
     expect(server.posts.at(-1)).toEqual({ step: 'finish', body: { result: 'ok' } });
   });
 
+  it('a VPN that shows the home address: skipping it does not promise that nothing leaks (D-147)', async () => {
+    finishedSteps();
+    server.db.vpn = {
+      provider: 'custom',
+      protocol: 'wireguard',
+      locations: [],
+      portForwarding: false,
+      forwardedPort: null,
+      freePlan: false,
+      fields: {},
+      savedSecrets: ['wgConfig'],
+      lastTest: { ...vpnTestOk, ok: false, code: 'homeIpVisible', homeIpHidden: false },
+    };
+    server.db.answers.vpn = { mode: 'skipped' };
+    renderAt('/setup/vpn');
+    fireEvent.click(await screen.findByRole('button', { name: /Skip for now/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('EasyArr does not block downloads in this case');
+    expect(dialog.textContent).not.toContain('Nothing leaks');
+    expect(screen.getByTestId('vpn-skip-note').textContent).not.toContain('switched off');
+    cleanup();
+
+    server.db.wiringEvents = [{ type: 'end', ok: true, changes: 0 }];
+    renderAt('/setup/finish');
+    fireEvent.click(await screen.findByRole('button', { name: /^Connect everything/ }));
+    const tour = await screen.findByTestId('finish-tour');
+    await waitFor(() =>
+      expect(tour.textContent).toContain('EasyArr does not block downloads in this case'),
+    );
+    expect(tour.textContent).not.toContain('switched off');
+  });
+
   it('Finish: an answer changed during the run: says so and offers to connect again', async () => {
     finishedSteps();
     server.db.wiringEvents = [{ type: 'end', ok: true, changes: 0 }];

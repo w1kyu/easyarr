@@ -266,6 +266,10 @@ export class StatusService {
       if (!vpnSkipped) out.push({ code: 'vpnNotConfigured' });
     } else if (vpn.connection === 'error') {
       out.push({ code: 'vpnDown' });
+    } else if (vpn.connection === 'connected' && state.vpn?.lastTest?.homeIpHidden === false) {
+      // Also with another address since then: many home addresses change every day. New settings
+      // clear the test, and a new test clears the warning (D-147).
+      out.push({ code: 'vpnHomeIpVisible' });
     }
     if (disk && disk.totalBytes > 0 && disk.freeBytes / disk.totalBytes < DISK_WARNING_FREE_SHARE) {
       out.push({

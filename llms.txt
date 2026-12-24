@@ -1944,7 +1944,8 @@ most common messages:
   **Free plan** if you don't need them.
 - **Couldn't reach the VPN server**: try again in a few minutes, or pick another country.
 - **Your home IP is NOT hidden**: don't use EasyArr for downloads until this is fixed. Check the
-  settings against the guide and connect again.
+  settings against the guide and connect again. The home screen says **Not protected** until a
+  test passes.
 
 While the VPN is down, downloads stop. That's on purpose: the kill switch makes sure nothing goes
 out without the VPN.

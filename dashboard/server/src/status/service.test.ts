@@ -206,6 +206,42 @@ describe('StatusService', () => {
     ]);
   });
 
+  it('warns while the last VPN test saw the home address (D-147)', async () => {
+    const tested = (homeIpHidden: boolean | null): State => ({
+      ...stateWith(),
+      vpn: {
+        provider: 'custom',
+        protocol: 'wireguard',
+        locations: [],
+        portForwarding: false,
+        forwardedPort: null,
+        freePlan: false,
+        fields: {},
+        configuredAt: '2026-12-24T10:00:00.000Z',
+        lastTest: {
+          ok: homeIpHidden !== false,
+          at: '2026-12-24T10:00:04.000Z',
+          code: homeIpHidden === false ? 'homeIpVisible' : null,
+          publicIp: '203.0.113.7',
+          country: null,
+          homeIpHidden,
+          portForwarding: { mode: 'off', port: null, state: 'off' },
+        },
+      },
+    });
+    const warnings = async (hidden: boolean | null, connection: 'connected' | 'error') =>
+      (
+        await setup({
+          state: async () => tested(hidden),
+          vpn: async () => ({ ...connected, connection }),
+        }).svc.view()
+      ).warnings;
+    expect(await warnings(false, 'connected')).toEqual([{ code: 'vpnHomeIpVisible' }]);
+    expect(await warnings(true, 'connected')).toEqual([]);
+    expect(await warnings(null, 'connected')).toEqual([]);
+    expect(await warnings(false, 'error')).toEqual([{ code: 'vpnDown' }]);
+  });
+
   it('says for a week that the settings came from a backup (D-120)', async () => {
     const backup = '2026-11-02T04:00:00.000Z';
     const recovered = { at: new Date(1_000_000).toISOString(), backup };

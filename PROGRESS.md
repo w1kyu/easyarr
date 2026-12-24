@@ -113,6 +113,8 @@ Results of SPEC **[VERIFY]** items. Format: `- YYYY-MM-DD — <fact> — <source
 - 2026-12-23 — Prowlarr 2.7.0 tests a new indexer proxy that has a tag even with `forceSave=true` (HTTP 400 without FlareSolverr). POST without a tag, then PUT with the tag and `forceSave=true`, works (201, 202). — tested on the pinned image
 - 2026-12-24 — SABnzbd 5.1.3: `mode=version` answers with any API key; `mode=queue` with a wrong key gives HTTP 403 "API Key Incorrect". Sonarr 4 refuses the old key (401) at once after a reset, without a restart. — tested on the real images
 - 2026-12-24 — An Umbrel sign-in for an app ends after 7 days. Then the gateway answers every request of an open page with a redirect to its sign-in on port 2000 (D-142). — umbrelOS `app-gateway.ts`, `handleRequest`
+- 2026-12-24 — Recyclarr 8.8.1 adds the guide's default custom-format groups by itself; `custom_format_groups.skip` leaves one out. An unknown ID there is only a warning (exit 0). It finds its quality profiles by `trash_id`, so a new name renames the profile. — tested on the pinned image; https://github.com/TRaSH-Guides/Guides/blob/master/docs/json/sonarr/cf-groups/optional-language-profiles.json
+- 2026-12-24 — Jellyfin 12.4: `/Backup/Restore` and `/System/Restart` restart in the same process, which keeps the library options in memory. `/System/Shutdown` ends the process; the linuxserver image starts a new one in about 1 s, and the container goes on running. — tested on the pinned image
 
 ## Open [VERIFY] items
 Copy from SPEC as they get resolved. Highest priority first:
@@ -156,6 +158,13 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — The finished branches against the real apps (Claude Code on oni)
+- Branch `real-check` (on top of the nine finished branches), not pushed (D-145, D-146). An own copy of the
+  stack with local stand-ins for the indexer, the news server and the VPN server; no real downloads.
+- Fixed: Sonarr refused every dub because the TRaSH guide made "Language: Not Original" a default (existing
+  installs are repaired by the first start after the update); Jellyseerr showed the old name of a quality
+  profile after a change of the quality; after a restore, Jellyfin went on with its old library options.
+@@UPDATE@@
 ### 2026-12-24 — Findings of a second review (Claude Code on the MacBook)
 - A restore went on with the next app when the disk was full or read-only in the middle. It now stops there
   and the step says why; the apps that did not come back are set up again (D-132).
