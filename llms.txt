@@ -408,7 +408,9 @@ the field empty to keep the saved one.
 - **Want the best of both?** Choose **both**. EasyArr then searches both and takes whichever
   has what you asked for.
 
-You can change your choice later in Settings.
+You can change your choice later in Settings. A way you switch off there stays connected in the
+apps, so they can still use it. To stop that, switch off its download client in Sonarr, Radarr and
+Lidarr (**Settings → Download Clients**).
 
 ## Be responsible
 
@@ -504,8 +506,10 @@ Using Usenet? You enter your Usenet indexers in EasyArr's setup (step 6) or in *
 # Quality presets
 
 In the setup's "What do you want?" step you pick one of three presets. It decides which versions
-EasyArr looks for and how much disk space your library takes. You can switch later; files you
-already have stay as they are.
+EasyArr looks for and how much disk space your library takes. You can switch later:
+what you request from then on uses the new preset. Files you already have stay as they are, and
+titles you already added keep the earlier preset (you can change it per title in Sonarr, Radarr or
+Lidarr).
 
 | Preset | Movies and shows | Music | Roughly per movie | per hour of TV | per album |
 | --- | --- | --- | --- | --- | --- |

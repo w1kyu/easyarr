@@ -76,7 +76,9 @@ the field empty to keep the saved one.
 - **Want the best of both?** Choose **both**. EasyArr then searches both and takes whichever
   has what you asked for.
 
-You can change your choice later in Settings.
+You can change your choice later in Settings. A way you switch off there stays connected in the
+apps, so they can still use it. To stop that, switch off its download client in Sonarr, Radarr and
+Lidarr (**Settings → Download Clients**).
 
 ## Be responsible
 

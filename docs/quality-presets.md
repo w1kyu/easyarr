@@ -1,8 +1,10 @@
 # Quality presets
 
 In the setup's "What do you want?" step you pick one of three presets. It decides which versions
-EasyArr looks for and how much disk space your library takes. You can switch later; files you
-already have stay as they are.
+EasyArr looks for and how much disk space your library takes. You can switch later:
+what you request from then on uses the new preset. Files you already have stay as they are, and
+titles you already added keep the earlier preset (you can change it per title in Sonarr, Radarr or
+Lidarr).
 
 | Preset | Movies and shows | Music | Roughly per movie | per hour of TV | per album |
 | --- | --- | --- | --- | --- | --- |
