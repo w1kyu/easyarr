@@ -71,9 +71,11 @@ export function realNativeOps(opts: RealNativeOpsOptions): NativeOps {
       try {
         const j = jellyfin();
         const token = await jellyfinToken(ctx);
+        await jellyfinNative().freshProcess(token);
         for (const lib of await j.libraries(token)) await j.refreshMissingImages(token, lib.ItemId);
       } catch {
         // Posters stay blank; "Refresh metadata" on a library in Jellyfin fixes them by hand.
+        // Old library options stay until the next restart of the app.
       }
     },
     async fixConnections(restored, keys) {

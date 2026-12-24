@@ -340,26 +340,40 @@ export class JellyfinNative {
       await fs.writeFile(file, archive, { mode: 0o640 });
       await this.client.restoreBackup(token, path.posix.join(this.containerDir, name));
       // Jellyfin stops ~0.5 s later, restores while its web server is down, then starts again.
-      // Seeing it go down once tells the old process from the restored one.
-      // If it never does, nothing was restored: fail, so the caller sets Jellyfin up instead.
-      await until(
-        'Jellyfin to stop for the restore',
-        'jellyfin',
-        () =>
-          this.client.ready().then(
-            () => undefined,
-            () => true,
-          ),
-        { timeoutMs: 60_000, pollMs: 500, ...this.waits },
-      );
-      await until(
-        'Jellyfin to start again',
-        'jellyfin',
-        async () => (await this.client.ready(), true),
-        this.waits,
-      );
+      // If it never stops, nothing was restored: fail, so the caller sets Jellyfin up instead.
+      await this.restarted('Jellyfin to stop for the restore');
     } finally {
       await fs.unlink(file).catch(() => undefined);
     }
+  }
+
+  /**
+   * After a restore: the restart for it stays in the same process, which goes on with the library
+   * options it has in memory and would write them over the restored ones (D-146).
+   */
+  async freshProcess(token: string): Promise<void> {
+    await this.client.shutdown(token);
+    await this.restarted('Jellyfin to stop');
+  }
+
+  /** Seeing it go down once tells the old server from the new one. */
+  private async restarted(what: string): Promise<void> {
+    await until(
+      what,
+      'jellyfin',
+      () =>
+        this.client.ready().then(
+          () => undefined,
+          () => true,
+        ),
+      // A new process answers again after about a second.
+      { timeoutMs: 60_000, pollMs: 100, ...this.waits },
+    );
+    await until(
+      'Jellyfin to start again',
+      'jellyfin',
+      async () => (await this.client.ready(), true),
+      this.waits,
+    );
   }
 }

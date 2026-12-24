@@ -205,6 +205,14 @@ export class JellyfinClient {
     });
   }
 
+  /** Ends Jellyfin's process; the supervisor in the image starts a new one (seen on 12.4: ~1 s). */
+  async shutdown(token: string): Promise<void> {
+    await this.http.json('/System/Shutdown', undefined, {
+      method: 'POST',
+      headers: this.auth(token),
+    });
+  }
+
   /**
    * Jellyfin's "Search for missing metadata" on one library, in the background (204 at once).
    * The image pass drops image entries whose file is gone, then downloads the missing images;

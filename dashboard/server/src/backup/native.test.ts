@@ -174,6 +174,32 @@ describe('Jellyfin backups', () => {
     expect(await fs.readdir(dirB)).toEqual([]);
   });
 
+  it('restored library options count at once, although Jellyfin keeps the old ones in memory (D-146)', async () => {
+    const { a } = worlds();
+    const lib = (language: string) => ({
+      Name: 'Movies',
+      ItemId: 'l1',
+      Locations: ['/data/media/movies'],
+      LibraryOptions: { PreferredMetadataLanguage: language },
+    });
+    a.jf.wizardDone = true;
+    a.jf.keys = [{ AccessToken: 'k', AppName: 'EasyArr' }];
+    a.jf.libs = [lib('en')];
+    a.jfBackupsDir = dir;
+    const ops = realNativeOps({
+      url: (id) => `http://${id}`,
+      jellyfinBackupsDir: dir,
+      fetch: a.fetch,
+      waits: instant,
+    });
+    const ctx = { keys: { jellyfin: 'k' }, accounts: [] };
+    const archive = await ops.create('jellyfin', ctx);
+    a.jf.libs = [lib('fr')];
+    await ops.restore('jellyfin', archive, ctx);
+    expect(a.jf.libs).toEqual([lib('en')]);
+    expect(a.jf.refreshes).toHaveLength(1);
+  });
+
   it('fails when Jellyfin never stops for the restore', async () => {
     const { b } = worlds();
     b.jf.wizardDone = true;

@@ -516,6 +516,8 @@ export class World {
     /** mode=warnings: {type, text, time, origin}, as SABnzbd's GUIHandler keeps them. */
     warnings: [] as Json[],
   };
+  /** The libraries as a restore wrote them to disk; Jellyfin reads them when its process starts. */
+  private jfLibsOnDisk: Json[] | undefined;
   /** Jellyfin's current log file (GET /System/Logs/Log). Kept out of `jf` (backups copy that). */
   jfLog = '';
   /** Wizard step 6 secrets, by entry id. */
@@ -928,7 +930,20 @@ export class World {
         return [404, ''];
       }
       // ScheduleRestoreAndRestartServer: down while restoring, then the restored server.
+      const before = this.jf.libs;
       Object.assign(this.jf, restored, { downProbes: 2, restores: this.jf.restores + 1 });
+      // Same process: it goes on with the library options it has in memory (seen on Jellyfin 12.4).
+      this.jfLibsOnDisk = this.jf.libs;
+      this.jf.libs = this.jf.libs.map((l) => {
+        const cached = before.find((o) => o['Name'] === l['Name'])?.['LibraryOptions'];
+        return cached ? { ...l, LibraryOptions: cached } : l;
+      });
+      return [204, undefined];
+    }
+    if (path === '/System/Shutdown' && m === 'POST') {
+      // The image's supervisor starts a new process, which reads the files again.
+      this.jf.libs = this.jfLibsOnDisk ?? this.jf.libs;
+      this.jf.downProbes = 2;
       return [204, undefined];
     }
     if (path === '/Items' && m === 'GET') return [200, { Items: this.jf.items }];
