@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { writeFileAtomic } from '../fs-util.js';
 import { ActivityGate, BusyError } from '../state/activity.js';
 import type { LedgerEntry, WiringRunSummary } from '../state/index.js';
@@ -275,8 +275,7 @@ describe('wiring engine (SPEC §10.2)', () => {
         run: async () => undefined,
       })),
     });
-    const realNow = Date.now;
-    Date.now = () => t.now;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => t.now);
     try {
       const events: WiringEvent[] = [];
       await engine.run('run', plan, (e) => events.push(e));
@@ -287,8 +286,96 @@ describe('wiring engine (SPEC §10.2)', () => {
       expect(probesAfter).toBeGreaterThan(1);
       expect(probesAfter).toBeLessThan(10);
     } finally {
-      Date.now = realNow;
+      clock.mockRestore();
     }
+  });
+
+  describe('a slow or restarting app (D-134)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    /** Two apps with one step each; `down` says which one does not answer at this minute. */
+    function slow(down: (app: 'sonarr' | 'radarr', minute: number) => boolean) {
+      vi.useFakeTimers();
+      const start = performance.now();
+      const minute = () => (performance.now() - start) / 60_000;
+      const probe = (app: 'sonarr' | 'radarr') => async () => {
+        if (down(app, minute())) throw new ServiceError(app, 'unreachable', 'ECONNREFUSED');
+      };
+      const engine = new WiringEngine({
+        store: new MemoryLedger(),
+        health: { sonarr: probe('sonarr'), radarr: probe('radarr') },
+        steps: (['sonarr', 'radarr'] as const).map((id) => ({
+          id,
+          service: id,
+          needs: [id],
+          enabled: () => true,
+          run: async () => undefined,
+        })),
+      });
+      const done = engine.run('run', plan).then((r) => ({ ok: r.ok, minutes: minute() }));
+      return { done };
+    }
+
+    it('waits 9 minutes for the first start of an app', async () => {
+      const { done } = slow((app, minute) => app === 'sonarr' && minute < 9);
+      await vi.advanceTimersByTimeAsync(20 * 60_000);
+      expect(await done).toMatchObject({ ok: true });
+    });
+
+    it('does not add up the full wait for each app that never starts', async () => {
+      const { done } = slow(() => true);
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      const r = await done;
+      expect(r.ok).toBe(false);
+      expect(r.minutes).toBeLessThan(14);
+    });
+
+    it('an app that restarts in the middle of a step: waits, and creates nothing twice', async () => {
+      const svc = new FakeService();
+      const store = new MemoryLedger();
+      let probesDown = 0;
+      let crash = true;
+      const engine = new WiringEngine({
+        store,
+        sleep: async () => undefined,
+        health: {
+          sonarr: async () => {
+            if (probesDown-- > 0) throw new ServiceError('sonarr', 'unreachable', 'ECONNREFUSED');
+          },
+        },
+        steps: [
+          {
+            id: 's',
+            service: 'sonarr',
+            needs: ['sonarr'],
+            enabled: () => true,
+            run: async (ctx) => {
+              for (const name of ['one', 'two']) {
+                await ctx.resource({
+                  key: `sonarr.${name}`,
+                  kind: 'x',
+                  name,
+                  exists: async (id) => svc.items.has(id),
+                  find: async () => [...svc.items].find(([, v]) => v.name === name)?.[0] ?? null,
+                  create: async () => svc.add(name),
+                });
+                if (crash) {
+                  crash = false;
+                  probesDown = 3;
+                  throw new ServiceError('sonarr', 'unreachable', 'socket hang up');
+                }
+              }
+            },
+          },
+        ],
+      });
+      expect(await engine.run('run', plan)).toEqual({ ok: true, changes: 2 });
+      expect(svc.creates).toBe(2);
+      expect(store.ledger.map((e) => [e.name, e.adopted])).toEqual([
+        ['one', false],
+        ['two', false],
+      ]);
+    });
   });
 
   it('refuses a second run while one is in progress', async () => {

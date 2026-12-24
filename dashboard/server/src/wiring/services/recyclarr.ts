@@ -239,8 +239,8 @@ export class RecyclarrFiles {
     await fs.mkdir(path.dirname(request), { recursive: true });
     await writeFileAtomic(request, `${new Date().toISOString()}\n`, 0o644);
     const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-    const deadline = Date.now() + (opts.timeoutMs ?? 10 * 60_000);
-    while (Date.now() < deadline) {
+    const deadline = performance.now() + (opts.timeoutMs ?? 10 * 60_000);
+    while (performance.now() < deadline) {
       // Well below the 3 s the runner waits between a result and the next request (see below).
       await sleep(opts.pollMs ?? 1000);
       const r = await this.lastResult();

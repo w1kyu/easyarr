@@ -189,7 +189,6 @@ export interface WaitOptions {
   maxDelayMs?: number;
   signal?: AbortSignal;
   sleep?: (ms: number) => Promise<void>;
-  now?: () => number;
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -201,17 +200,15 @@ const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
  */
 export async function waitUntilReady<T>(probe: () => Promise<T>, opts: WaitOptions): Promise<T> {
   const sleep = opts.sleep ?? defaultSleep;
-  const now = opts.now ?? Date.now;
-  const deadline = now() + opts.timeoutMs;
+  // Not Date.now(): a server without a clock battery corrects its clock by hours after a start.
+  const deadline = performance.now() + opts.timeoutMs;
   let delay = opts.initialDelayMs ?? 1000;
   for (;;) {
     try {
       return await probe();
     } catch (err) {
-      if (err instanceof ServiceError && (err.code === 'auth' || err.code === 'invalid_response')) {
-        throw err; // won't fix itself by waiting
-      }
-      if (opts.signal?.aborted || now() + delay > deadline) throw err;
+      if (err instanceof ServiceError && err.code === 'auth') throw err; // waiting won't fix it
+      if (opts.signal?.aborted || performance.now() + delay > deadline) throw err;
       await sleep(delay);
       delay = Math.min(delay * 2, opts.maxDelayMs ?? 10_000);
     }

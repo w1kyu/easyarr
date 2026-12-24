@@ -341,13 +341,19 @@ export interface EngineOptions {
   health: Partial<Record<ServiceId, () => Promise<unknown>>>;
   store: LedgerStore;
   log?: Logger;
-  /** How long to wait for a service to come up (default 3 min: first starts run migrations). */
+  /** How long to wait for each service to come up (default: see READY_MS). */
   readyTimeoutMs?: number;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
   /** Shared with backup & restore so they never overlap (D-098); a private one by default. */
   gate?: ActivityGate;
 }
+
+/**
+ * All apps start together, so they share one long wait from the start of the run: a first start on an
+ * old CPU or a USB disk takes 5 to 10 minutes (D-134). Later ones get at least the short wait.
+ */
+const READY_MS = { sinceStart: 10 * 60_000, atLeast: 3 * 60_000 };
 
 function toStepError(err: unknown, service: string): StepError {
   if (err instanceof ServiceError) {
@@ -414,6 +420,7 @@ export class WiringEngine {
       const steps = this.stepsFor(plan);
       emit({ type: 'start', mode, steps: steps.map((s) => ({ id: s.id, service: s.service })) });
       const snapshot = await this.opts.store.read();
+      const longWaitEnds = performance.now() + READY_MS.sinceStart;
       const ready = new Map<ServiceId, Promise<void>>();
       const waitFor = (id: ServiceId): Promise<void> => {
         let p = ready.get(id);
@@ -421,7 +428,9 @@ export class WiringEngine {
           const probe = this.opts.health[id];
           p = probe
             ? waitUntilReady(probe, {
-                timeoutMs: this.opts.readyTimeoutMs ?? 180_000,
+                timeoutMs:
+                  this.opts.readyTimeoutMs ??
+                  Math.max(READY_MS.atLeast, longWaitEnds - performance.now()),
                 ...(this.opts.sleep ? { sleep: this.opts.sleep } : {}),
               }).then(() => undefined)
             : Promise.resolve();
@@ -434,34 +443,38 @@ export class WiringEngine {
       let total = 0;
       for (const step of steps) {
         const base = { type: 'step' as const, step: step.id, service: step.service };
-        emit({ ...base, state: 'waiting' });
-        let current: ServiceId = step.service;
-        let ctx: StepContext | undefined;
-        try {
-          const needs = typeof step.needs === 'function' ? step.needs(plan) : step.needs;
-          for (const need of needs) {
-            current = need;
-            await waitFor(need);
+        let changes = 0;
+        for (let again = false; ; again = true) {
+          emit({ ...base, state: 'waiting' });
+          let current: ServiceId = step.service;
+          let ctx: StepContext | undefined;
+          try {
+            const needs = typeof step.needs === 'function' ? step.needs(plan) : step.needs;
+            for (const need of needs) {
+              current = need;
+              await waitFor(need);
+            }
+            current = step.service;
+            emit({ ...base, state: 'running' });
+            ctx = new StepContext(step, mode, plan, this.opts.store, snapshot, now, this.opts.log);
+            await step.run(ctx);
+            changes += ctx.changes;
+            emit({ ...base, state: 'done', changes, notes: ctx.notes });
+            this.opts.log?.info({ step: step.id, changes, notes: ctx.notes }, 'wiring step done');
+          } catch (err) {
+            // What the step did before failing still counts (and its notes still matter).
+            changes += ctx?.changes ?? 0;
+            const error = toStepError(err, current);
+            this.opts.log?.warn({ step: step.id, error, changes }, 'wiring step failed');
+            // An app that restarted in the middle: wait for it, then do the step once more.
+            const gone = error.code === 'unreachable' || error.code === 'starting';
+            if (ctx && gone && !again && ready.delete(error.service as ServiceId)) continue;
+            ok = false;
+            emit({ ...base, state: 'failed', error, changes, notes: ctx?.notes ?? [] });
           }
-          current = step.service;
-          emit({ ...base, state: 'running' });
-          ctx = new StepContext(step, mode, plan, this.opts.store, snapshot, now, this.opts.log);
-          await step.run(ctx);
-          total += ctx.changes;
-          emit({ ...base, state: 'done', changes: ctx.changes, notes: ctx.notes });
-          this.opts.log?.info(
-            { step: step.id, changes: ctx.changes, notes: ctx.notes },
-            'wiring step done',
-          );
-        } catch (err) {
-          ok = false;
-          const error = toStepError(err, current);
-          // What the step did before failing still counts (and its notes still matter).
-          const changes = ctx?.changes ?? 0;
-          total += changes;
-          this.opts.log?.warn({ step: step.id, error, changes }, 'wiring step failed');
-          emit({ ...base, state: 'failed', error, changes, notes: ctx?.notes ?? [] });
+          break;
         }
+        total += changes;
       }
       await this.opts.store.finish({ at: now().toISOString(), mode, ok, changes: total });
       emit({ type: 'end', ok, changes: total });

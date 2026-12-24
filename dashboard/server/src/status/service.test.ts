@@ -185,6 +185,14 @@ describe('StatusService', () => {
     ]);
   });
 
+  it('an app behind a proxy that answers 502 is still starting, not down', async () => {
+    const world = new World();
+    world.arr.radarr.handle = () => [502, '<html>Bad gateway</html>'];
+    const v = await setup({}, world).svc.view();
+    expect(v.services.find((s) => s.id === 'radarr')?.state).toBe('starting');
+    expect(v.warnings).toEqual([]);
+  });
+
   it('says first that the disk is full or read-only (D-132)', async () => {
     const disk = async () => ({ freeBytes: 0, totalBytes: 1000 });
     const vpn = async () => ({ ...connected, connection: 'error' as const });

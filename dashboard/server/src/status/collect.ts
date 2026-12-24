@@ -54,8 +54,8 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 function stateOf(r: Fetched): ServiceState {
   if (!r) return 'down';
   if (r.status >= 200 && r.status < 300) return 'ok';
-  // 503 while starting (Jellyfin, Servarr migrations); 401/403 still means it's up.
-  if (r.status === 503) return 'starting';
+  // 502/503 while starting (Jellyfin, Servarr migrations); 401/403 still means it's up.
+  if (r.status === 502 || r.status === 503) return 'starting';
   if (r.status === 401 || r.status === 403) return 'ok';
   return 'down';
 }

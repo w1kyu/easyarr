@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { HttpClient, ServiceError } from './http.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import { HttpClient, ServiceError, waitUntilReady } from './http.js';
 import { CleanuparrApi } from './services/cleanuparr.js';
 import { JellyfinClient } from './services/jellyfin.js';
 
@@ -71,5 +72,40 @@ describe('HttpClient errors', () => {
       name: 'ServiceError',
       code: 'unreachable',
     });
+  });
+});
+
+describe('waitUntilReady', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['forward', 5],
+    ['back', -5],
+  ])('waits as long as it should when the clock jumps %s', async (_name, hours) => {
+    vi.useFakeTimers();
+    const start = performance.now();
+    const probe = async () => {
+      vi.setSystemTime(Date.now() + hours * 3600_000);
+      throw new ServiceError('sonarr', 'unreachable', 'ECONNREFUSED');
+    };
+    const waited = waitUntilReady(probe, { timeoutMs: 60_000 }).catch(
+      () => (performance.now() - start) / 1000,
+    );
+    await vi.advanceTimersByTimeAsync(3600_000);
+    expect(await waited).toBeGreaterThan(45);
+    expect(await waited).toBeLessThanOrEqual(60);
+  });
+
+  it('waits while an app answers with a web page instead of JSON', async () => {
+    const answers = ['<html>Starting…</html>', '{"status":"OK"}'];
+    const http = new HttpClient({
+      service: 'bazarr',
+      baseUrl: 'http://bazarr',
+      fetch: async () => new Response(answers.shift()),
+    });
+    const probe = () => http.json('/ping', z.object({ status: z.literal('OK') }));
+    await expect(
+      waitUntilReady(probe, { timeoutMs: 60_000, sleep: async () => undefined }),
+    ).resolves.toEqual({ status: 'OK' });
   });
 });
