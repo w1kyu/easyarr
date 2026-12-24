@@ -303,6 +303,7 @@
   "vpn.problem.unknown.title": "The VPN didn't connect",
   "vpn.problem.unknown.fix": "Check your settings against the guide and try again. The technical details below may help.",
   "vpn.error.load": "Couldn't load your VPN settings. Reload the page to try again.",
+  "vpn.error.status": "EasyArr isn't answering, so this page can't show if the VPN is connected. It keeps asking.",
   "vpn.error.test": "The connection test didn't finish. Check that EasyArr is running and try again.",
   "vpn.error.required": "This is needed.",
   "vpn.error.tooLong": "That's too long.",

@@ -38,7 +38,10 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
   const submit = async () => {
     // Right after a reload the saved test is not there yet: wait, or a working VPN gets "Skip?".
     const early = tested === undefined && !config.data;
-    if (early ? (await config.refetch()).data?.config?.lastTest?.ok : passed) {
+    const loaded = early ? (await config.refetch()).data : config.data;
+    // Still not loaded: VpnSetup says so. "Skip?" could switch off a VPN that works.
+    if (early && !loaded) return;
+    if (early ? loaded?.config?.lastTest?.ok : passed) {
       save.mutate({ mode: 'configured' }, { onSuccess: onSaved });
     } else setConfirmSkip(true);
   };
@@ -55,7 +58,7 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
         }}
         className="flex flex-col gap-3"
       >
-        {!passed && (
+        {!passed && !(config.isError && !config.data) && (
           <p
             className="flex items-start gap-2 text-13 leading-relaxed text-white/60"
             data-testid="vpn-skip-note"

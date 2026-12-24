@@ -469,6 +469,12 @@ function ProviderSetup({
           {result?.ok && outcome}
         </div>
         {/* Errors are role="alert" themselves; inside the live region they would be read twice. */}
+        {/* By time, not isError: that is false during each new try, so the message would blink. */}
+        {phase === 'connecting' &&
+          !test.isPending &&
+          status.errorUpdatedAt > status.dataUpdatedAt && (
+            <ErrorAlert description={t('vpn.error.status')} />
+          )}
         {test.isError && (
           <ErrorAlert
             description={

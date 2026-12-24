@@ -32,10 +32,11 @@ export interface StepUi {
   offerRestore?: boolean;
 }
 
-/** The wizard's primary button: "Next" after a passed test, otherwise "Skip for now". */
+/** The wizard's primary button: "Next" after a passed test, otherwise "Skip for now" (or a new try). */
 function VpnNextLabel() {
   const { t } = useTranslation();
   const config = useVpnConfig();
+  if (config.isError && !config.data) return <>{t('wizard.retry')}</>;
   return <>{t(config.data?.config?.lastTest?.ok ? 'wizard.next' : 'wizard.vpn.skip')}</>;
 }
 
