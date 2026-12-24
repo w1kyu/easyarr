@@ -100,6 +100,13 @@ seq=''
 for n in 1 2 3 4 5 6 7 20; do seq="$seq $(backoff_seconds "$n")"; done
 eq "backoff 2,4,8,16,32,60,60,60" "$seq" " 2 4 8 16 32 60 60 60"
 
+# --- retry_due --------------------------------------------------------------------------------------
+due() { if retry_due "$1" "$2"; then echo yes; else echo no; fi; }
+eq "no retry planned" "$(due 1000 0)" no
+eq "retry not due yet" "$(due 1000 1060)" no
+eq "retry due" "$(due 1060 1060)" yes
+eq "retry due after the clock was set back" "$(due 1000 9000)" yes
+
 # --- write_status -----------------------------------------------------------------------------------
 GLUETUN_PID=123 CONFIG_FP=x write_status "$T/status.json" crashed 2 3 1700000000
 json=$(cat "$T/status.json")

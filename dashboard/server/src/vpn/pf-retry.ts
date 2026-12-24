@@ -61,7 +61,9 @@ export class PortForwardRetry {
       return 'waiting';
     }
     if (this.gaveUpAt !== null) {
-      if (this.now() - this.gaveUpAt < (this.opts.coolDownMs ?? 6 * 3600_000)) return 'gave_up';
+      // abs: a clock set back after a power cut must not stretch the pause.
+      if (Math.abs(this.now() - this.gaveUpAt) < (this.opts.coolDownMs ?? 6 * 3600_000))
+        return 'gave_up';
       this.gaveUpAt = null;
       this.attempts = 0;
     }

@@ -98,6 +98,12 @@ backoff_seconds() {
   echo "$_s"
 }
 
+# retry_due NOW RETRY_AT — true when a planned retry should start. No retry is ever planned more than
+# 60 s ahead: a longer wait means the clock was set back since (wrong after a power cut).
+retry_due() {
+  [ "$2" -gt 0 ] && { [ "$1" -ge "$2" ] || [ $(($2 - $1)) -gt 60 ]; }
+}
+
 # client_ips FILE — the valid IPv4 addresses in FILE (one per line, '#' comments), at most 16.
 # The dashboard writes its own address and the request page's there (D-046).
 client_ips() {

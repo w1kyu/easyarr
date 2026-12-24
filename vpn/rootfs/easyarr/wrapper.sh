@@ -154,7 +154,7 @@ while [ "$STOPPING" = 0 ]; do
     RETRY_AT=$((now + delay))
     log "Gluetun stopped unexpectedly (exit code $code); kill switch closed; retrying in ${delay}s"
     write_status "$STATUS_FILE" crashed "$code" "$CRASHES" "$RETRY_AT"
-  elif [ -z "$GLUETUN_PID" ] && [ "$RETRY_AT" -gt 0 ] && [ "$now" -ge "$RETRY_AT" ] && [ -f "$ENV_FILE" ]; then
+  elif [ -z "$GLUETUN_PID" ] && retry_due "$now" "$RETRY_AT" && [ -f "$ENV_FILE" ]; then
     RETRY_AT=0
     start_gluetun
   elif [ -n "$GLUETUN_PID" ] && [ "$CRASHES" -gt 0 ] && [ $((now - STARTED_AT)) -ge "$STABLE_AFTER" ]; then

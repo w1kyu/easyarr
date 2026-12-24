@@ -73,6 +73,13 @@ describe('PortForwardRetry', () => {
     expect(t.reloads()).toBe(4);
   });
 
+  it('tries again although the clock was a year ahead when it gave up', async () => {
+    const t = setup(status());
+    for (let i = 0; i < 4; i++) await t.retry.check();
+    t.tick(-365 * 24 * 3600_000);
+    expect(await t.retry.check()).toBe('reconnected');
+  });
+
   it('a port resets the count', async () => {
     const t = setup(status());
     await t.retry.check();
