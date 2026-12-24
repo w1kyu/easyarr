@@ -74,8 +74,12 @@ it('does not offer to skip a VPN whose settings could not be loaded', async () =
   await act(async () => void fireEvent.click(next));
   await screen.findByRole('alert');
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  // It answers again: the VPN that works is saved as such, not as skipped.
+  // It answers again: "Try again" loads the settings and saves nothing yet.
   down = false;
+  await act(async () => void fireEvent.click(next));
+  await waitFor(() => expect(next.textContent).toBe('Next'));
+  expect(calls.mock.calls.some(([url]) => url === '/api/wizard/vpn')).toBe(false);
+  // The VPN that works is then saved as such, not as skipped.
   fireEvent.click(next);
   await waitFor(() =>
     expect(calls.mock.calls.find(([url]) => url === '/api/wizard/vpn')?.[1]?.body).toMatch(

@@ -36,6 +36,8 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
   const passed = last?.ok === true;
 
   const submit = async () => {
+    // Loading failed: the button says "Try again", and does no more than that.
+    if (config.isError && !config.data) return void (await config.refetch());
     // Right after a reload the saved test is not there yet: wait, or a working VPN gets "Skip?".
     const early = tested === undefined && !config.data;
     const loaded = early ? (await config.refetch()).data : config.data;
