@@ -168,6 +168,18 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   once changed nothing, and nothing was there twice.
 - Not checked: umbrelOS, a real slow device, a finished setup on the real stack (Recyclarr could not download
   its guides there, as in CI; the end of the setup is tested with fakes).
+});
+
+### 2026-12-24 — The user guide matches the app again (Claude Code on oni)
+- Branch `docs-true` (on top of `backup-missing`), not pushed. Texts only, no code.
+- Every sentence of README, docs/ and the store listing checked against the code; the false ones corrected.
+  New in troubleshooting: the home screen's VPN warnings, and "Getting ready" / "No sources right now".
+- Found, not fixed: after a change of the quality preset, Jellyseerr's Sonarr/Radarr entries and Lidarr's
+  root folder keep the old profile, so new requests still use it (`wiring/steps.ts`, only set in `create`).
+  `settings.autoAccept.hint` says "Needs your OK" (the section is "Needs your attention").
+  `vpn.problem.homeIpVisible.fix` and `settings.vpn.offNote` say downloads stay blocked until the VPN test
+  passes; nothing blocks them.
+- Outdated screenshots: home, settings-backups, setup-finish, setup-indexers (`pnpm docs:shots`).
 - No owner test needed.
 
 ### 2026-12-24 — An incomplete backup says so (Claude Code on oni)
