@@ -572,7 +572,9 @@ What each app does with this:
 - **Bazarr:** looks for subtitles in your subtitle languages, in that order.
 - **Jellyfin:** in your own account, plays your first audio language when a file has several, and
   shows your first subtitle language when the audio is in another language. Family members choose
-  this in their own Jellyfin settings. Titles and descriptions are in your first subtitle language.
+  this in their own Jellyfin settings. Titles and descriptions are in your first subtitle language. If
+  you want no subtitles, they are in your first audio language that isn't "Original language", or in
+  English if there is none.
 - **Request page (Jellyseerr):** has no language setting of its own. Requests use the EasyArr
   profiles above, so they follow your languages too.
 

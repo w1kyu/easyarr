@@ -168,7 +168,6 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   once changed nothing, and nothing was there twice.
 - Not checked: umbrelOS, a real slow device, a finished setup on the real stack (Recyclarr could not download
   its guides there, as in CI; the end of the setup is tested with fakes).
-});
 
 ### 2026-12-24 — The user guide matches the app again (Claude Code on oni)
 - Branch `docs-true` (on top of `backup-missing`), not pushed. Texts only, no code.
