@@ -85,6 +85,35 @@ Umbrel App Store. If you don't see an update, look again later.
 Your Umbrel's disk has less than 10 % free. Delete movies or shows you've watched (in Jellyfin, or
 in Sonarr/Radarr with **Delete files**), or move them to another drive.
 
+### "The disk is full"
+
+Nothing can be saved now: no downloads, no settings and no backups. What EasyArr saved before stays
+as it was.
+
+1. Delete movies or shows you've watched (in Jellyfin, or in Sonarr/Radarr with **Delete files**).
+2. Empty the **Trash** in **Files** on your Umbrel. Files in the Trash still use space.
+3. Do again what didn't work. If you were restoring a backup, restore the same backup again.
+
+### "The disk can't be written to"
+
+Your Umbrel can read its disk, but it can't save anything on it. This often happens after a disk
+error.
+
+1. Download a backup in **Settings → Backups**. This works without writing to the disk.
+2. Restart your Umbrel (the whole device, not only EasyArr).
+3. If the message comes back, the disk may be broken. Copy what is important to another drive.
+
+### "EasyArr doesn't have the right password for Cleanuparr"
+
+EasyArr lost its password for Cleanuparr, and Cleanuparr is set to ask everybody for it. A restart
+of EasyArr doesn't help.
+
+1. If you have a backup from before the problem, restore it in **Settings → Backups**.
+2. If not, download a backup in **Settings → Backups**, uninstall EasyArr, install it again and
+   restore that backup. Your movies, shows and music stay.
+
+Until then, everything works except the clean-up of stuck downloads.
+
 ## Downloads
 
 ### A request never starts downloading

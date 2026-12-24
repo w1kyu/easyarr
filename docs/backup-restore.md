@@ -47,6 +47,9 @@ backups from an earlier install of EasyArr stay in the folder until you delete t
 If a power cut damages EasyArr's own settings file, EasyArr goes back to the newest automatic backup
 by itself at the next start and tells you on the home screen.
 
+If the disk is full or can't be written to, EasyArr can't make the backup. **Settings → Backups** then
+shows why. The older backups stay.
+
 Automatic backups stay on your Umbrel, without a password, in **Files → Home → EasyArr → backups**. That
 protects you from mistakes and broken apps, but not from a broken Umbrel. To keep a copy somewhere
 else:
@@ -78,6 +81,8 @@ Restoring replaces EasyArr's current settings with the ones in the backup.
 - **"This backup file is damaged"**: the file was cut off or changed, for example by an
   incomplete download. Try another copy.
 - **"Made by a newer version of EasyArr"**: update EasyArr in the Umbrel App Store first.
+- **"Your Umbrel's disk is full"** or **"The restore stopped before the end"**: free some space (see
+  [The disk is full](troubleshooting.md#the-disk-is-full)), then restore the same backup again.
 - **An app couldn't take its own backup**: EasyArr set it up again from your answers instead.
   It works, but its history from the backup is missing.
 - **The VPN didn't connect**: open **Settings → VPN** and test it. Your VPN account may have

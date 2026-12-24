@@ -154,6 +154,17 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — Full, read-only and damaged disk (Claude Code on oni)
+- Branch `bad-disk`, not pushed. Tested the built server on real small ext4 disks (loop mounts), full and
+  read-only, before and after the fixes (D-132).
+- Fixed: no message for a read-only disk and only "almost full" for a full one; a failed automatic backup was
+  visible nowhere; a good backup was called damaged; a save or restore could keep half of a change; temporary
+  files with secrets stayed after a power cut; the wrong Cleanuparr hint ("restart EasyArr").
+- Known, not fixed: init on a full disk stops the whole app if it must write (the reason is only in the Docker
+  log). An uploaded backup that is never restored stays in the state folder until the next upload.
+- Not checked: a real broken disk, umbrelOS on a full disk, a real loss of power.
+- No owner test needed.
+
 ### 2026-12-23 — Leftovers of the setup wizard and the pages (Claude Code on the MacBook)
 - Branch `wizard-leftovers`, not pushed. Used the wizard and every page with the e2e fakes in Chromium:
   keyboard only, slow network, failed loads and saves, 360 px, text at 200 %, German browser, reload in a step.

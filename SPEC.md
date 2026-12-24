@@ -268,6 +268,8 @@ ${UMBREL_ROOT}/home/EasyArr/              # compose uses ${UMBREL_ROOT}/data/sto
   in diagnostics.
 - A damaged or missing file comes back from the newest automatic backup of this install, else it
   starts empty and the setup asks again. The damaged file is kept as `<name>.broken` (D-120).
+- Files are written to a temporary file and renamed. Files that belong together are all written before
+  the first rename, so a full disk leaves the old state. Init removes unfinished files (D-132).
 - No database in v1.
 
 ### 7.3 API (outline)
@@ -446,7 +448,7 @@ Two layers so restore always works, even when a service's native backup can't be
   (VPN ✅ country, downloads active, disk free); current downloads list; recently added.
 - **Advanced mode (toggle, remembered):** adds tiles for every service (open `/apps/<service>/`),
   per-service health, versions, VPN details (IP, server, port forwarding), logs viewer (redacted).
-- **Warnings banner** for: VPN down, disk < 10 % free, a service unhealthy, the official Umbrel
+- **Warnings banner** for: VPN down, disk < 10 % free, disk full or read-only, a service unhealthy, the official Umbrel
   Jellyfin app also installed (two Jellyfins), update available.
 - **Settings:** account, download method, VPN, Usenet, search sites (list with health, add, remove),
   libraries/quality, backups, advanced
