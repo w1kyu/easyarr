@@ -162,6 +162,8 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   files with secrets stayed after a power cut; the wrong Cleanuparr hint ("restart EasyArr").
 - Known, not fixed: init on a full disk stops the whole app if it must write (the reason is only in the Docker
   log). An uploaded backup that is never restored stays in the state folder until the next upload.
+  With less than 5 GiB free, Jellyfin 12.4 refuses its own backup (HTTP 500). The EasyArr backup is then made
+  without it, and the owner sees that only when they restore.
 - Not checked: a real broken disk, umbrelOS on a full disk, a real loss of power.
 - No owner test needed.
 

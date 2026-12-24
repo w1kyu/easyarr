@@ -1857,7 +1857,8 @@ Restoring replaces EasyArr's current settings with the ones in the backup.
 - **"Your Umbrel's disk is full"** or **"The restore stopped before the end"**: free some space (see
   [The disk is full](https://github.com/w1kyu/easyarr/blob/main/docs/troubleshooting.md#the-disk-is-full)), then restore the same backup again.
 - **An app couldn't take its own backup**: EasyArr set it up again from your answers instead.
-  It works, but its history from the backup is missing.
+  It works, but its history from the backup is missing. Jellyfin, for example, can only back itself up
+  when at least 5 GB of the disk are free.
 - **The VPN didn't connect**: open **Settings → VPN** and test it. Your VPN account may have
   changed since the backup was made.
 - **Some connections need attention**: open **Settings → Advanced** → **Repair connections**.
