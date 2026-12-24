@@ -210,6 +210,12 @@ export class RecyclarrFiles {
     return path.join(this.dir, '.easyarr', 'sync-pending');
   }
 
+  /** The next wiring run syncs, also when the config stays the same. */
+  async requireSync(): Promise<void> {
+    await fs.mkdir(path.dirname(this.pendingFile), { recursive: true });
+    await writeFileAtomic(this.pendingFile, `${new Date().toISOString()}\n`, 0o644);
+  }
+
   /**
    * Writes the config if it changed. True when a sync is due: the config changed now, or no
    * sync succeeded since an earlier change (it failed, timed out or EasyArr stopped).
@@ -217,8 +223,7 @@ export class RecyclarrFiles {
   async writeConfig(content: string): Promise<boolean> {
     if ((await readFileIfExists(this.configFile)) !== content) {
       // Marker first: a crash between the two writes leaves a sync due, never a missed one.
-      await fs.mkdir(path.dirname(this.pendingFile), { recursive: true });
-      await writeFileAtomic(this.pendingFile, `${new Date().toISOString()}\n`, 0o644);
+      await this.requireSync();
       await writeFileAtomic(this.configFile, content, 0o600);
       return true;
     }

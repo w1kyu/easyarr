@@ -113,6 +113,7 @@ async function restoring(): Promise<{
     vpn: fakeVpn,
     // The same engine the API and the startup retry use.
     wiring,
+    recyclarr: { requireSync: async () => undefined },
     collectSystemInfo: async () => system,
     scryptParams: FAST,
   });
@@ -283,6 +284,7 @@ describe('wiring during a restore (D-098)', () => {
       native: new HangingNative(),
       vpn: fakeVpn,
       wiring: services.wiring,
+      recyclarr: { requireSync: async () => undefined },
       collectSystemInfo: async () => system,
       scryptParams: FAST,
     });

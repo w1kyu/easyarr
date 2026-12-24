@@ -29,6 +29,7 @@ import { PortSync, QbittorrentClient } from './vpn/port-sync.js';
 import { vpnRoutes } from './vpn/routes.js';
 import { VpnService } from './vpn/service.js';
 import { createWiring } from './wiring/index.js';
+import { RecyclarrFiles } from './wiring/services/recyclarr.js';
 import type { WiringEngine } from './wiring/engine.js';
 import { wiringRoutes } from './wiring/routes.js';
 import { wizardRoutes } from './wizard/routes.js';
@@ -79,6 +80,9 @@ export interface Services {
   backup?: BackupService;
 }
 
+const recyclarrDir = (config: AppConfig) =>
+  config.recyclarrDir ?? path.join(config.stateDir, 'recyclarr');
+
 function wiringFor(
   config: AppConfig,
   lock: Mutex,
@@ -87,7 +91,7 @@ function wiringFor(
 ): WiringEngine {
   return createWiring({
     stateDir: config.stateDir,
-    recyclarrDir: config.recyclarrDir ?? path.join(config.stateDir, 'recyclarr'),
+    recyclarrDir: recyclarrDir(config),
     lock,
     serviceUrls: config.serviceUrls ?? {},
     ...(config.publicUrl ? { publicUrl: config.publicUrl } : {}),
@@ -186,6 +190,7 @@ export function createServices(
     }),
     vpn,
     wiring,
+    recyclarr: new RecyclarrFiles(recyclarrDir(config)),
     collectSystemInfo: collect,
     ...(logger ? { log: logger } : {}),
   });

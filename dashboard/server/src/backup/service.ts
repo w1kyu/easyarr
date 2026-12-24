@@ -36,6 +36,7 @@ import {
 import type { WiringEngine } from '../wiring/engine.js';
 import { ServiceError } from '../wiring/http.js';
 import { planFromState } from '../wiring/routes.js';
+import type { RecyclarrFiles } from '../wiring/services/recyclarr.js';
 import {
   AUTO_NAME,
   BACKUP_EXTENSION,
@@ -84,6 +85,7 @@ export interface BackupServiceOptions {
   vpn: VpnOps;
   /** Its `gate` is the one gate for wiring, backup and restore (D-098). */
   wiring: Pick<WiringEngine, 'run' | 'gate'>;
+  recyclarr: Pick<RecyclarrFiles, 'requireSync'>;
   collectSystemInfo: () => Promise<SystemInfo>;
   log?: Logger;
   now?: () => Date;
@@ -651,6 +653,11 @@ export class BackupService {
       },
     };
     try {
+      // Another version set up the quality profiles in this backup, and only a sync updates them (D-153).
+      const profiles = native.includes('sonarr') || native.includes('radarr');
+      if (profiles && backup.manifest.app.version !== this.opts.version) {
+        await this.opts.recyclarr.requireSync();
+      }
       registerSecrets(secretValues(secrets));
       // The install time and the automatic-backup schedule belong to this device, not the file (the
       // install time decides which automatic backups rotation may delete, D-089). A device without

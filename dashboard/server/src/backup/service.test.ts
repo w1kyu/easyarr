@@ -178,6 +178,7 @@ function service(dir: string, over: Partial<ConstructorParameters<typeof BackupS
   const native = new FakeNative();
   const vpn = new FakeVpn();
   const wiring = new FakeWiring();
+  const recyclarr = { requireSync: vi.fn(async () => undefined) };
   const svc = new BackupService({
     stateDir: dir,
     backupsDir: path.join(dir, 'backups'),
@@ -186,11 +187,12 @@ function service(dir: string, over: Partial<ConstructorParameters<typeof BackupS
     native,
     vpn,
     wiring,
+    recyclarr,
     collectSystemInfo: async () => system,
     scryptParams: FAST,
     ...over,
   });
-  return { svc, native, vpn, wiring };
+  return { svc, native, vpn, wiring, recyclarr };
 }
 
 async function apiCode(p: Promise<unknown>): Promise<string> {
@@ -794,6 +796,23 @@ describe('restoring', () => {
       'sabnzbd.server.news',
     ]);
     expect(ledger.slice(1)).toEqual([profile, server]);
+  });
+
+  it('syncs the quality profiles that another version of EasyArr set up (D-153)', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    const restored = async (version: string) => {
+      const { data } = await service(a, { version }).svc.create('manual');
+      const { svc, recyclarr } = service(a);
+      await svc.saveUpload(data);
+      await (
+        await svc.prepareRestore({ kind: 'upload' }, undefined)
+      )(() => undefined);
+      return recyclarr.requireSync.mock.calls.length;
+    };
+    expect(await restored('0.0.16')).toBe(1);
+    // A sync resets the user's own scores: not for a backup of this version (D-048).
+    expect(await restored('0.0.17')).toBe(0);
   });
 
   it('leaves an app alone that is on this device but not in the backup', async () => {

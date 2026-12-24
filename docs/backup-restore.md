@@ -18,7 +18,8 @@ and Jellyfin remember.
 "Set up again" means EasyArr connects those apps the same way the setup did. On a new install, changes
 you made by hand inside them are not kept. This is also true for changes to the quality profiles that
 EasyArr made in Sonarr and Radarr ("EasyArr (…)"); a profile you made yourself comes back. If you
-restore on an EasyArr that is already set up, these apps stay as they are now.
+restore on an EasyArr that is already set up, these apps stay as they are now. If another version of
+EasyArr made the backup, EasyArr also sets its own quality profiles up again.
 
 Your media files stay in **Files → Home → EasyArr → media** on your Umbrel. They are not touched by a
 backup or a restore. To keep a copy of them, copy that folder to another drive.
