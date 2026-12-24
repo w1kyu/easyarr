@@ -116,10 +116,10 @@ export function SettingsPage() {
           {t(current ? 'settings.title' : 'settings.home')}
         </Link>
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-[14rem_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[14rem_1fr]">
         <nav
           aria-label={t('settings.title')}
-          className={cn('flex flex-col gap-1', current && 'hidden md:flex')}
+          className={cn('flex flex-col gap-1', current && 'hidden lg:flex')}
         >
           {sections.map((s) => {
             const Icon = s.icon;
@@ -140,7 +140,7 @@ export function SettingsPage() {
             );
           })}
         </nav>
-        <div className={cn(!current && 'hidden md:block')}>
+        <div className={cn(!current && 'hidden lg:block')}>
           {current ? (
             <Section key={current.id} id={current.id} step={current.step} view={view} />
           ) : (

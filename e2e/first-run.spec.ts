@@ -320,6 +320,37 @@ test('on a small phone with text at 200 %, no page scrolls sideways', async ({ p
   await page.request.put('/api/ui', { data: { mode: 'simple' } });
 });
 
+test('switches and check marks stay inside their cards', async ({ page }) => {
+  // How many switches, their thumbs and check marks stick out of what they belong to, and how many
+  // check marks slipped below the name of their card.
+  const wrong = () =>
+    page.evaluate(`(() => {
+      const box = (el) => el.getBoundingClientRect();
+      const out = (el, card) => {
+        const [a, b] = [box(el), box(card)];
+        return a.left < b.left || a.right > b.right || a.top < b.top || a.bottom > b.bottom;
+      };
+      const switches = [...document.querySelectorAll('label [role=switch]')];
+      const marks = [...document.querySelectorAll('[role=radio] .size-5[aria-hidden]')];
+      if (switches.length < 3 || marks.length < 3) return 'not found';
+      return [
+        ...switches.filter((s) => out(s, s.closest('label')) || out(s.firstElementChild, s)),
+        ...marks.filter((m) => {
+          const card = m.closest('[role=radio]');
+          return out(m, card) || box(m).top > box(card.querySelector('[id^=quality-]')).bottom;
+        }),
+      ].length;
+    })()`);
+  await page.goto('/settings/library');
+  await expect(page.getByTestId('settings-library')).toBeVisible();
+  for (const width of [1440, 1024, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await wrong(), `${width} px`).toBe(0);
+  }
+  await page.evaluate("document.documentElement.style.fontSize = '200%'");
+  expect(await wrong(), 'font size 200 %').toBe(0);
+});
+
 test('on a small phone, a long file name in a warning is not cut off', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.route('**/api/status', async (route) => {

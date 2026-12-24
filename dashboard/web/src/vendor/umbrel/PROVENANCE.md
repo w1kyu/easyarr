@@ -47,7 +47,7 @@ Every file in this folder must be listed below — CI enforces it (`scripts/chec
 | `components/ui/shared/menu.ts` | `packages/ui/src/components/ui/shared/menu.ts` | no |
 | `components/ui/shared/motion.ts` | `packages/ui/src/components/ui/shared/motion.ts` | no |
 | `components/ui/sheet.tsx` | `packages/ui/src/components/ui/sheet.tsx` | yes — uses EasyArr's own wallpaper (`~/lib/wallpaper`) instead of Umbrel's wallpaper provider |
-| `components/ui/switch.tsx` | `packages/ui/src/components/ui/switch.tsx` | no |
+| `components/ui/switch.tsx` | `packages/ui/src/components/ui/switch.tsx` | yes — the track is sized in rem like its thumb, so the thumb stays inside with a larger browser font |
 | `components/ui/tabs.tsx` | `packages/ui/src/components/ui/tabs.tsx` | no |
 | `components/ui/toast.tsx` | `packages/ui/src/components/ui/toast.tsx` | yes — removed notification sounds and browser-tab attention (Umbrel desktop features) |
 | `components/ui/tooltip.tsx` | `packages/ui/src/components/ui/tooltip.tsx` | no |

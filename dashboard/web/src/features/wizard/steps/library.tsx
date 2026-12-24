@@ -96,7 +96,7 @@ export function LibraryStep({ formId, view, onSaved }: StepFormProps) {
               <label
                 key={id}
                 className={cn(
-                  'flex cursor-pointer items-start gap-3 rounded-16 border p-4 transition-colors',
+                  'flex cursor-pointer flex-wrap items-start gap-3 rounded-16 border p-4 transition-colors',
                   on ? 'border-brand/60 bg-brand/10' : 'border-white/10 bg-white/4',
                 )}
               >
@@ -203,18 +203,20 @@ export function LibraryStep({ formId, view, onSaved }: StepFormProps) {
                     : 'border-white/10 bg-white/4 hover:border-white/20 hover:bg-white/7',
                 )}
               >
-                <span className="flex flex-wrap items-center gap-2">
-                  <span id={`quality-${id}-title`} className="text-15 font-semibold -tracking-2">
-                    {t(`library.quality.${id}.title`)}
-                  </span>
-                  {id === 'balanced' && (
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-11 font-medium text-white/75">
-                      {t('library.quality.recommended')}
+                <span className="flex items-start gap-2">
+                  <span className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span id={`quality-${id}-title`} className="text-15 font-semibold -tracking-2">
+                      {t(`library.quality.${id}.title`)}
                     </span>
-                  )}
+                    {id === 'balanced' && (
+                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-11 font-medium text-white/75">
+                        {t('library.quality.recommended')}
+                      </span>
+                    )}
+                  </span>
                   <span
                     className={cn(
-                      'ml-auto grid size-5 place-items-center rounded-full border',
+                      'grid size-5 shrink-0 place-items-center rounded-full border',
                       selected ? 'border-brand bg-brand' : 'border-white/25',
                     )}
                     aria-hidden
@@ -303,7 +305,7 @@ function LanguageRanking<C extends string>({
               key={code}
               data-language={code}
               className={cn(
-                'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-16 border py-1 pr-1 pl-3',
+                'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-16 border py-1 pr-1 pl-3 max-sm:pt-2.5',
                 required ? 'border-brand/50 bg-brand/10' : 'border-white/10 bg-white/4',
               )}
             >
