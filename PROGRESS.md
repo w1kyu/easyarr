@@ -176,6 +176,10 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   One health check of Sonarr costs 27 ms. Damaged files in five apps: Bazarr, SABnzbd and Cleanuparr then start
   again and again, and SABnzbd writes 6 MB of log an hour. The limit of umbrelOS (100 MB per app) holds this.
 - Known, not fixed: each power cut with a clock far in the past leaves one backup file that is never cleaned.
+- Verified: unit tests (815), lint, typecheck, build and e2e from a fresh clone, the kill-switch test of the VPN
+  image, and the stack tests in the order of the CI with images of this branch.
+  Not checked: umbrelOS itself, an i3-8100, arm64, a real VPN, real downloads over weeks.
+- The app package still pins the old images. These repairs need new pins with the next release (D-085).
 - Owner test: none that must be done by hand.
 
 ### 2026-12-24 — The finished branches against the real apps (Claude Code on oni)
