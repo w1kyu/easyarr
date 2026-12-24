@@ -261,7 +261,11 @@ export class StuckFinder {
     this.running = true;
     try {
       if (!this.dismissedLoaded) {
-        this.dismissed = new Map(Object.entries(await this.deps.dismissals.load()));
+        // Later than a week from now: the clock was wrong at the click. Show it again.
+        const latest = this.now() + DISMISS_MS;
+        this.dismissed = new Map(
+          Object.entries(await this.deps.dismissals.load()).filter(([, until]) => until <= latest),
+        );
         this.dismissedLoaded = true;
       }
       const used = await this.deps.used();

@@ -143,7 +143,8 @@ describe('MissingRecheck (D-067)', () => {
     ]);
 
     // Sonarr updates lastSearchTime; still nothing → no new search until the interval is over.
-    for (const m of missing) m.lastSearchTime = new Date(now).toISOString();
+    // It notes the time at the end of the search, and that can take minutes.
+    for (const m of missing) m.lastSearchTime = new Date(now + 5 * 60_000).toISOString();
     now += 60 * 60_000;
     await recheck.runOnce();
     expect(arr.commands).toHaveLength(1);

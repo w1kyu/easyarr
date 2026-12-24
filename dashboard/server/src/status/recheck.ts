@@ -175,7 +175,8 @@ export class MissingRecheck {
         const searchedAt = Date.parse(m.lastSearchTime);
         const ownAt = this.episodeFallback.get(m.id);
         if (now - searchedAt < EPISODE_FALLBACK_AFTER_MS) continue;
-        if (ownAt !== undefined && ownAt >= searchedAt - 1000) continue; // already ours, no newer search
+        // Already ours, no newer search. The app notes the time at the end of the search.
+        if (ownAt !== undefined && searchedAt < ownAt + EPISODE_FALLBACK_AFTER_MS) continue;
         if (ownAt !== undefined && now - ownAt < hours * 3600_000) continue;
         const k = `${m.seriesId}:${m.seasonNumber}`;
         fallback.set(k, [...(fallback.get(k) ?? []), m]);

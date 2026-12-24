@@ -654,6 +654,17 @@ describe('StuckFinder (D-068)', () => {
     }
   });
 
+  it('"Not now" of a clock that ran years ahead does not hide the item for years', async () => {
+    const load = async () => ({ 'radarr:movie:7': NOW + 5 * 365 * DAY });
+    const { finder, data } = make({
+      now: () => NOW,
+      dismissals: { load, save: async () => undefined },
+    });
+    data.radarrMissing = [sintel];
+    await finder.runOnce();
+    expect(finder.list()).toHaveLength(1);
+  });
+
   it('stays quiet while the VPN is down or every search site is paused', async () => {
     for (const over of [{ canReach: async () => false }, { sitesUsable: () => false }]) {
       const { finder, data, calls } = make(over);
