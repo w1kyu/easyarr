@@ -66,24 +66,27 @@ export function FinishStep({ formId, view, onSaved }: StepFormProps) {
   const current = usePhase();
   const [confirmAnyway, setConfirmAnyway] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  // The run goes on after someone leaves this step: its end must not write over what a later visit shows.
+  const visit = useRef(0);
   const start = useCallback(async () => {
+    const mine = visit.current;
     setPhase('running');
     const end = await startRun('run');
-    setPhase(end?.ok ? 'ok' : 'failed');
+    if (visit.current === mine) setPhase(end?.ok ? 'ok' : 'failed');
   }, [startRun]);
 
   // A fresh visit starts at the summary, or in the run that goes on (a reload, or another tab).
   useEffect(() => {
-    let left = false;
+    const mine = visit.current;
     setPhase('idle');
     api.wiring().then(
       ({ running }) => {
-        if (running && !left && phase === 'idle') void start();
+        if (running && visit.current === mine && phase === 'idle') void start();
       },
       () => undefined,
     );
     return () => {
-      left = true;
+      visit.current += 1;
       setPhase('idle');
     };
   }, [start]);

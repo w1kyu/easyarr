@@ -101,7 +101,7 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
   app.get('/api/wiring', async () => {
     const { value: state } = await stateStore(opts.stateDir).load();
     return {
-      running: opts.engine.isRunning,
+      running: opts.engine.gate.current === 'wiring', // a restore's own check is not a run to join
       lastRun: state.wiring.lastRun,
       ledger: state.wiring.ledger.map(({ key, service, kind, name, adopted, createdAt }) => ({
         key,

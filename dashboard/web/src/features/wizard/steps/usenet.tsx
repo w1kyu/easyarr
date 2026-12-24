@@ -582,11 +582,9 @@ function useTestErrorText() {
   const issueText = useIssueText();
   return (err: Error) => {
     if (err instanceof ApiError && err.issues[0]) return issueText(err.issues[0].message);
-    return t(
-      err instanceof ApiError && err.code === 'network'
-        ? 'wizard.error.network'
-        : 'usenet.test.notRun',
-    );
+    const code = err instanceof ApiError ? err.code : '';
+    if (code === 'signed_out') return t('wizard.error.signedOut');
+    return t(code === 'network' ? 'wizard.error.network' : 'usenet.test.notRun');
   };
 }
 

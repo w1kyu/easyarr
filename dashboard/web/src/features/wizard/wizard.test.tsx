@@ -13,7 +13,7 @@ import {
   type WizardView,
 } from '@easyarr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveRegions } from '~/test/live-regions';
@@ -51,6 +51,8 @@ function fakeServer(info: SystemInfo) {
     /** Server-sent events the fake wiring run sends. */
     wiringEvents: [] as unknown[],
     wiringRunning: false,
+    /** When set, a wiring run answers only once this resolves. */
+    wiringHold: null as Promise<void> | null,
     secrets: { servers: [] as string[], indexers: [] as string[] },
   };
   const posts: { step: string; body: unknown }[] = [];
@@ -106,6 +108,7 @@ function fakeServer(info: SystemInfo) {
       return json({ running: db.wiringRunning, lastRun: null, ledger: [] });
     }
     if (url === '/api/wiring/run') {
+      await db.wiringHold;
       const sse = db.wiringEvents.map((e) => `event: x\ndata: ${JSON.stringify(e)}\n\n`).join('');
       return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
     }
@@ -799,6 +802,27 @@ describe('setup wizard', () => {
     renderAt('/setup/finish');
     expect(await screen.findByTestId('wiring-step-sonarr.connect')).toBeTruthy();
     expect(screen.queryByTestId('finish-summary')).toBeNull();
+  });
+
+  it('Finish: the end of a run someone left is not shown over the run they came back to', async () => {
+    finishedSteps();
+    server.db.wiringEvents = [{ type: 'end', ok: false, changes: 0 }];
+    let end = () => {};
+    server.db.wiringHold = new Promise((r) => (end = r));
+    const router = renderAt('/setup/finish');
+    fireEvent.click(await screen.findByRole('button', { name: /^Connect everything/ }));
+    await act(() => router.navigate('/setup/library'));
+    server.db.wiringRunning = true;
+    server.db.wiringHold = new Promise(() => {});
+    await act(() => router.navigate('/setup/finish'));
+    const status = await screen.findByTestId('finish-status');
+    await waitFor(() => expect(status.textContent).not.toBe(''));
+    await act(async () => {
+      end();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.queryByTestId('finish-failed')).toBeNull();
+    expect(status.textContent).not.toBe('');
   });
 
   it('Finish with Music only: the tour names Lidarr, not the request page', async () => {
