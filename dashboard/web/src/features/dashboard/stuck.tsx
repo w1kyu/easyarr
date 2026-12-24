@@ -17,16 +17,25 @@ import { STATUS_QUERY_KEY } from './status-api';
  */
 export function StuckList({ items }: { items: StuckItem[] }) {
   const { t } = useTranslation();
-  const heading = useRef<HTMLHeadingElement>(null);
-  if (items.length === 0) return null;
+  // Takes the focus after an action, so it stays on the page when the last item goes (D-131).
+  const box = useRef<HTMLElement>(null);
+  if (items.length === 0) {
+    return (
+      <section ref={box} tabIndex={-1} className="sr-only">
+        {t('stuck.none')}
+      </section>
+    );
+  }
   // Things waiting for the user (not EasyArr's own notes like "autoAccepted") drive the alarm look.
   const waiting = items.filter((i) => i.kind !== 'autoAccepted').length;
   return (
     <section
+      ref={box}
+      tabIndex={-1}
       aria-labelledby="stuck-title"
       data-testid="stuck"
       className={cn(
-        'rounded-24 border p-1',
+        'rounded-24 border p-1 outline-hidden',
         waiting > 0
           ? 'border-amber-400/50 bg-amber-500/10 shadow-[0_0_32px] shadow-amber-500/20'
           : 'border-white/10',
@@ -47,12 +56,7 @@ export function StuckList({ items }: { items: StuckItem[] }) {
           <BellRing className="relative size-5 text-amber-300" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2
-            id="stuck-title"
-            ref={heading}
-            tabIndex={-1}
-            className="text-17 font-bold -tracking-2 outline-hidden"
-          >
+          <h2 id="stuck-title" className="text-17 font-bold -tracking-2">
             {t('stuck.title')}
             <span
               className="ms-2 inline-grid min-w-6 place-items-center rounded-full bg-amber-400 px-1.5 text-12 font-bold text-black"
@@ -66,7 +70,7 @@ export function StuckList({ items }: { items: StuckItem[] }) {
       </div>
       <GlassPanel className="flex flex-col divide-y divide-white/8 p-2">
         {items.map((item) => (
-          <StuckRow key={item.id} item={item} heading={heading} />
+          <StuckRow key={item.id} item={item} box={box} />
         ))}
       </GlassPanel>
     </section>
@@ -75,13 +79,7 @@ export function StuckList({ items }: { items: StuckItem[] }) {
 
 const PRIMARY: Partial<Record<StuckAction, true>> = { accept: true, retry: true, replace: true };
 
-function StuckRow({
-  item,
-  heading,
-}: {
-  item: StuckItem;
-  heading: RefObject<HTMLHeadingElement | null>;
-}) {
+function StuckRow({ item, box }: { item: StuckItem; box: RefObject<HTMLElement | null> }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const [changed, setChanged] = useState(false);
@@ -91,7 +89,7 @@ function StuckRow({
       setChanged(r.result === 'changed');
       await client.invalidateQueries({ queryKey: STATUS_QUERY_KEY });
       // The button that had the focus is gone with its row.
-      if (r.result !== 'changed') heading.current?.focus();
+      if (r.result !== 'changed') box.current?.focus();
     },
   });
   const offer = item.offer;

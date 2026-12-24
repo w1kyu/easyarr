@@ -616,6 +616,7 @@
   "dash.logs.sources.jellyseerr": "Jellyseerr",
   "dash.logs.sources.cleanuparr": "Cleanuparr",
   "stuck.title": "Needs your attention",
+  "stuck.none": "No requests need your attention.",
   "stuck.language.body": "Not available yet in the audio languages you need. There is a version in {{languages}} ({{quality}}, {{size}}).",
   "stuck.language.action": "Download in {{languages}}",
   "stuck.quality.body": "Only a lower quality exists so far: {{quality}} ({{size}}).",

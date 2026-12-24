@@ -1,5 +1,5 @@
 import '~/lib/i18n';
-import type { StatusView } from '@easyarr/shared';
+import type { StatusView, StuckItem } from '@easyarr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -10,6 +10,15 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+const stuck: StuckItem = {
+  id: 'radarr:movie:7',
+  kind: 'nothingFound',
+  type: 'movie',
+  title: 'Sintel (2010)',
+  since: '2026-11-09T10:00:00Z',
+  actions: ['retry', 'dismiss'],
+};
 
 /** A server that keeps its state; `answer` can take over a request. */
 function open(over: Partial<StatusView>, answer: (url: string) => Response | undefined) {
@@ -60,4 +69,17 @@ it('says so when Simple/Advanced could not be saved, and goes back to the saved 
       'true',
     ),
   );
+});
+
+it('keeps the focus on the page when the last "Needs your attention" item goes away', async () => {
+  const view = open({ stuck: [stuck] }, (url) => {
+    if (!url.startsWith('/api/stuck/')) return undefined;
+    view.stuck = [];
+    return Response.json({ result: 'ok' });
+  });
+  const dismiss = await screen.findByRole('button', { name: 'Not now' });
+  dismiss.focus();
+  fireEvent.click(dismiss);
+  await waitFor(() => expect(screen.queryByTestId('stuck')).toBeNull());
+  await waitFor(() => expect(document.activeElement).not.toBe(document.body));
 });
