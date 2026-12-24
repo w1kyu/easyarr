@@ -834,6 +834,32 @@ describe('restoring', () => {
     expect(wiring.plans).toEqual([]);
   });
 
+  it('stops at the first app or VPN step that the disk refuses, and says why (D-132)', async () => {
+    const file = await backupFromA();
+    for (const step of ['prowlarr', 'vpn'] as const) {
+      const b = await freshB();
+      const { svc, native, vpn, wiring } = service(b);
+      const err = Object.assign(new Error('no space left'), { code: 'ENOSPC' });
+      const restore = native.restore.bind(native);
+      native.restore = async (...args) => {
+        if (args[0] === step) throw err;
+        return restore(...args);
+      };
+      if (step === 'vpn') vpn.save = () => Promise.reject(err);
+      await svc.saveUpload(file);
+      const events: RestoreEvent[] = [];
+      const run = await svc.prepareRestore({ kind: 'upload' }, undefined);
+      expect(await apiCode(run((e) => events.push(e)))).toBe('restore_stopped');
+      expect(events.at(-1)).toMatchObject({ step, state: 'failed', note: 'disk_full' });
+      expect(wiring.plans).toEqual([]);
+      // The apps that did not come back are set up again, also if the user never restores again.
+      const { ledger } = (await stateStore(b).load()).value.wiring;
+      expect(ledger.map((e) => e.key)).toEqual(
+        step === 'vpn' ? ['sonarr.rootfolder', 'jellyfin.library.tv'] : ['sonarr.rootfolder'],
+      );
+    }
+  });
+
   it('a backup of the same install brings back a key that was lost here (D-132)', async () => {
     const a = path.join(root, 'a');
     await finishedInstall(a);

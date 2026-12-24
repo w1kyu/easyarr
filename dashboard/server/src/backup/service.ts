@@ -577,7 +577,7 @@ export class BackupService {
     const step = (s: RestoreStepId, state: 'running' | 'done' | 'skipped') =>
       emit({ type: 'step', step: s, state });
     const fail = (s: RestoreStepId, err: unknown, fallback?: 'fallback') => {
-      const note = fallback ?? diskProblem(err);
+      const note = diskProblem(err) ?? fallback;
       ok = false;
       log?.warn({ step: s, err: errorText(err) }, 'restore step failed');
       emit({
@@ -680,7 +680,12 @@ export class BackupService {
         ? [{ username: backup.state.account.username, password: backup.secrets.account.password }]
         : []),
     ];
+    let stopped = false;
     for (const id of native) {
+      if (stopped) {
+        restoredNative.delete(id);
+        continue;
+      }
       step(id, 'running');
       try {
         await this.opts.native.restore(id, backup.files.get(nativeFile(id)) as Buffer, {
@@ -691,6 +696,8 @@ export class BackupService {
       } catch (err) {
         restoredNative.delete(id);
         fail(id, err, 'fallback');
+        // Nothing after this can be saved either: stop and say why (D-132).
+        stopped = diskProblem(err) !== null;
       }
     }
     if (restoredNative.size !== native.length) {
@@ -703,9 +710,10 @@ export class BackupService {
       } catch (err) {
         // The wiring would now leave out what those services lost ("deleted by you").
         log?.error({ err: errorText(err) }, 'restore stopped half way');
-        throw new ApiError(409, 'restore_stopped');
+        stopped = true;
       }
     }
+    if (stopped) throw new ApiError(409, 'restore_stopped');
 
     // 3. VPN: write the settings for the VPN container again and test the connection. Before the
     //    connections: on a fresh install the kill switch blocks the internet until the VPN is up,
@@ -736,6 +744,7 @@ export class BackupService {
         }
       } catch (err) {
         fail('vpn', err);
+        if (diskProblem(err)) throw new ApiError(409, 'restore_stopped');
       }
     } else {
       emit({ type: 'step', step: 'vpn', state: 'skipped', note: 'vpn_skipped' });

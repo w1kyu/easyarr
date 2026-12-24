@@ -156,6 +156,12 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — Findings of a second review (Claude Code on the MacBook)
+- A restore went on with the next app when the disk was full or read-only in the middle. It now stops there
+  and the step says why; the apps that did not come back are set up again (D-132).
+- Two messages about a failed save also name a read-only disk.
+- Verified: unit tests, lint, typecheck, build. Not checked: a restore on a real full disk.
+
 ### 2026-12-24 — The weeks after the setup (Claude Code on oni)
 - Branch `everyday` (on top of `web-leftovers`), not pushed (D-141, D-142, D-143).
 - Fixed: a VPN file that is too big was ignored without a message; "Not now" on a stuck download was forgotten
