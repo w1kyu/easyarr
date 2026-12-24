@@ -51,6 +51,7 @@ body:
         In EasyArr, open **Help** (top right) → **Download diagnostics** and drag the .zip file here.
         Or press **Get help with AI** and paste the text from the preview.
         Please have a quick look first: passwords, keys, usernames, your IP and server names should show as `[REDACTED:…]`.
+        Names of movies, shows and files are not hidden.
       placeholder: Drag the easyarr-diagnostics-….zip here, or paste the AI prompt.
     validations:
       required: true

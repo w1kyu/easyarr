@@ -398,6 +398,7 @@ function readme(): string {
     'This zip helps someone (or an AI assistant) understand a problem with your setup.',
     'Passwords, API keys, VPN keys, usernames, e-mail addresses, your public IP address and the',
     'names of your Usenet/VPN servers and search sites were replaced with [REDACTED:…].',
+    'The names of movies, shows, music and files are not hidden: the logs can contain them.',
     'Have a look at the files before you share them.',
     '',
     '- diagnostics.json: versions, hardware, setup choices, app health, VPN state (no IPs)',

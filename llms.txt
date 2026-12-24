@@ -2361,6 +2361,9 @@ Addresses inside your home network (like `192.168.1.20`) stay visible, because t
 find a problem and don't identify you on the internet. Tick **Also hide addresses in my home
 network** if you want them hidden too.
 
+**Names of movies, shows, music and files stay visible** when they are in a log line. EasyArr can't
+tell them from other words. Read the preview, and take out what you don't want to share.
+
 If EasyArr ever finds one of your passwords or keys still in the text, it refuses to show the
 preview instead of risking it. Please [report that](#open-an-issue-on-github).
 

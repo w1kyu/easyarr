@@ -275,6 +275,8 @@ describe('diagnostics bundle', () => {
     expect(report['wiring']).toMatchObject({ resources: { sonarr: 1 }, lastRun: { ok: false } });
     expect(report['warnings']).toEqual(['serviceDown (radarr)']);
     expect(file(files, 'logs/lidarr.log')).toMatch(/didn't answer/);
+    // Titles cannot be told from other words, so the file says that they stay.
+    expect(file(files, 'README.txt')).toContain('names of movies, shows, music and files are not');
     // The markers say what was there.
     expect(file(files, 'logs/sonarr.log')).toContain('[REDACTED:apikey]');
     expect(file(files, 'logs/sonarr.log')).toContain('[REDACTED:host]');
