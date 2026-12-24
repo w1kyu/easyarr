@@ -722,3 +722,27 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** With a damaged file every page failed until a restart, and with a removed file the finished setup opened again as new.
 **Alternatives:** Do the full recovery from a backup while EasyArr runs (older data than the memory has).
 **Trade-off:** A correct edit by hand still counts, but to delete a file by hand, stop EasyArr first.
+
+### D-137 — A new preset also reaches Jellyseerr and Lidarr's folder (2026-12-24)
+**Decision:** The Sonarr and Radarr entries in Jellyseerr and Lidarr's root folder change to the profile of the new preset, if they still have the profile that EasyArr set there last. A profile that somebody chose by hand stays. EasyArr notes what it wrote in the ledger (`written`, D-107). Entries from v0.1.0 have no such note: there, the profile with the lowest id among the EasyArr profiles counts as EasyArr's own, because it is the one from the first setup.
+**Why:** Both were set only when the entry was made. After a change of the preset, new requests kept the old quality, and "Repair connections" did not help.
+**Alternatives:** Always set the profile (overwrites a choice by hand). Leave v0.1.0 entries alone (the people with the fault would keep it).
+**Trade-off:** On v0.1.0, somebody who changed the preset but kept the first profile in Jellyseerr on purpose is moved once. Titles already added keep their profile.
+
+### D-138 — Languages that come back or go away (2026-12-24)
+**Decision:** Jellyfin's playback languages are set whenever the choice differs from the one applied last, not only the first time a choice is seen. A choice that comes back only replaces what EasyArr set last. If all subtitle languages are removed, Jellyfin's subtitle setting goes back to its default, if it still is EasyArr's. The language scores go into every EasyArr profile, not only the one of the current preset.
+**Why:** English → German → English left Jellyfin on German. Without subtitle languages, Jellyfin still showed subtitles. Titles added under an earlier preset kept the old languages.
+**Alternatives:** Set Jellyfin on every run (overwrites the user's own choice).
+**Trade-off:** `applied` is now ordered by the last use of a key. If an older version removed all subtitle languages, the old subtitle setting stays until the next change of the languages.
+
+### D-139 — A changed Usenet server or indexer is sent to the app (2026-12-24)
+**Decision:** Port, SSL, user name, password and connections of a server, and name, API path and API key of an indexer, are sent to SABnzbd and Prowlarr when the answer changes. A field that was changed in the app stays. Apps hide passwords, so a new password or key always replaces the one in the app. The ledger keeps no secret, only a keyed hash (HMAC). Prowlarr tests the new values, so a wrong key fails with a reason.
+**Why:** These values were sent only when the entry was made. A new password never arrived, but the page said that everything uses it.
+**Alternatives:** Remove the entry and make it again (loses SABnzbd's counters and Prowlarr's history). A plain hash (a weak password could be guessed from it).
+**Trade-off:** For entries from an older version EasyArr only notes today's answers. A change that was typed before the update is not sent, because nobody can tell it from a change in the app.
+
+### D-140 — Cleanuparr also searches for a library that is switched on later (2026-12-24)
+**Decision:** If Movies or Shows is switched on after the setup, EasyArr switches on Cleanuparr's search for that app once, while the search as a whole is on. Older installs get it too: the order in `applied` shows if the app came later.
+**Why:** Cleanuparr adds a new app with its search off, so missing movies were never searched again.
+**Alternatives:** Switch it on in every run (overwrites the user).
+**Trade-off:** On an older install, somebody who switched it off by hand for a library that came later gets it on once more.

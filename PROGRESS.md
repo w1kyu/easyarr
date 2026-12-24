@@ -154,6 +154,26 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — A changed answer reaches every app (Claude Code on the MacBook)
+- Branch `preset-reaches` (on top of `docs-true`), not pushed (D-137, D-138, D-139, D-140).
+- Every answer changed after a finished setup and compared with a fresh setup, with the test fakes.
+- Fixed: a new preset did not reach Jellyseerr and Lidarr's root folder; languages that came back did not
+  reach Jellyfin, and removed subtitle languages stayed there; titles of an earlier preset kept the old
+  languages; a new Usenet password, port, SSL, user, connections, or indexer name, path and key was never
+  sent; Cleanuparr did not search for a library switched on later. Existing installs get the preset, the
+  languages in old profiles and the Cleanuparr search at the next start.
+- Texts: a failed VPN test does not block downloads, and the app says so now; "Needs your attention".
+- Known, not fixed: a download method or library that is switched off stays connected in the apps (owner
+  decides). A Usenet change typed before this update is not sent: delete the entry in the app, then "Repair
+  connections". "Everything uses the new setting now" also shows when a field changed by hand was left alone.
+  Titles already added keep the earlier preset.
+- Two unit tests failed once each on a busy computer and pass alone: `router.test.tsx` (guide reload) and
+  `usenet/service.test.ts` (ENOTEMPTY when the temp folder is removed). The e2e tests fail on a computer with
+  an almost full disk ("Storage is almost full"); set `TMPDIR` to a disk with free space.
+- Not checked: the real apps and the real Docker stack; umbrelOS.
+- Owner test: change the preset in Settings, then look at Jellyseerr → Settings → Services: Sonarr and Radarr
+  show the new EasyArr profile.
+
 ### 2026-12-24 — Slow and odd servers (Claude Code on oni)
 - Branch `slow-start` (on top of `backup-missing`), not pushed (D-134, D-135, D-136).
 - Fixed: too short waits for a slow first start; an app that restarts in the middle of a step; a setup that
