@@ -159,12 +159,24 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
 
 ## Session log
 ### 2026-12-24 — The finished branches against the real apps (Claude Code on oni)
-- Branch `real-check` (on top of the nine finished branches), not pushed (D-145, D-146). An own copy of the
+- Branch `real-check` (on top of the nine finished branches), not pushed (D-145, D-146, D-147). An own copy of the
   stack with local stand-ins for the indexer, the news server and the VPN server; no real downloads.
 - Fixed: Sonarr refused every dub because the TRaSH guide made "Language: Not Original" a default (existing
   installs are repaired by the first start after the update); Jellyseerr showed the old name of a quality
   profile after a change of the quality; after a restore, Jellyfin went on with its old library options.
-@@UPDATE@@
+- **Security fault, fixed:** Home said "Protected" although the VPN test had seen the home address, and the
+  wizard said "nothing leaks" when that VPN was skipped. Downloads then used the home address (D-147).
+- Held, without a repair: update from v0.1.0 with hand changes in every app; changed languages, quality,
+  library and method; the dashboard killed in the middle of the first and of a later setup; three apps
+  restarted during a run; a removed API key; a restore on the same and on an empty install.
+- Known, not fixed: a stopped app holds a run for up to 10 minutes (by design). Each change of the quality needs
+  GitHub through the VPN; when GitHub is away, "Repair" does it later. One such repair failed directly after
+  GitHub came back, and that did not happen again in 10 tries. The cause is not known.
+- Verified: unit tests, lint, typecheck, build, e2e, `dev/recyclarr-test.sh`, and the stack tests in
+  the order of the CI (`leaktest`, wizard e2e, `wiretest`, `backuptest`).
+  Not checked: umbrelOS itself, arm64, a real VPN provider, real indexers and downloads.
+- Owner test: with a real VPN, "Test again" on the VPN page must pass, and Home must say "Protected".
+
 ### 2026-12-24 — Findings of a second review (Claude Code on the MacBook)
 - A restore went on with the next app when the disk was full or read-only in the middle. It now stops there
   and the step says why; the apps that did not come back are set up again (D-132).
