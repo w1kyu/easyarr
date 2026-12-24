@@ -623,6 +623,48 @@ describe('restoring', () => {
     expect(ledger.slice(1)).toEqual([profile, server]);
   });
 
+  it('leaves an app alone that is on this device but not in the backup', async () => {
+    const a = path.join(root, 'a');
+    await finishedInstall(a);
+    const { svc, native } = service(a);
+    native.failCreate.add('jellyfin');
+    const file = (await svc.create('manual')).data;
+    // Set up here after the backup; Radarr isn't used in the backup at all.
+    const here = (await stateStore(a).load()).value;
+    const radarr = here.wiring.ledger.slice(0, 1).map((e) => ({
+      ...e,
+      key: 'radarr.rootfolder',
+      service: 'radarr',
+      name: '/data/media/movies',
+    }));
+    await stateStore(a).save({
+      ...here,
+      wiring: {
+        ...here.wiring,
+        ledger: [...here.wiring.ledger, ...radarr],
+        applied: [...here.wiring.applied, 'jellyfin.hardwareAcceleration', 'radarr.rename'],
+      },
+    });
+    await svc.saveUpload(file);
+    const run = await svc.prepareRestore({ kind: 'upload' }, undefined);
+    expect(await run(() => undefined)).toEqual({ ok: true });
+    const { ledger, applied } = (await stateStore(a).load()).value.wiring;
+    // Without these, the wiring writes its defaults over the user's changes in Jellyfin and Radarr.
+    expect(applied).toEqual(
+      expect.arrayContaining([
+        'jellyfin.languages:en',
+        'jellyfin.hardwareAcceleration',
+        'radarr.rename',
+      ]),
+    );
+    expect(ledger.map((e) => e.key).sort()).toEqual([
+      'bazarr.x',
+      'jellyfin.library.tv',
+      'radarr.rootfolder',
+      'sonarr.rootfolder',
+    ]);
+  });
+
   it('falls back to setting a service up again when its own backup cannot be restored', async () => {
     const file = await backupFromA();
     const b = await freshB();

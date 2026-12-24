@@ -557,10 +557,10 @@ export class BackupService {
     const current = (await secretsFile.load()).value;
     const currentState = (await stateFile.load()).value;
     const restoredNative = new Set<NativeBackupService>(native);
-    // The other apps are never in a backup (D-070): what EasyArr did in them here stays true. Without
-    // it the wiring takes them for new and writes its defaults over the user's changes (D-130).
-    const neverRestored = (service: string) =>
-      !NATIVE_BACKUP_SERVICES.includes(service as NativeBackupService);
+    // The restore doesn't touch the other apps (never in a backup, D-070, or missing in this one): what
+    // EasyArr did in them here stays true. Without it the wiring takes them for new and writes its
+    // defaults over the user's changes (D-130, D-133).
+    const untouched = (service: string) => !native.includes(service as NativeBackupService);
     const here = currentState.wiring;
     const prune = (st: State): State => ({
       ...st,
@@ -568,13 +568,13 @@ export class BackupService {
         // Restored services keep the backup's resource ids; one that fell back is wired as new.
         ledger: [
           ...st.wiring.ledger.filter((e) => restoredNative.has(e.service as NativeBackupService)),
-          ...here.ledger.filter((e) => neverRestored(e.service)),
+          ...here.ledger.filter((e) => untouched(e.service)),
         ],
         applied: [
           ...st.wiring.applied.filter((k) =>
             restoredNative.has(appliedService(k) as NativeBackupService),
           ),
-          ...here.applied.filter((k) => neverRestored(appliedService(k))),
+          ...here.applied.filter((k) => untouched(appliedService(k))),
         ],
         ...(here.historyLost ? { historyLost: true } : {}),
         lastRun: null,
