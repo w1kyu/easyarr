@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { JsonStore } from './json-store.js';
 import { migrate } from './migrations.js';
@@ -60,6 +60,27 @@ describe('state store', () => {
     expect(all.map((s) => s.value.ui.mode)).toEqual(['advanced', 'advanced', 'advanced']);
     const onDisk = JSON.parse(await fs.readFile(path.join(dir, 'state.json'), 'utf8'));
     expect(onDisk).toMatchObject({ createdAt: value.createdAt, ui: { mode: 'advanced' } });
+  });
+
+  it.each([
+    ['damaged', () => fs.writeFile(path.join(dir, 'state.json'), '{"ui":')],
+    ['missing', () => fs.rm(path.join(dir, 'state.json'))],
+  ])('a slow reader of a %s file does not undo a newer save', async (_name, harm) => {
+    const { value } = await stateStore(dir).load();
+    await harm();
+    const rename = fs.rename.bind(fs);
+    const spy = vi.spyOn(fs, 'rename').mockImplementationOnce(async (...args) => {
+      await new Promise((r) => setTimeout(r, 200));
+      await rename(...args);
+    });
+    try {
+      const slow = stateStore(dir).load();
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+      await Promise.all([slow, stateStore(dir).save({ ...value, ui: { mode: 'advanced' } })]);
+      expect((await stateStore(dir).load()).value.ui.mode).toBe('advanced');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('keeps the text of the damaged file, and never replaces one from a newer EasyArr', async () => {
