@@ -4,8 +4,9 @@ import path from 'node:path';
 import { getService, containerName, type ServiceId } from '@easyarr/shared';
 import type { Logger } from 'pino';
 import { parse as parseYaml } from 'yaml';
+import { AUTO_NAME, BACKUP_EXTENSION } from '../backup/format.js';
 import type { InitConfig } from '../config.js';
-import { chownIfRoot, readFileIfExists, writeFileAtomic } from '../fs-util.js';
+import { chownIfRoot, readFileIfExists, removeStaleTemps, writeFileAtomic } from '../fs-util.js';
 import { registerSecrets } from '../logger.js';
 import { NewerFileError, secretsStore, type Secrets } from '../state/index.js';
 import { IniFile } from './ini.js';
@@ -138,6 +139,7 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
     return { changes };
   }
   const apiKeys = { ...secrets.apiKeys };
+  await removeLeftovers(cfg, changes);
 
   // 3. Servarr apps: config.xml with our owned keys + an API key we know.
   for (const id of SERVARR) {
@@ -358,6 +360,52 @@ export async function runInit(cfg: InitConfig, log: Logger): Promise<InitReport>
   return { changes };
 }
 
+/** Every file EasyArr writes below the app data folder, as `<folder>/<file>`. */
+const WRITTEN_FILES = [
+  'easyarr/state.json',
+  'easyarr/secrets.json',
+  `easyarr/restore/upload${BACKUP_EXTENSION}`,
+  'vpn/auth/config.toml',
+  'vpn/easyarr/vpn.env',
+  'vpn/easyarr/reload',
+  'vpn/easyarr/allowed-clients',
+  `vpn/easyarr/${CUSTOM_OVPN_NAME}`,
+  'recyclarr/recyclarr.yml',
+  'recyclarr/.easyarr/sync-pending',
+  'recyclarr/.easyarr/sync-request',
+  ...SERVARR.map((id) => `${id}/config.xml`),
+  'qbittorrent/qBittorrent/qBittorrent.conf',
+  'sabnzbd/sabnzbd.ini',
+  'bazarr/config/config.yaml',
+  'unpackerr/unpackerr.conf',
+];
+
+/**
+ * A power loss during a write leaves EasyArr's temp file behind, often with keys and passwords in it
+ * (D-132). Only here: the dashboard, which writes most of them, waits for init.
+ */
+async function removeLeftovers(cfg: InitConfig, changes: string[]): Promise<void> {
+  const removed: string[] = [];
+  for (const rel of WRITTEN_FILES)
+    removed.push(...(await removeStaleTemps(path.join(cfg.appDataDir, rel))));
+  const inDir = async (dir: string, own: (name: string) => boolean) => {
+    for (const name of (await fs.readdir(dir).catch(() => [])).filter(own))
+      await fs.rm(path.join(dir, name)).then(
+        () => removed.push(name),
+        () => undefined,
+      );
+  };
+  // Automatic backups have the time in their name; a Jellyfin restore gets its archive this way.
+  await inDir(path.join(cfg.dataRoot, 'backups'), (n) => {
+    const m = /^\.(.+)\.\d+\.[0-9a-f]{8}\.tmp$/.exec(n);
+    return m !== null && AUTO_NAME.test(m[1] as string);
+  });
+  await inDir(path.join(cfg.appDataDir, 'jellyfin', 'data', 'data', 'backups'), (n) =>
+    /^easyarr-restore-\d+\.zip$/.test(n),
+  );
+  if (removed.length) changes.push(`removed ${removed.length} unfinished file(s)`);
+}
+
 /**
  * A service's config file; undefined when it has to be written new. The apps don't flush these files,
  * so a power loss can leave one empty, full of zeros or cut off. The app can't start with it (Sonarr:
@@ -376,7 +424,10 @@ async function readConfig(
     parse(raw);
     return raw;
   } catch {
-    await fs.rename(file, `${file}.broken`);
+    // A second name, not a rename: if the disk is full, the new file can't be written now, and the
+    // next start must still find the damaged one to repair it (D-132).
+    await fs.rm(`${file}.broken`, { force: true });
+    await fs.link(file, `${file}.broken`);
     const rel = path.relative(relativeTo, file);
     changes.push(`${rel} was damaged: kept as ${path.basename(file)}.broken`);
     return undefined;

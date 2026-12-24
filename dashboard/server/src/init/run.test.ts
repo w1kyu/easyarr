@@ -3,10 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import pino from 'pino';
 import { parse, stringify } from 'yaml';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InitConfig } from '../config.js';
 import { backupFileName, writeBackup } from '../backup/format.js';
 import { secretsStore, stateStore, type Secrets, type State } from '../state/index.js';
+import { fullDisk } from '../testing/disk.js';
 import { DATA_TREE, runInit } from './run.js';
 
 const log = pino({ level: 'silent' });
@@ -25,6 +26,7 @@ beforeEach(async () => {
   };
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(root, { recursive: true, force: true });
 });
 
@@ -245,6 +247,52 @@ describe('init', () => {
     expect(await read(rel)).toBe(good);
     expect(await read(`${rel}.broken`)).toBe(damaged);
     expect((await runInit(cfg, log)).changes).toEqual([]);
+  });
+
+  it('repairs a damaged file at the next start when the disk was full (D-132)', async () => {
+    await runInit(cfg, log);
+    const rel = 'sabnzbd/sabnzbd.ini';
+    const file = path.join(cfg.appDataDir, rel);
+    const good = `${await read(rel)}cache_limit = 1G\n[servers]\n[[news]]\nhost = news.example.com\n`;
+    await fs.writeFile(`${file}.bak`, good);
+    const damaged = good.slice(0, good.indexOf('1G') + 1);
+    await fs.writeFile(file, damaged);
+    fullDisk(/sabnzbd\.ini/);
+    await expect(runInit(cfg, log)).rejects.toMatchObject({ code: 'ENOSPC' });
+    vi.restoreAllMocks();
+    await runInit(cfg, log);
+    expect(await read(rel)).toBe(good);
+    expect(await read(`${rel}.broken`)).toBe(damaged);
+  });
+
+  it('removes what a power loss left of its own writes, and nothing else (D-132)', async () => {
+    await runInit(cfg, log);
+    const own = [
+      'appdata/easyarr/.secrets.json.1.0a1b2c3d.tmp',
+      'appdata/easyarr/.state.json.1.0a1b2c3d.tmp',
+      'appdata/easyarr/restore/.upload.easyarr.1.0a1b2c3d.tmp',
+      'appdata/vpn/easyarr/.vpn.env.17.0a1b2c3d.tmp',
+      'appdata/vpn/easyarr/custom/.client.ovpn.17.0a1b2c3d.tmp',
+      'appdata/sonarr/.config.xml.1.0a1b2c3d.tmp',
+      'appdata/jellyfin/data/data/backups/easyarr-restore-1766500000000.zip',
+      'data/backups/.easyarr-backup-2026-12-24-0400.easyarr.17.0a1b2c3d.tmp',
+    ];
+    const foreign = [
+      'appdata/sonarr/.other.xml.1.0a1b2c3d.tmp',
+      'appdata/easyarr/notes.tmp',
+      'appdata/jellyfin/data/data/backups/jellyfin-backup-20261224040000.zip',
+      'data/backups/.my-copy.easyarr.17.0a1b2c3d.tmp',
+      'data/backups/easyarr-backup-2026-12-24-0400.easyarr',
+    ];
+    for (const f of [...own, ...foreign]) {
+      await fs.mkdir(path.dirname(path.join(root, f)), { recursive: true });
+      await fs.writeFile(path.join(root, f), 'x');
+    }
+    const { changes } = await runInit(cfg, log);
+    expect(changes).toEqual([`removed ${own.length} unfinished file(s)`]);
+    const left = Object.keys(await snapshot(root));
+    for (const f of own) expect(left).not.toContain(f);
+    for (const f of foreign) expect(left).toContain(f);
   });
 
   it('keeps the complete lines of a cut-off config file without a good copy', async () => {
