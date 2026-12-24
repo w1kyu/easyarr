@@ -49,6 +49,33 @@ describe('state store', () => {
     expect(await fs.readFile(path.join(dir, 'state.json'), 'utf8')).toBe('{not json');
   });
 
+  it.each([
+    ['damaged', () => fs.writeFile(path.join(dir, 'state.json'), '{"ui":')],
+    ['removed', () => fs.rm(path.join(dir, 'state.json'))],
+  ])('a file that is %s while EasyArr runs comes back as it was (D-136)', async (_name, harm) => {
+    const { value } = await stateStore(dir).load();
+    await stateStore(dir).save({ ...value, ui: { mode: 'advanced' } });
+    await harm();
+    const all = await Promise.all([1, 2, 3].map(() => stateStore(dir).load()));
+    expect(all.map((s) => s.value.ui.mode)).toEqual(['advanced', 'advanced', 'advanced']);
+    const onDisk = JSON.parse(await fs.readFile(path.join(dir, 'state.json'), 'utf8'));
+    expect(onDisk).toMatchObject({ createdAt: value.createdAt, ui: { mode: 'advanced' } });
+  });
+
+  it('keeps the text of the damaged file, and never replaces one from a newer EasyArr', async () => {
+    const file = path.join(dir, 'state.json');
+    await stateStore(dir).load();
+    await fs.writeFile(file, '{"my edit":');
+    await stateStore(dir).load();
+    const kept = `${file}.broken-while-running`;
+    expect(await fs.readFile(kept, 'utf8')).toBe('{"my edit":');
+    expect((await fs.stat(kept)).mode & 0o777).toBe(0o600);
+
+    await fs.writeFile(file, JSON.stringify({ schemaVersion: 99 }));
+    await expect(stateStore(dir).load()).rejects.toThrow(/newer EasyArr/);
+    expect(await fs.readFile(file, 'utf8')).toBe('{"schemaVersion":99}');
+  });
+
   it('refuses files from a newer EasyArr', async () => {
     await fs.writeFile(path.join(dir, 'state.json'), JSON.stringify({ schemaVersion: 99 }));
     await expect(stateStore(dir).load()).rejects.toThrow(/newer EasyArr/);

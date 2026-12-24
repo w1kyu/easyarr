@@ -23,8 +23,20 @@ export async function saveTogether(...changes: Change[]): Promise<void> {
 }
 
 /**
+ * The last good text of each file. If the file is damaged or removed while EasyArr runs, it comes back
+ * from here (D-136); otherwise every page failed until a restart, or the setup looked new.
+ */
+const lastGood = new Map<string, string>();
+
+/** For init: at a start only the disk counts. */
+export function forgetLastGood(): void {
+  lastGood.clear();
+}
+
+/**
  * A versioned JSON document on disk (chmod 600, atomic writes, schema-validated, migrated on load).
- * A corrupt or invalid file is never overwritten silently — loading throws so a human can look.
+ * A corrupt or invalid file is never overwritten silently: its text is kept, and without a last good
+ * text loading throws (init repairs it at the next start, D-120).
  */
 export class JsonStore<T> {
   constructor(private readonly opts: JsonStoreOptions<T>) {}
@@ -37,13 +49,28 @@ export class JsonStore<T> {
   async load(): Promise<{ value: T; created: boolean; migrated: boolean }> {
     const raw = await readFileIfExists(this.opts.file);
     if (raw === undefined) {
-      const value = this.opts.defaults();
+      const good = lastGood.get(this.opts.file);
+      const value = good === undefined ? this.opts.defaults() : this.parse(good).value;
       await this.save(value);
-      return { value, created: true, migrated: false };
+      return { value, created: good === undefined, migrated: false };
     }
-    const { value, migrated } = this.parse(raw);
+    let parsed;
+    try {
+      parsed = this.parse(raw);
+    } catch (err) {
+      const good = lastGood.get(this.opts.file);
+      if (!(err instanceof DamagedFileError) || good === undefined) throw err;
+      const { value } = this.parse(good);
+      const kept = `${this.opts.file}.broken-while-running`;
+      await saveTogether({ file: kept, data: raw, mode: 0o600 }, this.change(value));
+      return { value, created: false, migrated: false };
+    }
+    const { value, migrated } = parsed;
     if (migrated) await this.save(value);
-    else this.opts.onChange?.(value);
+    else {
+      lastGood.set(this.opts.file, raw);
+      this.opts.onChange?.(value);
+    }
     return { value, created: false, migrated };
   }
 
@@ -79,11 +106,15 @@ export class JsonStore<T> {
   /** What save() would write, for saveTogether(). */
   change(value: T): Change {
     const checked = this.opts.schema.parse(value);
+    const data = `${JSON.stringify(checked, null, 2)}\n`;
     return {
       file: this.opts.file,
-      data: `${JSON.stringify(checked, null, 2)}\n`,
+      data,
       mode: 0o600,
-      saved: () => this.opts.onChange?.(checked),
+      saved: () => {
+        lastGood.set(this.opts.file, data);
+        this.opts.onChange?.(checked);
+      },
     };
   }
 }

@@ -6,6 +6,7 @@ import {
   DamagedFileError,
   defaultSecrets,
   defaultState,
+  forgetLastGood,
   secretsStore,
   stateStore,
   type JsonStore,
@@ -26,6 +27,7 @@ export async function loadOwnFiles(opts: {
   changes: string[];
 }): Promise<Secrets> {
   const { changes } = opts;
+  forgetLastGood();
   const states = stateStore(opts.stateDir);
   const secrets = secretsStore(opts.stateDir);
 
