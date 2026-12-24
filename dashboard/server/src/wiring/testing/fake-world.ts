@@ -1098,7 +1098,10 @@ export class World {
     }
     if (path === '/api/v1/settings/jellyfin/library/sync') {
       if (!jfKeyOk(this.seerr.jellyfin['apiKey'])) return [401, { message: 'INVALID_AUTH_TOKEN' }];
-      return [200, this.seerr.libs];
+      // Seerr reads only movie and show libraries (checked with v3.5.1 and Jellyfin 12.4).
+      return this.seerr.libs.length > 0
+        ? [200, this.seerr.libs]
+        : [404, { message: 'SYNC_ERROR_NO_LIBRARIES' }];
     }
     if (path.startsWith('/api/v1/settings/jellyfin/library/')) {
       const lib = this.seerr.libs.find((l) => l['id'] === path.split('/').pop());

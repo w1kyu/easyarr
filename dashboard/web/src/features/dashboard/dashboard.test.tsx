@@ -108,3 +108,18 @@ it('keeps the focus on the page when the last "Needs your attention" item goes a
   await waitFor(() => expect(screen.queryByTestId('stuck')).toBeNull());
   await waitFor(() => expect(document.activeElement).not.toBe(document.body));
 });
+
+it('offers the request page only when there are movies or shows to ask for', async () => {
+  const app = (id: 'radarr' | 'lidarr', used: boolean): StatusView['services'][number] => ({
+    id,
+    state: 'ok',
+    version: null,
+    used,
+  });
+  open({ services: [app('radarr', false), app('lidarr', true)] }, () => undefined);
+  await screen.findByTestId('tile-watch');
+  expect(screen.queryByTestId('tile-request')).toBeNull();
+  cleanup();
+  open({ services: [app('radarr', true)] }, () => undefined);
+  await screen.findByTestId('tile-request');
+});

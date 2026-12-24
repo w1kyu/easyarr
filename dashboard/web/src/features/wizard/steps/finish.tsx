@@ -1,4 +1,4 @@
-import { SERVICES, type WizardView } from '@easyarr/shared';
+import { getService, SERVICES, type WizardView } from '@easyarr/shared';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import {
   Clapperboard,
   Download,
   ExternalLink,
+  Music,
   RotateCcw,
   TriangleAlert,
 } from 'lucide-react';
@@ -199,6 +200,12 @@ function failedText(rows: StepRow[], t: TFunction): string {
     .join('\n');
 }
 
+/** The request page knows movies and shows only; music is added in Lidarr. */
+function asksForVideos(view: WizardView): boolean {
+  const libraries = view.answers.library?.libraries;
+  return !libraries || libraries.movies || libraries.tv;
+}
+
 /** What pressing the button will do, from the answers (plain words, no app jargon). */
 function Summary({ view }: { view: WizardView }) {
   const { t } = useTranslation();
@@ -208,7 +215,7 @@ function Summary({ view }: { view: WizardView }) {
     t(`finish.summary.downloaders.${method ?? 'torrents'}`),
     t('finish.summary.search'),
     t('finish.summary.library'),
-    t('finish.summary.requests'),
+    ...(asksForVideos(view) ? [t('finish.summary.requests')] : []),
   ];
   return (
     <div className="flex flex-col gap-3" data-testid="finish-summary">
@@ -235,7 +242,9 @@ export function Tour({ view }: { view: WizardView }) {
   const exposed = useVpnConfig().data?.config?.lastTest?.homeIpHidden === false;
   const indexersLater = view.answers.indexers?.mode === 'later';
   const steps = [
-    { icon: Clapperboard, key: 'request', href: portUrl(requests) },
+    asksForVideos(view)
+      ? { icon: Clapperboard, key: 'request', href: portUrl(requests) }
+      : { icon: Music, key: 'music', href: `${getService('lidarr').urlBase ?? ''}/` },
     { icon: Download, key: 'download', href: null },
     { icon: CircleCheckBig, key: 'watch', href: portUrl(jellyfin) },
   ] as const;

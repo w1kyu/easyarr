@@ -773,6 +773,26 @@ describe('setup wizard', () => {
     expect(server.posts.at(-1)).toEqual({ step: 'finish', body: { result: 'ok' } });
   });
 
+  it('Finish with Music only: the tour names Lidarr, not the request page', async () => {
+    finishedSteps();
+    server.db.answers.library = {
+      libraries: { movies: false, tv: false, music: true },
+      language: 'en',
+      audio: [{ code: 'en', required: false }],
+      subtitles: [],
+      quality: 'balanced',
+    };
+    server.db.wiringEvents = [{ type: 'end', ok: true, changes: 0 }];
+    renderAt('/setup/finish');
+    expect((await screen.findByTestId('finish-summary')).textContent).not.toContain('request page');
+    fireEvent.click(screen.getByRole('button', { name: /^Connect everything/ }));
+    await screen.findByTestId('finish-tour');
+    expect(screen.queryByRole('link', { name: /Open the request page/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Open Lidarr/ }).getAttribute('href')).toBe(
+      '/apps/lidarr/',
+    );
+  });
+
   it('a VPN that shows the home address: skipping it does not promise that nothing leaks (D-147)', async () => {
     finishedSteps();
     server.db.vpn = {

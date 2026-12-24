@@ -1204,7 +1204,8 @@ export function buildSteps(deps: StepDeps): {
       ...(p.libraries.tv ? (['sonarr'] as const) : []),
       ...(p.libraries.movies ? (['radarr'] as const) : []),
     ],
-    enabled: (p) => p.libraries.tv || p.libraries.movies,
+    // Also for music only (D-154).
+    enabled: () => true,
     async run(ctx) {
       const apiKey = await seerrKey(ctx);
       const s = seerr();
@@ -1214,7 +1215,9 @@ export function buildSteps(deps: StepDeps): {
         ctx.historyLost &&
         !ctx.applied('jellyseerr.initialize') &&
         (await s.publicSettings()).initialized;
-      for (const lib of await s.syncLibraries(apiKey)) {
+      // Without a movie or show library in Jellyfin Seerr answers 404 (SYNC_ERROR_NO_LIBRARIES).
+      const videos = ctx.plan.libraries.tv || ctx.plan.libraries.movies;
+      for (const lib of videos ? await s.syncLibraries(apiKey) : []) {
         await ctx.once(`jellyseerr.library.${lib.id}`, async () => {
           if (lib.enabled) return false;
           // After a loss of the ledger only a library that this run made is new (D-124).

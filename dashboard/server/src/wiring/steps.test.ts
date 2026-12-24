@@ -1787,4 +1787,20 @@ describe('wiring steps', () => {
     await run('run', { ...everything, libraries: { movies: true, tv: false, music: true } });
     expect(w.cu.seeker.proactiveSearchEnabled).toBe(true);
   });
+
+  it('sets the request page up for Music only too, and Movies can follow', async () => {
+    const { world: w, run } = setup();
+    const movies = w.seerr.libs;
+    w.seerr.libs = [];
+    const musicOnly = { ...everything, libraries: { movies: false, tv: false, music: true } };
+    expect((await run('run', musicOnly)).failed).toEqual([]);
+    expect(w.seerr.admin).not.toBeNull();
+    expect(w.seerr.initialized).toBe(true);
+    expect((await run('run', musicOnly)).changes).toBe(0);
+    w.seerr.libs = movies;
+    const both = { ...everything, libraries: { movies: true, tv: false, music: true } };
+    expect((await run('run', both)).failed).toEqual([]);
+    expect(w.seerr.libs[0]?.['enabled']).toBe(true);
+    expect(w.seerr.radarr.items).toHaveLength(1);
+  });
 });

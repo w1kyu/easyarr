@@ -813,3 +813,8 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** If another version of EasyArr made the backup, and Sonarr or Radarr is in it, the restore marks a Recyclarr sync as due (the mark of D-101). The wiring at the end of the restore then does it.
 **Why:** The backup brings back the profiles of the old version, but `recyclarr.yml` on the disk is already the new one, so no sync started. Found with the real apps: after a v0.1.0 backup was restored on the updated install, "Language: Not Original" was at −10000 again and Sonarr refused every dub (D-145).
 **Trade-off:** Changed scores in the "EasyArr (…)" profiles go back to the guide, as after an update (D-048). A backup of the same version keeps them. The mark is for both apps: when only one of them is in the backup, the scores of the other one go back to the guide too.
+
+### D-154 — The request page is set up for a music-only library too (2026-12-24)
+**Decision:** EasyArr signs in to Jellyseerr and finishes its setup in every install. Without movies and shows, Home, the Finish step and its tour do not offer the request page; the tour names Lidarr instead.
+**Why:** The app runs in every install, so it needs the EasyArr account in every install. Checked with the real apps (Jellyseerr 3.5.1, Jellyfin 12.4).
+**Alternatives:** Not start the app without movies and shows (an Umbrel app cannot leave one container out).

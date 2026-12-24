@@ -80,6 +80,8 @@ export function Dashboard() {
   }
   const view = status.data;
   const advanced = view.mode === 'advanced';
+  // The request page knows movies and shows only: with music only there is nothing to ask for.
+  const requests = view.services.some((s) => s.used && (s.id === 'sonarr' || s.id === 'radarr'));
 
   return (
     <div className="flex flex-col gap-5">
@@ -121,18 +123,20 @@ export function Dashboard() {
           tint="from-violet-500/35 to-indigo-600/25"
           testId="tile-watch"
         />
-        <BigTile
-          href={portUrl(REQUEST_PORT)}
-          icon={Sparkles}
-          title={t('dash.request.title')}
-          body={t('dash.request.body')}
-          tint="from-fuchsia-500/35 to-violet-600/25"
-          testId="tile-request"
-        />
+        {requests && (
+          <BigTile
+            href={portUrl(REQUEST_PORT)}
+            icon={Sparkles}
+            title={t('dash.request.title')}
+            body={t('dash.request.body')}
+            tint="from-fuchsia-500/35 to-violet-600/25"
+            testId="tile-request"
+          />
+        )}
       </div>
       {username && (
         <p className="-mt-2 px-1 text-13 text-white/60" data-testid="sign-in-as">
-          {t('dash.signInAs', { username })}
+          {t(requests ? 'dash.signInAs' : 'dash.signInAsWatch', { username })}
         </p>
       )}
 
