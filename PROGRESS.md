@@ -162,6 +162,18 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — The pages as an owner sees them (Claude Code on oni)
+- Branch `page-look` (on top of `ea-rel-base`), not pushed (D-156). Every wizard step, Home, Settings, backups, help
+  and dialog with the fake apps: 360, 390, 768 and 1440 px, 200 % text, two tabs, reloads, server stopped, signed out.
+- Fixed: after a reload, or in a second tab, a run that went on was invisible. The steps now show again.
+- Fixed: Settings on a tablet were squeezed, and switches lay on the next card. The side list now starts at 1024 px.
+- Fixed: a Usenet test with a wrong address said "the message below says why", but there was no message.
+- Fixed: Home said "Nothing downloading" while a download app did not answer. It now names the app.
+- Fixed: the check mark of a quality card slipped below its name; the knob of a switch left its track with a large
+  browser font; a saved API key was called a password.
+- Known, not fixed: most text has its size in pixels, so the browser's font size setting enlarges little (zoom works).
+- Owner test: open Settings → Libraries & quality on a tablet.
+
 ### 2026-12-24 — Request page that somebody else set up (Claude Code on oni)
 - Branch `page-taken` (on top of `last-read`), not pushed (D-155). Real apps (Jellyseerr 3.5.1, Jellyfin 12.4), an
   install from v0.1.0 with music only, updated: the request page set up before by another account, with another
