@@ -751,3 +751,8 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** The items hidden with "Not now" are in `state.stuckDismissed` (id → until when, 7 days as before). Changes D-068, which kept them in memory. If the file can't be written, the item is still hidden until the next restart. A restore keeps this device's list.
 **Why:** Every update, power cut or restart brought back everything the user had hidden.
 **Alternatives:** Hide for good (the user would never hear of it again).
+
+### D-142 — A page says when Umbrel signed the browser out (2026-12-24)
+**Decision:** Every request uses `redirect: 'manual'`. If the answer is a redirect, the page frame says "Umbrel signed you out" with a "Reload page" button. The message goes when a request gets through again. EasyArr never reloads by itself.
+**Why:** An Umbrel sign-in for an app ends after 7 days. Then Umbrel's gateway redirects every request, also those of an open page, to its sign-in on port 2000 (umbrelOS `app-gateway.ts`, `handleRequest`). The browser reports that as a network error, so Home said "Check that EasyArr is running" and "Try again" could never work. EasyArr's own API has no redirects, so a redirect is a sure sign.
+**Alternatives:** Reload by itself (unsaved input is lost); mention the sign-in in every "can't be reached" text (a guess, and wrong most of the time).

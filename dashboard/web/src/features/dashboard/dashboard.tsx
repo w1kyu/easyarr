@@ -37,6 +37,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { cn } from '@/lib/utils';
 import { formatBytes, formatEta, formatSpeed, portUrl } from './format';
 import { LogViewer } from './log-viewer';
+import { ApiError } from '~/lib/api';
 import { AiHelpButton } from '~/features/support/ai-help';
 import { useSetMode, useStatus } from './status-api';
 import { StuckList } from './stuck';
@@ -63,6 +64,8 @@ export function Dashboard() {
 
   if (status.isPending) return <Loading />;
   if (status.isError) {
+    // The page frame says that, and what to do.
+    if (status.error instanceof ApiError && status.error.code === 'signed_out') return null;
     return (
       <GlassPanel className="flex flex-col items-start gap-3">
         <ErrorAlert description={t('dash.loadFailed')} />

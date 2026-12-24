@@ -79,7 +79,7 @@ export function useSaveErrorText() {
   const { t } = useTranslation();
   return (err: unknown) =>
     err instanceof ApiError && err.status === 0
-      ? t('wizard.error.network')
+      ? t(err.code === 'signed_out' ? 'wizard.error.signedOut' : 'wizard.error.network')
       : err instanceof ApiError && err.code === 'previous_steps_incomplete'
         ? t('wizard.error.previousSteps')
         : err instanceof ApiError && err.code === 'disk_full'

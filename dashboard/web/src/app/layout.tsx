@@ -7,10 +7,13 @@ import { GlassPanel } from '~/components/glass-panel';
 import { Logo } from '~/components/logo';
 import { Wallpaper } from '~/components/wallpaper';
 import { api } from '~/lib/api';
+import { useSignedOut } from '~/lib/signed-out';
+import { Button } from '@/components/ui/button';
 
 export function Layout() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const signedOut = useSignedOut();
   const health = useQuery({ queryKey: ['health'], queryFn: api.health, staleTime: 60_000 });
   return (
     <div className="relative flex min-h-dvh flex-col text-white">
@@ -39,6 +42,18 @@ export function Layout() {
         </Link>
       </header>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-10 md:px-8">
+        {signedOut && (
+          <GlassPanel role="alert" className="mb-5 flex gap-3" data-testid="signed-out">
+            <TriangleAlert className="size-5 shrink-0 text-amber-300" aria-hidden />
+            <div className="flex flex-col items-start gap-2">
+              <h2 className="text-14 font-semibold">{t('signedOut.title')}</h2>
+              <p className="text-13 leading-relaxed text-white/75">{t('signedOut.body')}</p>
+              <Button size="md" onClick={() => window.location.reload()}>
+                {t('loadFailed.reload')}
+              </Button>
+            </div>
+          </GlassPanel>
+        )}
         {health.data?.newerFiles && !pathname.startsWith('/help') ? (
           <GlassPanel role="alert" className="flex gap-3" data-testid="newer-files">
             <TriangleAlert className="size-5 shrink-0 text-amber-300" aria-hidden />

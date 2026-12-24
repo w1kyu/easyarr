@@ -25,6 +25,7 @@ import {
   type WizardStepId,
   type WizardView,
 } from '@easyarr/shared';
+import { setSignedOut } from './signed-out';
 
 export interface Health {
   status: 'ok';
@@ -51,13 +52,28 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+/**
+ * Every request to EasyArr. Umbrel's gateway answers a signed-out browser with a redirect to its
+ * sign-in on another port. Followed, that looks like a lost connection (CORS), so it isn't.
+ */
+async function send(url: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(url, { ...init, headers: { accept: 'application/json', ...init?.headers } });
+    res = await fetch(url, { ...init, redirect: 'manual' });
   } catch {
     throw new ApiError(0, 'network');
   }
+  const signedOut = res.type === 'opaqueredirect';
+  setSignedOut(signedOut);
+  if (signedOut) throw new ApiError(0, 'signed_out');
+  return res;
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await send(url, {
+    ...init,
+    headers: { accept: 'application/json', ...init?.headers },
+  });
   if (!res.ok) {
     let body: { error?: string; issues?: ApiIssue[] } = {};
     try {
@@ -111,16 +127,11 @@ export async function runWiring(
   mode: 'run' | 'repair',
   onEvent: (e: WiringEvent) => void,
 ): Promise<void> {
-  let res: Response;
-  try {
-    res = await fetch(`/api/wiring/${mode}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
-      body: '{}',
-    });
-  } catch {
-    throw new ApiError(0, 'network');
-  }
+  const res = await send(`/api/wiring/${mode}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+    body: '{}',
+  });
   if (!res.ok || !res.body) {
     let code = 'http';
     try {
@@ -184,16 +195,11 @@ export async function runRestore(
   body: { source: RestoreSource; password?: string },
   onEvent: (e: RestoreStreamEvent) => void,
 ): Promise<void> {
-  let res: Response;
-  try {
-    res = await fetch('/api/backup/restore', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiError(0, 'network');
-  }
+  const res = await send('/api/backup/restore', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+    body: JSON.stringify(body),
+  });
   if (!res.ok || !res.body) throw new ApiError(res.status, await errorCode(res));
   await readEvents(res.body, (e: { type?: string; error?: string }) =>
     onEvent((e.error && !e.type ? { type: 'error', error: e.error } : e) as RestoreStreamEvent),
@@ -224,16 +230,11 @@ export const backupApi = {
     }),
   /** Builds a backup on the server and saves it in the browser. Returns what is missing in it. */
   async download(password?: string): Promise<SkippedPart[]> {
-    let res: Response;
-    try {
-      res = await fetch('/api/backup', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(password ? { password } : {}),
-      });
-    } catch {
-      throw new ApiError(0, 'network');
-    }
+    const res = await send('/api/backup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(password ? { password } : {}),
+    });
     if (!res.ok) throw new ApiError(res.status, await errorCode(res));
     await saveDownload(res, 'easyarr-backup.easyarr');
     const skipped = res.headers.get(BACKUP_SKIPPED_HEADER);
@@ -263,12 +264,7 @@ export const supportApi = {
   },
   /** Builds the zip on the server and saves it in the browser. */
   async downloadDiagnostics(privateIps: boolean): Promise<void> {
-    let res: Response;
-    try {
-      res = await fetch(`/api/diagnostics${privateIps ? '?privateIps=1' : ''}`);
-    } catch {
-      throw new ApiError(0, 'network');
-    }
+    const res = await send(`/api/diagnostics${privateIps ? '?privateIps=1' : ''}`);
     if (!res.ok) throw new ApiError(res.status, await errorCode(res));
     await saveDownload(res, 'easyarr-diagnostics.zip');
   },
@@ -299,7 +295,13 @@ export const api = {
   status: () => request<StatusView>('/api/status'),
   recheck: () => request<{ hours: number }>('/api/settings/recheck'),
   stuckAction: (id: string, action: StuckAction) =>
-    post<{ result: 'ok' | 'changed' }>(`/api/stuck/${encodeURIComponent(id)}`, { action }),
+    post<{ result: 'ok' | 'changed' }>(`/api/stuck/${encodeURIComponent(id)}`, { action }).catch(
+      (err: unknown) => {
+        // Already gone (another tab, or solved in the app): what the user wanted.
+        if (err instanceof ApiError && err.status === 404) return { result: 'ok' as const };
+        throw err;
+      },
+    ),
   autoAccept: () => request<{ enabled: boolean }>('/api/settings/auto-accept'),
   setAutoAccept: (enabled: boolean) =>
     request<{ enabled: boolean }>('/api/settings/auto-accept', {
