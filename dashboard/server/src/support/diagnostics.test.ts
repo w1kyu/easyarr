@@ -283,10 +283,10 @@ describe('diagnostics bundle', () => {
   });
 
   it('hides the names of the search sites', async () => {
-    // Sonarr's DownloadService, EasyArr's own indexer check, Prowlarr.
+    // Sonarr's DownloadService, Radarr, Prowlarr.
     const lines = [
       'Report sent to qBittorrent. Indexer 1337x (Prowlarr). Sintel.2010.1080p',
-      'paused search sites work again, resumed {"app":"prowlarr","indexers":["YTS","My Tracker"]}',
+      'Indexers unavailable due to failures: YTS (Prowlarr), My Tracker (Prowlarr)',
       'Unable to connect to NZBgeek',
     ].map((message) => ({ time: null, level: 'info' as const, message }));
     const svc = service({ log: async (source) => ({ source, available: true, lines }) });

@@ -324,9 +324,13 @@ function maskKnown(text: string, known: readonly KnownValue[]): string {
       );
     } else if (type === 'host') {
       if (v.length < MIN_HOST_LENGTH) continue;
+      // A site can be called "Redacted": the markers that are there stay as they are.
       out = out.replace(
-        new RegExp(`(?<![A-Za-z0-9-])${escapeRe(v)}(?![A-Za-z0-9-])`, 'gi'),
-        redacted(type),
+        new RegExp(
+          `${REDACTED_MARKER.source}|(?<![A-Za-z0-9-])${escapeRe(v)}(?![A-Za-z0-9-])`,
+          'gi',
+        ),
+        (m) => (REDACTED_MARKER.test(m) ? m : redacted(type)),
       );
     } else {
       if (v.length < MIN_SECRET_LENGTH) continue;

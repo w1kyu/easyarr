@@ -32,6 +32,13 @@ const known: KnownValue[] = [
 const red = (text: string, privateIps = false) => redactText(text, { known, privateIps });
 
 describe('redactText: known values', () => {
+  it('leaves the markers alone when a search site is called "Redacted"', () => {
+    const text = `Redacted (Prowlarr): apikey=${R('apikey')}`;
+    expect(redactText(text, { known: [{ value: 'Redacted', type: 'host' }] })).toBe(
+      `${R('host')} (Prowlarr): apikey=${R('apikey')}`,
+    );
+  });
+
   it('masks every stored secret wherever it appears, with its type', () => {
     expect(red(`GET /api/v3/system/status?apikey=${SONARR_KEY} 401`)).toBe(
       `GET /api/v3/system/status?apikey=${R('apikey')} 401`,

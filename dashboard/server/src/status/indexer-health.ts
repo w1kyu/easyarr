@@ -93,17 +93,18 @@ export class IndexerHealer {
         ? await this.pausedInProwlarr(base, key)
         : await this.pausedInApp(base, key, enabled);
     let blocked = 0;
-    const healed: string[] = [];
+    let healed = 0;
     for (const indexer of enabled.filter((i) => paused.has(i.id))) {
       const ok = await this.call('POST', `${base}/indexer/test`, key, indexer).then(
         () => true,
         () => false,
       );
-      if (ok) healed.push(String(indexer.name ?? indexer.id));
+      if (ok) healed++;
       else blocked++;
     }
-    if (healed.length > 0) {
-      this.deps.log?.info({ app, indexers: healed }, 'paused search sites work again, resumed');
+    if (healed > 0) {
+      // No names: this log goes into the support file, also when no app answers to say what to hide.
+      this.deps.log?.info({ app, sites: healed }, 'paused search sites work again, resumed');
     }
     return { total: enabled.length, blocked };
   }

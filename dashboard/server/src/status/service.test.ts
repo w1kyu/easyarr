@@ -701,6 +701,9 @@ describe('StatusService', () => {
     world.arr.radarr.c['indexer']?.items.push({ id: 1, name: 'YTS (Prowlarr)' });
     world.arr.sonarr.handle = () => [503, ''];
     expect(await svc.searchSites()).toEqual(['YTS', 'Nyaa']);
+    // An app that comes back adds its names at once.
+    world.arr.prowlarr.c['indexer']?.items.push({ id: 3, name: 'Late' });
+    expect(await svc.searchSites()).toContain('Late');
   });
 
   it('log viewer: a service that does not answer is "unavailable", not an error', async () => {

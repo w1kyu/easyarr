@@ -1,5 +1,5 @@
 import type { ServiceId } from '@easyarr/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { World } from '../wiring/testing/fake-world.js';
 import { IndexerHealer, type IndexerHealerDeps } from './indexer-health.js';
 
@@ -31,7 +31,8 @@ function setup(over: Partial<IndexerHealerDeps> = {}) {
 
 describe('IndexerHealer', () => {
   it('tests paused search sites, which clears the pause once they answer again', async () => {
-    const { w, healer, ids } = setup();
+    const info = vi.fn();
+    const { w, healer, ids } = setup({ log: { info, warn: vi.fn() } });
     const p = w.arr.prowlarr;
     p.paused.set(ids.nyaa, later());
     p.paused.set(ids.x1337, earlier()); // pause already over: leave it alone
@@ -44,6 +45,9 @@ describe('IndexerHealer', () => {
     expect(w.arr.sonarr.tests).toEqual([ids.sonarr]);
     expect(w.arr.sonarr.paused.size).toBe(0);
     expect(healer.last()).toMatchObject({ total: 2, blocked: 0 });
+    // The log goes into the support file: a count, no names.
+    expect(info).toHaveBeenCalled();
+    expect(JSON.stringify(info.mock.calls)).not.toContain('Nyaa');
   });
 
   it('leaves Sonarr & co alone while every Prowlarr site is still unreachable', async () => {
