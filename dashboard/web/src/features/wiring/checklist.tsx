@@ -104,6 +104,9 @@ export function useStepProblem() {
         service,
         step: t('wiring.step.recyclarr.sync'),
       });
+    if (e.details.includes('cleanuparr_password_lost'))
+      return t('wiring.problem.cleanuparrPasswordLost');
+    if (e.code === 'disk_full' || e.code === 'disk_read_only') return t(`wiring.error.${e.code}`);
     if (row.id === 'recyclarr.sync') return t('wiring.problem.recyclarr');
     if (row.id === 'prowlarr.indexers')
       return t('wiring.problem.prowlarrIndexer', { details: details || e.message });

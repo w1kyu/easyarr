@@ -2,6 +2,7 @@ import type { SystemInfo } from '@easyarr/shared';
 import { DEFAULT_LIBRARY_ANSWERS, languageCountry, parseWizardAnswers } from '@easyarr/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { diskProblem } from '../fs-util.js';
 import { ApiError, useApiErrorHandler } from '../http-errors.js';
 import { BusyError } from '../state/activity.js';
 import { stateStore, type State } from '../state/index.js';
@@ -101,7 +102,7 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
       } else {
         request.log.error({ err }, 'wiring run failed');
         if (!res.writableEnded) {
-          const error = (err as NodeJS.ErrnoException).code === 'ENOSPC' ? 'disk_full' : 'internal';
+          const error = diskProblem(err) ?? 'internal';
           res.write(`event: error\ndata: ${JSON.stringify({ error })}\n\n`);
         }
       }

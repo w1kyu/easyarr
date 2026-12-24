@@ -1219,13 +1219,23 @@ export function buildSteps(deps: StepDeps): {
         apiKey = (done && (await c.apiKeyAsTrusted())) || undefined;
         if (!apiKey) {
           let password = keys['cleanuparr-password'];
-          if (!password) {
-            password = randomBytes(18).toString('base64url');
-            await deps.saveKey('cleanuparr-password', password);
+          if (done) {
+            // Nobody else knows the random password, so a new one could never work (D-132).
+            const lost = () =>
+              new ServiceError('cleanuparr', 'auth', 'password lost', undefined, [
+                'cleanuparr_password_lost',
+              ]);
+            if (!password) throw lost();
+            apiKey = await c.apiKeyByLogin('easyarr', password).catch((err: unknown) => {
+              throw err instanceof ServiceError && err.code === 'auth' ? lost() : err;
+            });
+          } else {
+            if (!password) {
+              password = randomBytes(18).toString('base64url');
+              await deps.saveKey('cleanuparr-password', password);
+            }
+            apiKey = await c.completeSetup('easyarr', password);
           }
-          apiKey = done
-            ? await c.apiKeyByLogin('easyarr', password)
-            : await c.completeSetup('easyarr', password);
         }
         await deps.saveKey('cleanuparr', apiKey);
         ctx.changed();

@@ -59,11 +59,14 @@ describe('/api/wiring', () => {
     expect(res.json()).toMatchObject({ error: 'wizard_incomplete' });
   });
 
-  it('says that the disk is full when a run cannot save its ledger', async () => {
+  it.each([
+    ['disk_full', 'ENOSPC'],
+    ['disk_read_only', 'EROFS'],
+  ])('says %s when a run cannot save its ledger', async (error, code) => {
     const app = Fastify();
     const gate = { current: null };
     const run = async () => {
-      throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+      throw Object.assign(new Error(`${code}: a disk problem, write`), { code });
     };
     await wiringRoutes(app, {
       engine: { gate, run } as unknown as WiringRoutesOptions['engine'],
@@ -76,7 +79,7 @@ describe('/api/wiring', () => {
       wizard: { completedSteps: [], answers: { download: { method: 'torrents' } } },
     });
     const res = await app.inject({ method: 'POST', url: '/api/wiring/run', payload: {} });
-    expect(res.body).toContain('{"error":"disk_full"}');
+    expect(res.body).toContain(`{"error":"${error}"}`);
   });
 });
 

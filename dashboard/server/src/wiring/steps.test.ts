@@ -87,6 +87,27 @@ describe('wiring steps', () => {
     expect(w.keys['cleanuparr-password']).toBeUndefined();
   });
 
+  it.each([undefined, 'wrong'])(
+    "says that Cleanuparr's password is lost (saved: %s), and invents no new one (D-132)",
+    async (password) => {
+      const { world: w, run } = setup();
+      await run();
+      delete w.keys['cleanuparr'];
+      delete w.keys['cleanuparr-password'];
+      if (password) w.keys['cleanuparr-password'] = password;
+      (w.cu.general['auth'] as Json)['disableAuthForLocalAddresses'] = false;
+      expect((await run()).failed).toContainEqual(
+        expect.objectContaining({
+          error: expect.objectContaining({
+            code: 'auth',
+            details: ['cleanuparr_password_lost'],
+          }) as unknown,
+        }),
+      );
+      expect(w.keys['cleanuparr-password']).toBe(password);
+    },
+  );
+
   describe('after EasyArr lost its settings without a backup (D-124)', () => {
     const lose = (store: MemoryLedger) =>
       Object.assign(store, { ledger: [], applied: [], historyLost: true });

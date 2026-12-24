@@ -1,5 +1,6 @@
 import type { ServiceId, UsenetIndexer, UsenetServer } from '@easyarr/shared';
 import type { Logger } from 'pino';
+import { diskProblem } from '../fs-util.js';
 import { ActivityGate, type GateTicket } from '../state/activity.js';
 import type { LedgerEntry, WiringRunSummary } from '../state/index.js';
 import { ServiceError, waitUntilReady, type ServiceErrorCode } from './http.js';
@@ -44,7 +45,7 @@ export interface WiringNote {
 }
 
 export interface StepError {
-  code: ServiceErrorCode | 'internal';
+  code: ServiceErrorCode | 'disk_full' | 'disk_read_only' | 'internal';
   service: string;
   message: string;
   details: string[];
@@ -358,7 +359,7 @@ function toStepError(err: unknown, service: string): StepError {
     };
   }
   return {
-    code: 'internal',
+    code: diskProblem(err) ?? 'internal',
     service,
     message: (err as Error)?.message ?? String(err),
     details: [],

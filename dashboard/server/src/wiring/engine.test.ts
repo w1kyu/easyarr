@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { writeFileAtomic } from '../fs-util.js';
 import { ActivityGate, BusyError } from '../state/activity.js';
 import type { LedgerEntry, WiringRunSummary } from '../state/index.js';
 import {
@@ -8,6 +12,7 @@ import {
   type WiringPlan,
   type WiringStep,
 } from './engine.js';
+import { fullDisk } from '../testing/disk.js';
 import { ServiceError } from './http.js';
 
 class MemoryLedger implements LedgerStore {
@@ -125,6 +130,34 @@ describe('wiring engine (SPEC §10.2)', () => {
     });
     expect(events.at(-1)).toEqual({ type: 'end', ok: true, changes: 2 });
     expect(store.runs).toMatchObject([{ mode: 'run', ok: true, changes: 2 }]);
+  });
+
+  it('says that the disk is full when a step cannot save (D-132)', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'easyarr-engine-'));
+    const engine = new WiringEngine({
+      steps: [
+        {
+          id: 'sonarr.downloadclient',
+          service: 'sonarr',
+          needs: [],
+          enabled: () => true,
+          run: () => writeFileAtomic(path.join(dir, 'secrets.json'), 'x'),
+        },
+      ],
+      health: {},
+      store: new MemoryLedger(),
+    });
+    fullDisk();
+    const events: WiringEvent[] = [];
+    await engine.run('run', plan, (e) => events.push(e));
+    vi.restoreAllMocks();
+    await fs.rm(dir, { recursive: true });
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        state: 'failed',
+        error: expect.objectContaining({ code: 'disk_full' }) as unknown,
+      }),
+    );
   });
 
   it('is idempotent: a second run changes nothing', async () => {
