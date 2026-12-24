@@ -8,6 +8,7 @@ import {
   nextWizardStep,
   visibleWizardSteps,
   type SystemInfo,
+  type VpnTestView,
   type WizardAnswers,
   type WizardView,
 } from '@easyarr/shared';
@@ -20,6 +21,17 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { SetupIndex, WizardPage } from './wizard-page';
 
 /** A tiny in-memory stand-in for the server's wizard API, using the same shared rules. */
+const vpnTestOk: VpnTestView = {
+  ok: true,
+  at: '2026-10-31T12:00:00Z',
+  code: null,
+  publicIp: '185.159.157.10',
+  country: 'Netherlands',
+  homeIpHidden: true,
+  portForwarding: { mode: 'auto', port: 51413, state: 'active' },
+  problemLine: null,
+};
+
 function fakeServer(info: SystemInfo) {
   const db = {
     completed: [] as string[],
@@ -136,18 +148,8 @@ function fakeServer(info: SystemInfo) {
         });
       }
       if (url === '/api/vpn/test') {
-        const result = {
-          ok: true,
-          at: '2026-10-31T12:00:00Z',
-          code: null,
-          publicIp: '185.159.157.10',
-          country: 'Netherlands',
-          homeIpHidden: true,
-          portForwarding: { mode: 'auto', port: 51413, state: 'active' },
-          problemLine: null,
-        };
-        if (db.vpn) db.vpn['lastTest'] = result;
-        return json(result);
+        if (db.vpn) db.vpn['lastTest'] = vpnTestOk;
+        return json(vpnTestOk);
       }
     }
     const step = url.replace('/api/wizard/', '') as keyof WizardAnswers;
@@ -480,7 +482,17 @@ describe('setup wizard', () => {
     ['indexers', 'Do this later', { mode: 'added' }],
   ] as const)('%s: a click before the state has loaded waits for it', async (step, name, body) => {
     doneUntil(step, 'torrents');
-    server.db.vpn = { provider: 'pia', lastTest: { ok: true } };
+    server.db.vpn = {
+      provider: 'pia',
+      protocol: 'openvpn',
+      locations: [],
+      portForwarding: true,
+      forwardedPort: null,
+      freePlan: false,
+      fields: {},
+      savedSecrets: ['openvpnUser', 'openvpnPassword'],
+      lastTest: vpnTestOk,
+    };
     server.db.prowlarrCount = 1;
     let loaded = () => {};
     server.db.reading = new Promise((resolve) => (loaded = resolve));
