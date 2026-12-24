@@ -130,6 +130,8 @@ export interface StatusView {
     items: DownloadItem[];
     /** How many more there are. */
     more: number;
+    /** How many are downloading now, of all. */
+    active: number;
     /** Combined download speed in bytes/s. */
     speedBps: number;
     /** Which download clients answered (a client that didn't is not "empty"). */

@@ -276,7 +276,7 @@ function StatusStrip({ view }: { view: StatusView }) {
         ? t('dash.strip.vpnCountry', { country: vpn.publicIp.country })
         : t('dash.strip.vpnOn')
       : t(`dash.strip.vpn.${vpn.connection}`);
-  const active = view.downloads.items.filter((i) => i.state === 'downloading').length;
+  const active = view.downloads.active;
   const disk = view.disk;
   const freeShare = disk && disk.totalBytes > 0 ? disk.freeBytes / disk.totalBytes : null;
   return (

@@ -259,6 +259,7 @@ export class StatusService {
       downloads: {
         items,
         more: all.length - items.length,
+        active: all.filter((i) => i.state === 'downloading').length,
         speedBps: all.reduce((n, i) => n + i.speedBps, 0),
         reachable: { qbittorrent: qbit !== null, sabnzbd: sab !== null },
       },

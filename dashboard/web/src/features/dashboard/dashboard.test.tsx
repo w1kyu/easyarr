@@ -41,6 +41,7 @@ function open(over: Partial<StatusView>, answer: (url: string) => Response | und
     downloads: {
       items: [],
       more: 0,
+      active: 0,
       speedBps: 0,
       reachable: { qbittorrent: true, sabnzbd: true },
     },

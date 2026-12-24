@@ -124,13 +124,13 @@ describe('StatusService', () => {
     world.qbt.torrents = Array.from({ length: 500 }, (_, i) => ({
       hash: `h${i}`,
       name: 'x',
-      state: i === 499 ? 'downloading' : 'queuedDL',
+      state: i >= 440 ? 'downloading' : 'queuedDL',
       dlspeed: i === 499 ? 7 : 0,
     }));
     const v = await svc.view();
-    expect(v.downloads).toMatchObject({ more: 450, speedBps: 7 });
+    expect(v.downloads).toMatchObject({ more: 450, active: 60, speedBps: 7 });
     expect(v.downloads.items).toHaveLength(50);
-    expect(v.downloads.items.at(-1)?.id).toBe('h499');
+    expect(v.downloads.items.every((i) => i.state === 'downloading')).toBe(true);
     expect([v.stuck.length, v.stuckMore]).toEqual([20, 4980]);
     // The one that waits for the user is not hidden behind the ones EasyArr keeps looking for.
     expect(v.stuck.at(-1)?.id).toBe('radarr:movie:4999');
