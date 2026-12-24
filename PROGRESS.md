@@ -163,7 +163,7 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
 
 ## Session log
 ### 2026-12-24 — The pages as an owner sees them (Claude Code on oni)
-- Branch `page-look` (on top of `ea-rel-base`), not pushed (D-156). Every wizard step, Home, Settings, backups, help
+- Branch `page-look` (on top of `ea-rel-base`), not pushed (D-157). Every wizard step, Home, Settings, backups, help
   and dialog with the fake apps: 360, 390, 768 and 1440 px, 200 % text, two tabs, reloads, server stopped, signed out.
 - Fixed: after a reload, or in a second tab, a run that went on was invisible. The steps now show again.
 - Fixed: Settings on a tablet were squeezed, and switches lay on the next card. The side list now starts at 1024 px.

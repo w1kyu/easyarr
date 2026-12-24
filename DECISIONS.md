@@ -825,7 +825,7 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Alternatives:** Compare the address in Jellyseerr's settings (needs the administrator there). Try a made-up user first (Jellyfin 12.4 keeps no trace of it that EasyArr can find). Reset Jellyseerr (deletes requests; the owner of the install decides).
 **Trade-off:** Quick Connect must be on in Jellyfin for this one sign-in (it is on by default). A server that passes the codes on to EasyArr's Jellyfin on purpose would pass the check. With the stored API key, nothing is checked and nothing changes.
 
-### D-156 — A browser that comes during a run sees the steps of that run (2026-12-24)
+### D-157 — A browser that comes during a run sees the steps of that run (2026-12-24)
 **Decision:** The engine keeps the events of the newest run in memory. A browser that waits for that run gets them, except the end; then its own run follows, as before (D-144). The Finish step asks once whether a run goes on, and joins it without a press.
 **Why:** The page says "You can close this page". After a reload it showed the start button again, and a second tab showed nothing for minutes.
 **Alternatives:** A separate stream only for watching (a second way to follow a run, with its own end and errors).
