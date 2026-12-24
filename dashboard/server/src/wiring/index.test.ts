@@ -134,7 +134,7 @@ async function readyToFinish() {
     new WizardService(dir, () => Promise.reject(new Error('not used')), lock).saveStep('finish', {
       result: 'ok',
     });
-  return { app, engine, start, step, answer, used, waiting, wizard, finish };
+  return { app, engine, lock, start, step, answer, used, waiting, wizard, finish };
 }
 
 describe('the end of a setup (D-135)', () => {
@@ -189,6 +189,34 @@ describe('an answer that changes during a run (D-144)', () => {
       await vi.waitFor(async () => expect((await wizard()).completedSteps).toContain('finish'));
       await new Promise((r) => setTimeout(r, 1200)); // both looked again
       expect(engine.isRunning).toBe(false);
+      expect(used).toEqual(['balanced', 'small']);
+    } finally {
+      await app.close();
+    }
+  }, 20_000);
+
+  it('reaches the apps when the note of the last run waits for another save', async () => {
+    const { app, engine, lock, start, step, answer, used, waiting, wizard } = await readyToFinish();
+    const run = engine.run.bind(engine);
+    vi.spyOn(engine, 'run').mockImplementation(async (...args) => {
+      const result = await run(...args);
+      void lock.run(() => new Promise<void>((r) => setTimeout(r, 1200)));
+      return result;
+    });
+    const url = await app.listen({ port: 0, host: '127.0.0.1' });
+    try {
+      const first = start();
+      await vi.waitFor(() => expect(waiting).toHaveLength(1));
+      await answer('small');
+      const tab = new AbortController();
+      await fetch(`${url}/api/wiring/run`, { method: 'POST', signal: tab.signal });
+      tab.abort();
+      await step(1);
+      await first;
+      await step(2);
+      await vi.waitFor(async () => expect((await wizard()).completedSteps).toContain('finish'), {
+        timeout: 5000,
+      });
       expect(used).toEqual(['balanced', 'small']);
     } finally {
       await app.close();

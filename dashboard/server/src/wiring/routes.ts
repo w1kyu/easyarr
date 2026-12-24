@@ -128,7 +128,8 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
   /** True: a run that ended meanwhile did what this browser asked for, and nobody waits for the answer. */
   const doneByOther = async (mode: WiringMode, closed: boolean) => {
     if (!closed || mode !== 'run') return false;
-    const { value: state } = await stateStore(opts.stateDir).load();
+    // In line behind the note of that run (`wiring.answers`), which is saved after the run has ended.
+    const { value: state } = await opts.lock.run(() => stateStore(opts.stateDir).load());
     return state.wiring.lastRun?.ok === true && answersUsed(state);
   };
 
