@@ -884,7 +884,7 @@
   "backup.error.restore_running": "A restore is already running.",
   "backup.error.backup_running": "A backup is being made right now. Try again in a minute.",
   "backup.error.password_running": "EasyArr is changing your password right now. Try again in a minute.",
-  "backup.error.wiring_running": "EasyArr is setting up the apps right now. Try again in a minute.",
+  "backup.error.wiring_running": "EasyArr is setting up the apps right now. This can take up to 10 minutes. Then try again.",
   "backup.error.invalid": "Something in the request wasn't accepted. Reload the page and try again.",
   "backup.error.internal": "Something went wrong inside EasyArr. The details are in EasyArr's log.",
   "backup.error.bad_request": "The file is too big or couldn't be sent. Try again.",

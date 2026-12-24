@@ -195,6 +195,55 @@ describe('an answer that changes during a run (D-144)', () => {
     }
   }, 20_000);
 
+  it('makes one run for all closed pages that wait, also when the runs fail', async () => {
+    const { app, engine, start, step, used, waiting } = await readyToFinish();
+    const run = engine.run.bind(engine);
+    vi.spyOn(engine, 'run').mockImplementation(async (...args) => ({
+      ...(await run(...args)),
+      ok: false,
+    }));
+    const url = await app.listen({ port: 0, host: '127.0.0.1' });
+    try {
+      const first = start();
+      await vi.waitFor(() => expect(waiting).toHaveLength(1));
+      const press = async (what: string) => {
+        const tab = new AbortController();
+        await fetch(`${url}/api/wiring/${what}`, { method: 'POST', signal: tab.signal });
+        tab.abort();
+      };
+      for (const what of ['repair', 'repair', 'repair']) await press(what);
+      await new Promise((r) => setTimeout(r, 700)); // all have looked
+      await step(1);
+      await first;
+      await vi.waitFor(() => expect(waiting).toHaveLength(2), 5000);
+      // This run may have started before the user's last change: it needs one more.
+      await press('repair');
+      await step(2);
+      await step(3);
+      await new Promise((r) => setTimeout(r, 1200));
+      expect(engine.isRunning).toBe(false);
+      expect(used).toHaveLength(3);
+    } finally {
+      await app.close();
+    }
+  }, 20_000);
+
+  it('starts no new run when EasyArr stops', async () => {
+    const { app, engine, start, step, used, waiting } = await readyToFinish();
+    const url = await app.listen({ port: 0, host: '127.0.0.1' });
+    const first = start();
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    const tab = new AbortController();
+    await fetch(`${url}/api/wiring/repair`, { method: 'POST', signal: tab.signal });
+    tab.abort();
+    const closed = app.close();
+    await step(1);
+    await Promise.all([first, closed]);
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(engine.isRunning).toBe(false);
+    expect(used).toHaveLength(1);
+  }, 20_000);
+
   it('reaches the apps when the note of the last run waits for another save', async () => {
     const { app, engine, lock, start, step, answer, used, waiting, wizard } = await readyToFinish();
     const run = engine.run.bind(engine);

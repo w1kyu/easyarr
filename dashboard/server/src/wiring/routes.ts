@@ -133,6 +133,13 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
     return state.wiring.lastRun?.ok === true && answersUsed(state);
   };
 
+  /** The closed browser whose run also counts for the other closed ones that wait. */
+  const waitsForAll = new Map<WiringMode, FastifyReply>();
+  let stopping = false;
+  app.addHook('preClose', async () => {
+    stopping = true;
+  });
+
   const stream = async (request: FastifyRequest, reply: FastifyReply, fixedMode?: WiringMode) => {
     const body = runBodySchema.safeParse(request.body ?? {});
     if (!body.success) throw new ApiError(400, 'invalid');
@@ -153,6 +160,7 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
       // Umbrel's gateway and other proxies must not buffer the stream.
       'x-accel-buffering': 'no',
     });
+    res.flushHeaders(); // a browser that has to wait knows at once that its request arrived
     const send = (e: WiringEvent) => {
       if (!res.writableEnded) res.write(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`);
     };
@@ -160,14 +168,27 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
     const keepAlive = setInterval(() => {
       if (!res.writableEnded) res.write(': keep-alive\n\n');
     }, 15_000);
+    const forget = () => {
+      if (waitsForAll.get(mode) === reply) waitsForAll.delete(mode);
+    };
     try {
       // The run continues if the browser goes away; the result lands in state.json.
       // Another browser or the start of EasyArr runs it: wait, then run with this browser's answers too.
       // Also when the browser is gone: the page said that it can be closed (D-144).
-      for (let done = false; !done;) {
-        done =
-          opts.engine.gate.current !== 'wiring' &&
-          ((await doneByOther(mode, res.destroyed)) || (await runUnlessTaken(mode, send)));
+      // One run is enough for all closed ones. No new run once EasyArr stops.
+      for (let done = false; !done && !stopping;) {
+        if (res.destroyed) {
+          if (!waitsForAll.has(mode)) waitsForAll.set(mode, reply);
+          if (waitsForAll.get(mode) !== reply) break;
+        }
+        if (opts.engine.gate.current !== 'wiring') {
+          done = await doneByOther(mode, res.destroyed);
+          if (!done && !stopping) {
+            // From here on this run may miss a new answer: who closes now needs the next one.
+            forget();
+            done = await runUnlessTaken(mode, send);
+          }
+        }
         if (!done) await sleep(500);
       }
     } catch (err) {
@@ -183,6 +204,7 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
         }
       }
     } finally {
+      forget();
       clearInterval(keepAlive);
       res.end();
     }
