@@ -349,6 +349,20 @@ function Advanced() {
   );
 }
 
+/** Instead of a setting that didn't load: its default would look like the saved value. */
+function SettingNotLoaded({ label, onRetry }: { label: string; onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col items-start gap-2 md:max-w-xl">
+      <p className="text-14 font-medium">{label}</p>
+      <ErrorAlert description={t('settings.loadFailed')} />
+      <Button size="md" onClick={onRetry}>
+        {t('wizard.retry')}
+      </Button>
+    </div>
+  );
+}
+
 /** Take the offered alternative (language/quality) without asking (D-068); off by default. */
 function AutoAcceptSetting() {
   const { t } = useTranslation();
@@ -361,17 +375,33 @@ function AutoAcceptSetting() {
     scope: { id: 'auto-accept' },
     onSuccess: (data) => client.setQueryData(['auto-accept'], data),
   });
+  const box = useRef<HTMLDivElement>(null);
   return (
-    <div className="flex flex-col gap-2 border-t border-white/8 pt-4" data-testid="auto-accept">
-      <label className="flex cursor-pointer items-center justify-between gap-4 md:max-w-xl">
-        <span className="text-14 font-medium">{t('settings.autoAccept.label')}</span>
-        <Switch
-          checked={current.data?.enabled ?? false}
-          disabled={current.isPending}
-          onCheckedChange={(v) => save.mutate(v)}
-          aria-label={t('settings.autoAccept.label')}
+    <div
+      ref={box}
+      tabIndex={-1}
+      className="flex flex-col gap-2 border-t border-white/8 pt-4 outline-hidden"
+      data-testid="auto-accept"
+    >
+      {current.isError && !current.data ? (
+        <SettingNotLoaded
+          label={t('settings.autoAccept.label')}
+          onRetry={() => {
+            void current.refetch();
+            box.current?.focus();
+          }}
         />
-      </label>
+      ) : (
+        <label className="flex cursor-pointer items-center justify-between gap-4 md:max-w-xl">
+          <span className="text-14 font-medium">{t('settings.autoAccept.label')}</span>
+          <Switch
+            checked={current.data?.enabled ?? false}
+            disabled={current.isPending}
+            onCheckedChange={(v) => save.mutate(v)}
+            aria-label={t('settings.autoAccept.label')}
+          />
+        </label>
+      )}
       <p className="text-12 leading-relaxed text-white/50 md:max-w-xl">
         {t('settings.autoAccept.hint')}
       </p>
@@ -392,22 +422,38 @@ function RecheckSetting() {
     scope: { id: 'recheck' },
     onSuccess: (data) => client.setQueryData(['recheck'], data),
   });
+  const box = useRef<HTMLDivElement>(null);
   return (
-    <div className="flex flex-col gap-2 border-t border-white/8 pt-4" data-testid="recheck">
-      <SelectField
-        label={t('settings.recheck.label')}
-        value={String(current.data?.hours ?? RECHECK_DEFAULT_HOURS)}
-        disabled={current.isPending}
-        className="md:max-w-sm"
-        onChange={(e) => save.mutate(Number(e.target.value))}
-        hint={t('settings.recheck.hint')}
-      >
-        {RECHECK_HOURS.map((h) => (
-          <option key={h} value={h}>
-            {h === 0 ? t('settings.recheck.off') : t('settings.recheck.every', { count: h })}
-          </option>
-        ))}
-      </SelectField>
+    <div
+      ref={box}
+      tabIndex={-1}
+      className="flex flex-col gap-2 border-t border-white/8 pt-4 outline-hidden"
+      data-testid="recheck"
+    >
+      {current.isError && !current.data ? (
+        <SettingNotLoaded
+          label={t('settings.recheck.label')}
+          onRetry={() => {
+            void current.refetch();
+            box.current?.focus();
+          }}
+        />
+      ) : (
+        <SelectField
+          label={t('settings.recheck.label')}
+          value={String(current.data?.hours ?? RECHECK_DEFAULT_HOURS)}
+          disabled={current.isPending}
+          className="md:max-w-sm"
+          onChange={(e) => save.mutate(Number(e.target.value))}
+          hint={t('settings.recheck.hint')}
+        >
+          {RECHECK_HOURS.map((h) => (
+            <option key={h} value={h}>
+              {h === 0 ? t('settings.recheck.off') : t('settings.recheck.every', { count: h })}
+            </option>
+          ))}
+        </SelectField>
+      )}
       <div role="status" className="text-12 text-emerald-300">
         {save.isSuccess && t('settings.recheck.saved')}
       </div>

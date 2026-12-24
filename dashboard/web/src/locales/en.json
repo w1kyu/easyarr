@@ -690,6 +690,7 @@
   "settings.section.backups": "Backups",
   "settings.section.advanced": "Advanced",
   "settings.section.about": "About",
+  "settings.loadFailed": "EasyArr couldn't load this setting. Check that the app is running, then try again.",
   "settings.apply.applying": "Saved. Applying the change to all apps…",
   "settings.apply.done": "Done. Everything uses the new setting now.",
   "settings.apply.failed": "Saved, but some apps couldn't be updated. The list below says what went wrong. You can repair it under Advanced.",

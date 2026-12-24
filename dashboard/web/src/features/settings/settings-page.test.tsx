@@ -1,7 +1,7 @@
 import '~/lib/i18n';
 import type { WizardView } from '@easyarr/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -33,7 +33,9 @@ function open(path: string) {
     }),
   );
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <TooltipProvider>
         <RouterProvider
           router={createMemoryRouter([{ path: '/settings/:section', element: <SettingsPage /> }], {
@@ -76,3 +78,34 @@ it('after "Save" and back, the focus is on the heading of the section', async ()
   press(await screen.findByRole('button', { name: 'Change something else' }));
   expect(document.activeElement).toBe(heading);
 });
+
+it.each([
+  ['auto-accept', 'switch', '/api/settings/auto-accept', { enabled: true }],
+  ['recheck', 'combobox', '/api/settings/recheck', { hours: 24 }],
+])(
+  'a setting that did not load (%s) shows no value and can be tried again',
+  async (id, role, url, saved) => {
+    open('/settings/advanced');
+    const answer = fetch;
+    let down = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input, init) => {
+        if (input !== url) return answer(input, init);
+        return down ? Response.json({ error: 'internal' }, { status: 500 }) : Response.json(saved);
+      }),
+    );
+    const part = within(await screen.findByTestId(id));
+    expect((await part.findByRole('alert')).textContent).toMatch(/couldn't load this setting/);
+    expect(part.queryByRole(role)).toBeNull();
+    down = false;
+    fireEvent.click(part.getByRole('button', { name: 'Try again' }));
+    expect(document.activeElement).toBe(screen.getByTestId(id));
+    const control = await part.findByRole<HTMLSelectElement>(role);
+    await waitFor(() =>
+      expect(role === 'switch' ? control.ariaChecked : control.value).toBe(
+        role === 'switch' ? 'true' : '24',
+      ),
+    );
+  },
+);
