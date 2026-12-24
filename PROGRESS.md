@@ -161,6 +161,21 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — The update of a used v0.1.0, with the real apps (Claude Code on oni)
+- Branch `update-check` (on top of all finished branches), not pushed (D-153). Two used installs, one from v0.1.0
+  and one from `main` (d9860b30), with films, series, downloads, a change by hand in each app and two backups.
+- Fixed: after a rollback to v0.1.0 and a new update, a changed subtitle language never reached Bazarr; after a
+  restore of a v0.1.0 backup on the updated install, Sonarr refused every dub again.
+- Held: the update keeps all changes by hand, except scores in the "EasyArr (…)" profiles (D-048, D-145). The whole
+  stack killed in the first setup after the update; the update on a full disk, once there is space and the app was
+  stopped and started; the rollback starts and keeps the setup; a v0.1.0 backup on the same and on a new install.
+- Known, not fixed: when the quality was changed in the new version, then a rollback to v0.1.0 and a new update
+  follow, later changes of the quality do not reach Jellyseerr and Lidarr's default. v0.1.0 drops the note (D-137).
+- Not from EasyArr: Sonarr, Radarr and Prowlarr that start on a full disk wait until somebody restarts EasyArr, and
+  Jellyfin does not start with less than 2 GB of free space. Home shows both.
+- Not checked: umbrelOS itself, arm64, a real VPN, real downloads. The app package still pins the old images.
+- Owner test: none that must be done by hand.
+
 ### 2026-12-24 — Months on a small home server (Claude Code on oni)
 - Branch `long-run` (on top of all finished branches), not pushed (D-148 – D-152). A script ran 90 days with a
   fake clock, and a second one had 5,000 films, 16,000 episodes, 1,000 downloads and 100 search sites.
