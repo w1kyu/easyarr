@@ -214,16 +214,23 @@ export class StepContext {
       if (before.every((w) => w[k] === desired[k]) || current[k] === desired[k]) return false;
       return current[k] === undefined || before.some((w) => w[k] === current[k]);
     });
-    let next = entry;
+    // An earlier write that got no answer has landed: the app has the values noted for it.
+    const landed =
+      before.findIndex((w) => Object.keys(current).every((k) => w[k] === current[k])) > 0;
+    const next = { ...entry };
+    const print = entry.fingerprint;
+    // Changed by the user: no longer EasyArr's to remove, also if this write gets no answer.
+    if (print && !landed && changed.length > 0 && print !== (await fingerprint()))
+      delete next.fingerprint;
     if (changed.length > 0) {
-      const unchanged = entry.fingerprint && entry.fingerprint === (await fingerprint());
       // Noted first, like in follow().
-      await this.save({ ...entry, written: [...new Set([...written, note])] });
+      await this.save({ ...next, written: [...new Set([...written, note])] });
       await write(changed);
       this.changes += 1;
-      const now = unchanged ? await fingerprint() : null;
-      if (now) next = { ...entry, fingerprint: now };
     }
+    const now =
+      next.fingerprint && (landed || changed.length > 0) ? await fingerprint() : undefined;
+    if (now) next.fingerprint = now;
     await this.save({ ...next, written: [note] });
   }
 
@@ -245,7 +252,9 @@ export class StepContext {
         return known.id;
       }
       if (this.mode !== 'repair') {
-        this.notes.push({ code: 'deleted_by_user', name: known.name });
+        // Once, also when the step is tried again.
+        if (!this.notes.some((n) => n.code === 'deleted_by_user' && n.name === known.name))
+          this.notes.push({ code: 'deleted_by_user', name: known.name });
         return null;
       }
       const found = await spec.find();
@@ -497,11 +506,11 @@ export class WiringEngine {
       let total = 0;
       for (const step of steps) {
         const base = { type: 'step' as const, step: step.id, service: step.service };
-        let changes = 0;
+        // One for both tries: what the first one did still counts, and its notes still matter.
+        let ctx: StepContext | undefined;
         for (let again = false; ; again = true) {
           emit({ ...base, state: 'waiting' });
           let current: ServiceId = step.service;
-          let ctx: StepContext | undefined;
           try {
             const needs = typeof step.needs === 'function' ? step.needs(plan) : step.needs;
             for (const need of needs) {
@@ -510,25 +519,32 @@ export class WiringEngine {
             }
             current = step.service;
             emit({ ...base, state: 'running' });
-            ctx = new StepContext(step, mode, plan, this.opts.store, snapshot, now, this.opts.log);
+            ctx ??= new StepContext(
+              step,
+              mode,
+              plan,
+              this.opts.store,
+              snapshot,
+              now,
+              this.opts.log,
+            );
             await step.run(ctx);
-            changes += ctx.changes;
-            emit({ ...base, state: 'done', changes, notes: ctx.notes });
-            this.opts.log?.info({ step: step.id, changes, notes: ctx.notes }, 'wiring step done');
+            const { changes, notes } = ctx;
+            emit({ ...base, state: 'done', changes, notes });
+            this.opts.log?.info({ step: step.id, changes, notes }, 'wiring step done');
           } catch (err) {
-            // What the step did before failing still counts (and its notes still matter).
-            changes += ctx?.changes ?? 0;
+            const { changes = 0, notes = [] } = ctx ?? {};
             const error = toStepError(err, current);
             this.opts.log?.warn({ step: step.id, error, changes }, 'wiring step failed');
             // An app that restarted in the middle: wait for it, then do the step once more.
             const gone = error.code === 'unreachable' || error.code === 'starting';
             if (ctx && gone && !again && ready.delete(error.service as ServiceId)) continue;
             ok = false;
-            emit({ ...base, state: 'failed', error, changes, notes: ctx?.notes ?? [] });
+            emit({ ...base, state: 'failed', error, changes, notes });
           }
           break;
         }
-        total += changes;
+        total += ctx?.changes ?? 0;
       }
       await this.opts.store.finish({ at: now().toISOString(), mode, ok, changes: total });
       emit({ type: 'end', ok, changes: total });

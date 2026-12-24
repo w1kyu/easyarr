@@ -1623,6 +1623,26 @@ describe('wiring steps', () => {
       expect(r.notes).toEqual([{ code: 'removed', name: FAKE_USENET_HOST }]);
     });
 
+    it.each([
+      ['can still be removed', false, 'removed'],
+      ['stays when the user had changed it before', true, 'kept'],
+    ])('a change that lands without an answer: the indexer %s', async (_name, edited, code) => {
+      const t = await wired();
+      if (edited) t.indexer()['priority'] = 1;
+      const real = t.w.arr.prowlarr.handle;
+      t.w.arr.prowlarr.handle = (m, ...rest) => {
+        const answer = real(m, ...rest);
+        return m === 'PUT' ? [504, ''] : answer;
+      };
+      expect((await t.run('run', changed)).ok).toBe(false);
+      t.w.arr.prowlarr.handle = real;
+      expect(await t.run('run', changed)).toMatchObject({ failed: [], changes: 0 });
+      const other = { ...geek, id: 'other', preset: null, url: 'https://other.example' };
+      t.w.usenetSecrets.indexers['other'] = FAKE_INDEXER_KEY;
+      const r = await t.run('run', { ...changed, usenetIndexers: [other] });
+      expect(r.notes).toEqual([{ code, name: 'EasyArr – NZBgeek' }]);
+    });
+
     it('keeps what the user changed in the app', async () => {
       const t = await wired();
       Object.assign(t.server(), { connections: 5, priority: 1, quota: '500 G' });

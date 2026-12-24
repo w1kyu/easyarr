@@ -376,6 +376,49 @@ describe('wiring engine (SPEC §10.2)', () => {
         ['two', false],
       ]);
     });
+
+    it('the second try keeps the notes of the first one, each once', async () => {
+      const store = new MemoryLedger();
+      const spec = (name: string, found: string | null) => ({
+        key: `sonarr.${name}`,
+        kind: 'x',
+        name,
+        exists: async () => name === 'mine',
+        find: async () => found,
+        create: async () => '1',
+      });
+      let crash = false;
+      const engine = new WiringEngine({
+        store,
+        sleep: async () => undefined,
+        health: {},
+        steps: [
+          {
+            id: 's',
+            service: 'sonarr',
+            needs: ['sonarr'],
+            enabled: () => true,
+            run: async (ctx) => {
+              await ctx.resource(spec('deleted', null));
+              if (!crash) return;
+              await ctx.resource(spec('mine', '7'));
+              crash = false;
+              throw new ServiceError('sonarr', 'unreachable', 'socket hang up');
+            },
+          },
+        ],
+      });
+      await engine.run('run', plan);
+      crash = true;
+      const events: WiringEvent[] = [];
+      await engine.run('run', plan, (e) => events.push(e));
+      expect(events.find((e) => e.type === 'step' && e.state === 'done')).toMatchObject({
+        notes: [
+          { code: 'deleted_by_user', name: 'deleted' },
+          { code: 'adopted', name: 'mine' },
+        ],
+      });
+    });
   });
 
   it('refuses a second run while one is in progress', async () => {
