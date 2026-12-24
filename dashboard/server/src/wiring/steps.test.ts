@@ -1671,6 +1671,58 @@ describe('wiring steps', () => {
     });
   });
 
+  describe('Cleanuparr Seeker for a library switched on later (D-140)', () => {
+    const libraries = (tv: boolean, movies: boolean): WiringPlan => ({
+      ...everything,
+      libraries: { tv, movies, music: false },
+    });
+    const enabled = (w: World) =>
+      Object.fromEntries(
+        Object.entries(w.cu.seekerInstances).map(([k, v]) => [k.split('-')[1], v['enabled']]),
+      );
+
+    it('searches for it too, but never again after the user switched one off', async () => {
+      const { world: w, run } = setup();
+      await run('run', libraries(true, false));
+      await run('run', libraries(true, true));
+      expect(enabled(w)).toEqual({ sonarr: true, radarr: true });
+      for (const i of Object.values(w.cu.seekerInstances)) i['enabled'] = false;
+      expect(await run('run', libraries(true, true))).toMatchObject({ failed: [], changes: 0 });
+      expect(enabled(w)).toEqual({ sonarr: false, radarr: false });
+    });
+
+    it('catches up on an install of an older version, but keeps what was on and is off now', async () => {
+      const { world: w, store, run } = setup();
+      await run('run', libraries(true, false));
+      await run('run', libraries(true, true));
+      store.applied = store.applied.filter((k) => !k.startsWith('cleanuparr.seeker.'));
+      for (const i of Object.values(w.cu.seekerInstances)) i['enabled'] = false;
+      expect((await run('run', libraries(true, true))).failed).toEqual([]);
+      expect(enabled(w)).toEqual({ sonarr: false, radarr: true });
+    });
+
+    it('catches up when Radarr was not ready at first', async () => {
+      const { world: w, run } = setup();
+      await run('run', libraries(true, false));
+      const real = w.arr.radarr.handle;
+      w.arr.radarr.handle = (m, path, ...rest) =>
+        path.includes('/config/') ? [503, ''] : real(m, path, ...rest);
+      expect((await run('run', libraries(true, true))).ok).toBe(false);
+      w.arr.radarr.handle = real;
+      expect((await run('run', libraries(true, true))).failed).toEqual([]);
+      expect(enabled(w)).toEqual({ sonarr: true, radarr: true });
+    });
+
+    it('stays off when the user switched the search off', async () => {
+      const { world: w, run } = setup();
+      await run('run', libraries(true, false));
+      w.cu.seeker['proactiveSearchEnabled'] = false;
+      await run('run', libraries(true, true));
+      expect(w.cu.seeker['proactiveSearchEnabled']).toBe(false);
+      expect(enabled(w)).toEqual({ sonarr: true });
+    });
+  });
+
   it('enables Cleanuparr Seeker when Movies is switched on after a Music-only setup', async () => {
     const { world: w, run } = setup();
     await run('run', { ...everything, libraries: { movies: false, tv: false, music: true } });

@@ -1483,6 +1483,28 @@ export function buildSteps(deps: StepDeps): {
           });
         }
       }
+      // A library switched on later: Cleanuparr adds its app with the search off (D-140). An app
+      // that was there from the start got it above; if it is off now, the user did that. Installs of
+      // older versions tell the two apart by the order in which the keys were applied.
+      const order = ctx.appliedAfter('');
+      for (const app of ['sonarr', 'radarr'] as const) {
+        const instance = ctx.entry(`cleanuparr.${app}`)?.id;
+        // Without the app's own settings (its step failed) the order says nothing yet.
+        if (!instance || !['cleanuparr.seeker', `${app}.hardlinks`].every((k) => ctx.applied(k)))
+          continue;
+        await ctx.once(`cleanuparr.seeker.${app}`, async () => {
+          const later = order.indexOf(`${app}.hardlinks`) > order.indexOf('cleanuparr.seeker');
+          const sk = await c.seeker();
+          const mine = sk.instances.find((i) => i.arrInstanceId === instance);
+          if (!later || !sk.proactiveSearchEnabled || !mine || mine.enabled) return false;
+          const on = { enabled: true, monitoredOnly: true, minCycleTimeDays: 1 };
+          await c.setSeeker({
+            ...sk,
+            instances: sk.instances.map((i) => (i === mine ? { ...i, ...on } : i)),
+          });
+          return true;
+        });
+      }
     },
   };
 
