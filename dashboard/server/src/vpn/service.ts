@@ -90,7 +90,7 @@ export class VpnService {
   }
 
   /** POST /api/vpn/config: validate, write Gluetun's settings for the wrapper, remember them. */
-  async save(body: unknown): Promise<VpnConfigView> {
+  async save(body: unknown, lastTest: VpnTestResult | null = null): Promise<VpnConfigView> {
     const parsed = vpnConfigInputSchema.safeParse(body);
     if (!parsed.success) {
       throw new VpnError(
@@ -174,7 +174,7 @@ export class VpnService {
         freePlan: input.freePlan,
         fields: plainValues,
         configuredAt,
-        lastTest: null,
+        lastTest,
       };
       const next = { ...st, vpn };
       await saveTogether(
@@ -202,7 +202,8 @@ export class VpnService {
     const { state } = await this.load();
     if (!state.vpn || (await this.opts.files.envIntact())) return;
     this.opts.log?.warn('vpn.env was missing or damaged: writing it again from the saved settings');
-    await this.save(state.vpn);
+    // The same settings: what their last test saw still counts (D-147).
+    await this.save(state.vpn, state.vpn.lastTest);
   }
 
   async reconnect(): Promise<void> {
@@ -366,7 +367,9 @@ export class VpnService {
       };
     } else {
       const home = await this.homeIp();
-      const hidden = home === null ? null : home !== status.publicIp.ip;
+      // Home address unknown: nothing compared, so a leak found before still counts (D-147).
+      const leaked = state.vpn.lastTest?.homeIpHidden === false;
+      const hidden = home !== null ? home !== status.publicIp.ip : leaked ? false : null;
       result = {
         ok: hidden !== false,
         at,

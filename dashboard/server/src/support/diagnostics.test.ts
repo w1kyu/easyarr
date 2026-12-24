@@ -346,6 +346,13 @@ describe('AI help prompt', () => {
     expectClean(prompt, 'prompt');
   });
 
+  it('says for a skipped VPN what the VPN does now', async () => {
+    const state = finishedState();
+    state.wizard.answers.vpn = { mode: 'skipped' };
+    const { prompt } = await service({ state: async () => state }).aiPrompt({ area: 'wizard' });
+    expect(prompt).toContain('VPN: skipped by the user, connected');
+  });
+
   it('stays under the cap with the longest allowed question, trimming logs first', async () => {
     const many: LogView['lines'] = Array.from({ length: 400 }, (_, i) => ({
       time: `2026-11-01T10:${String(i % 60).padStart(2, '0')}:00Z`,

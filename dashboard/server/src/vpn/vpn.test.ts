@@ -450,7 +450,8 @@ describe('VPN test + wizard step 5', () => {
   });
 
   it('fails loudly when the "VPN" shows the home IP', async () => {
-    const app = await make();
+    const svc = services();
+    const app = await make(svc);
     await postJson(app, '/api/vpn/config', proton());
     await writeWrapperStatus('running', nowMs);
     home = gl.ip;
@@ -466,6 +467,17 @@ describe('VPN test + wizard step 5', () => {
       code: 'unknown',
       homeIpHidden: false,
     });
+    expect((await get(app, '/api/vpn/config')).config.lastTest.homeIpHidden).toBe(false);
+    // Neither does a test that cannot find out the home address, nor writing the same settings again.
+    await writeWrapperStatus('running', nowMs);
+    home = 'not an ip';
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({
+      ok: false,
+      code: 'homeIpVisible',
+      homeIpHidden: false,
+    });
+    await fs.rm(path.join(vpnDir, 'easyarr', 'vpn.env'));
+    await svc.vpn.repairEnv();
     expect((await get(app, '/api/vpn/config')).config.lastTest.homeIpHidden).toBe(false);
     // A test that passes does.
     await writeWrapperStatus('running', nowMs);

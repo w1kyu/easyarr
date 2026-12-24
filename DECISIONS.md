@@ -767,7 +767,7 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Decision:** Changes D-135. A browser that waits for another run also gets its run after its page is closed. That run is skipped if a good run already used the saved answers. EasyArr notes the answers of the last good run (`wiring.answers`). The Finish step does not accept "ok" while the saved answers differ from them: the page then says so and offers "Connect everything" again. An install from an older version has no such note, and its last good run counts as before.
 **Why:** The page says "You can close this page". But the answer of a closed second browser was saved and never used, and the first browser could finish the setup with it unused.
 **Alternatives:** Start a run after every saved answer during a run (runs with half of the answers).
-**Trade-off:** The note has no passwords or keys. One that changes during a run is used at the next run, without a message.
+**Trade-off:** The note has no passwords or keys. One that changes during a run is used at the next run, without a message. When several closed browsers wait, one run counts for all of them. No new run starts once EasyArr stops.
 
 ### D-145 — The TRaSH group "[Optional] Language Profiles" is left out (2026-12-24)
 **Decision:** The Recyclarr config skips this custom-format group for Sonarr and Radarr (`custom_format_groups.skip`).
@@ -779,7 +779,7 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 
 ### D-147 — Home says when the VPN shows the home address (2026-12-24)
 **Decision:** When the last VPN test saw the home address, Home shows a warning and "Not protected" instead of "Protected · Germany". The skip question of the VPN step and the end of the setup then say that downloads are not blocked. The warning goes away with a test that passes, with new VPN settings, or while the VPN is down (that has its own warning).
-**Why:** Found with a real WireGuard server behind the home connection (the same as a home router's own VPN). The wizard refused this VPN, but "Skip for now" leaves it connected, and qBittorrent reaches the internet through it. Home still said "Protected", and the wizard said "nothing leaks". The kill switch itself is not changed: it lets traffic out only through the VPN, and it cannot know whose address that VPN has. The warning also stays when the address has changed since the test, because many home addresses change every day.
+**Why:** Found with a real WireGuard server behind the home connection (the same as a home router's own VPN). The wizard refused this VPN, but "Skip for now" leaves it connected, and qBittorrent reaches the internet through it. Home still said "Protected", and the wizard said "nothing leaks". The kill switch itself is not changed: it lets traffic out only through the VPN, and it cannot know whose address that VPN has. The warning also stays when the address has changed since the test, because many home addresses change every day. It also stays when a new test cannot find out the home address, and when EasyArr writes the same VPN settings again.
 
 ### D-148 — The search for missing items reads the whole list (2026-12-24)
 **Decision:** The re-search and "Needs your OK" read the list of missing items page by page (1000 per page), not only the first 50 or 100. The limits per check stay: 3 searches (after seasons that were not found, at most 50 single episodes together) and 1 question per app in 10 minutes.

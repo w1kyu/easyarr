@@ -413,7 +413,7 @@ function stateLines(r: DiagnosticsReport): string[] {
   const starting = r.services.filter((x) => x.used && x.state === 'starting').map((x) => x.id);
   const vpn =
     s.vpn.mode === 'skipped'
-      ? 'skipped by the user (downloads go out without a VPN)'
+      ? `skipped by the user, ${r.vpn.connection}`
       : `${s.vpn.provider ?? 'not set up'}${s.vpn.protocol ? ` (${s.vpn.protocol})` : ''}, ${r.vpn.connection}` +
         (r.vpn.problem ? `, problem: ${r.vpn.problem}` : '') +
         (s.vpn.portForwarding ? `, port forwarding ${r.vpn.portForwarding}` : '');
