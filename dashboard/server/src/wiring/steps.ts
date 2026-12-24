@@ -847,10 +847,12 @@ export function buildSteps(deps: StepDeps): {
         name: 'Subtitle languages',
       };
       const profiles = await b.languageProfiles();
+      const before = appliedLanguages(ctx, 'bazarr.languageProfile:').map((l) =>
+        profileValue(subtitleProfile(1, l.split(','))),
+      );
       if (!ctx.entry(own.key) && profiles[0]) {
         // Not recorded yet: EasyArr's if it is exactly what an older version wrote, else the user's.
-        const first = appliedLanguages(ctx, 'bazarr.languageProfile:')[0];
-        const written = first && profileValue(subtitleProfile(1, first.split(',')));
+        const written = before[0];
         const mine = profiles.find((p) => profileValue(p) === written);
         await ctx.record(
           { ...own, ...(written ? { written } : {}) },
@@ -862,13 +864,20 @@ export function buildSteps(deps: StepDeps): {
       if (mine) {
         // Same id, so movies, shows and the default setting keep pointing at it.
         const next = subtitleProfile(mine.profileId, codes);
-        await ctx.follow(own.key, profileValue(mine), profileValue(next), async () => {
-          const enabled = new Set([...(await b.enabledLanguages()), ...codes]);
-          await b.saveSettings([
-            ...[...enabled].map((c): [string, string] => ['languages-enabled', c]),
-            ['languages-profiles', JSON.stringify(profiles.map((p) => (p === mine ? next : p)))],
-          ]);
-        });
+        await ctx.follow(
+          own.key,
+          profileValue(mine),
+          profileValue(next),
+          async () => {
+            const enabled = new Set([...(await b.enabledLanguages()), ...codes]);
+            await b.saveSettings([
+              ...[...enabled].map((c): [string, string] => ['languages-enabled', c]),
+              ['languages-profiles', JSON.stringify(profiles.map((p) => (p === mine ? next : p)))],
+            ]);
+          },
+          // A rollback to v0.1.0 drops the note of what was written, but keeps the entry.
+          before.includes(profileValue(mine)),
+        );
       }
       let created = false;
       // No subtitle languages → no profile, no subtitles; nothing is marked, so adding some works.

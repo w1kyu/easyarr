@@ -854,6 +854,26 @@ describe('wiring steps', () => {
       });
     });
 
+    it('still follows after a rollback to v0.1.0, which drops the notes and keeps the entries', async () => {
+      const { world: w, store, run } = setup();
+      const rollback = () => {
+        store.ledger = store.ledger.map((e) => ({ ...e, written: undefined }));
+      };
+      await run('run', en);
+      rollback();
+      expect((await run('run', de)).failed).toEqual([]);
+      expect(subtitles(w)).toEqual([[1, 'German', 'de']]);
+      // The same when the language was changed before the rollback.
+      rollback();
+      expect((await run('run', fr)).failed).toEqual([]);
+      expect(subtitles(w)).toEqual([[1, 'French', 'fr']]);
+      // A change by hand still stays.
+      Object.assign(((w.bz.profiles[0] as Json)['items'] as Json[])[0] ?? {}, { hi: 'True' });
+      rollback();
+      expect((await run('run', en)).failed).toEqual([]);
+      expect(subtitles(w)).toEqual([[1, 'French', 'fr']]);
+    });
+
     it('keeps values changed by hand, also when EasyArr later gets the same value', async () => {
       const { world: w, run } = setup();
       await run('run', en);
