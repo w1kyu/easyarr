@@ -1,5 +1,4 @@
 import {
-  SERVICES,
   VPN_PROVIDERS,
   type RestoreEvent,
   type RestoreSource,
@@ -46,7 +45,7 @@ import {
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Loading } from '@/components/ui/loading';
 import { cn } from '@/lib/utils';
-import { formatDate } from './backup-settings';
+import { appNames, formatDate } from './backup-settings';
 
 interface Row {
   id: RestoreStepId;
@@ -69,8 +68,6 @@ const STEP_ICON: Partial<Record<RestoreStepId, typeof Archive>> = {
   vpn: Shield,
   wiring: Workflow,
 };
-
-const appName = (id: string) => SERVICES.find((s) => s.id === id)?.name ?? id;
 
 const errorCode = (err: unknown) => (err instanceof ApiError ? err.code : 'network');
 
@@ -186,6 +183,7 @@ export function RestorePage() {
 
   const running = rows !== null && result === null && !error;
   const native = summary?.native ?? [];
+  const missing = appNames((summary?.skipped ?? []).map((s) => s.part));
 
   return (
     <div className="flex flex-col gap-4">
@@ -304,18 +302,18 @@ export function RestorePage() {
                   <p>
                     {native.length > 0
                       ? t('backup.restore.withHistory', {
-                          apps: native.map(appName).join(', '),
+                          apps: appNames(native),
                         })
                       : t('backup.restore.settingsOnly')}
                   </p>
                   <p>{t('backup.restore.rebuilt')}</p>
                   <p>{t('backup.restore.notIncluded')}</p>
                 </div>
-                {summary.skipped.length > 0 && (
+                {missing && (
                   <WarningAlert
                     icon={TriangleAlert}
                     description={t('backup.restore.skipped', {
-                      apps: summary.skipped.map((s) => appName(s.part)).join(', '),
+                      apps: missing,
                     })}
                   />
                 )}
@@ -388,7 +386,7 @@ export function RestorePage() {
                       )}
                       <span className="flex-1 text-14">
                         {t(`backup.progress.step.${Icon ? row.id : 'native'}`, {
-                          app: appName(row.id),
+                          app: appNames([row.id]),
                         })}
                       </span>
                       <StatusPill status={pill[row.state]} label={t(`wiring.state.${row.state}`)} />
@@ -396,7 +394,7 @@ export function RestorePage() {
                     {row.note && (
                       <p className="ps-9 text-13 leading-relaxed text-white/65">
                         {t(`backup.progress.note.${row.note}`, {
-                          app: appName(row.id),
+                          app: appNames([row.id]),
                         })}
                       </p>
                     )}
@@ -417,7 +415,7 @@ export function RestorePage() {
             {result !== null && (
               <div className="flex flex-col gap-3" data-testid="restore-result" data-ok={result}>
                 <p className="flex items-start gap-2 text-14 leading-relaxed">
-                  {result ? (
+                  {result && !missing ? (
                     <CircleCheckBig
                       className="mt-0.5 size-4 shrink-0 text-emerald-300"
                       aria-hidden
@@ -425,7 +423,11 @@ export function RestorePage() {
                   ) : (
                     <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-300" aria-hidden />
                   )}
-                  {t(result ? 'backup.progress.done' : 'backup.progress.problems')}
+                  {result
+                    ? missing
+                      ? t('backup.progress.doneWithout', { apps: missing })
+                      : t('backup.progress.done')
+                    : t('backup.progress.problems')}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Link to="/" className={cn(buttonVariants({ variant: 'primary', size: 'md' }))}>

@@ -129,3 +129,36 @@ it('says that the disk was the reason, in the step and for the whole restore (D-
   const row = screen.getByTestId('restore-step-connections');
   expect(row.textContent).toMatch(/disk can't be written to right now/);
 });
+
+it('a restore without the backup of an app does not end as if everything came back', async () => {
+  const events = [
+    { type: 'start', steps: ['easyarr', 'sonarr', 'wiring'] },
+    { type: 'step', step: 'sonarr', state: 'failed', note: 'fallback' },
+    { type: 'end', ok: true },
+  ];
+  const skipped = [{ part: 'jellyfin', reason: 'low_disk' }];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url === '/api/backup/inspect'
+        ? new Response(JSON.stringify({ ...summary, native: ['sonarr'], skipped }))
+        : new Response(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('')),
+    ),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/restore?file=a.easyarr']}>
+        <RestorePage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText(/^The history and settings of Jellyfin are not/)).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore this backup' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+  const result = await screen.findByTestId('restore-result');
+  expect(result.textContent).toMatch(/without the history and settings of Jellyfin/);
+  // The backup had Sonarr's file: restoring it failed, not making it.
+  expect(screen.getByTestId('restore-step-sonarr').textContent).toMatch(
+    /couldn't restore the backup of Sonarr/,
+  );
+});
