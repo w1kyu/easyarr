@@ -154,6 +154,18 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-24 — Slow and odd servers (Claude Code on oni)
+- Branch `slow-start` (on top of `backup-missing`), not pushed (D-134, D-135, D-136).
+- Fixed: too short waits for a slow first start; an app that restarts in the middle of a step; a setup that
+  stayed open after a closed page or a restart; the second browser got an error and its answers were not used;
+  a damaged or removed `state.json` broke every page until a restart; jumps of the server clock ended or
+  stretched waits, kept an old status and blocked the VPN step; an uploaded backup that nobody restores is
+  now removed after 24 hours; the VPN container had only about 50 seconds to become healthy.
+- Known, not fixed: after a restart EasyArr tries the wiring 3 times, then only "Repair connections" helps.
+  While the install time lies in the future (wrong clock), automatic backups are not cleaned up.
+- Not checked: umbrelOS, a real slow device, the real VPN container on a slow device.
+- No owner test needed.
+
 ### 2026-12-24 — An incomplete backup says so (Claude Code on oni)
 - Branch `backup-missing` (on top of `bad-disk`), not pushed (D-133).
 - Fixed: a download and an automatic backup without an app's own backup looked complete; now Settings →
@@ -171,7 +183,8 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   visible nowhere; a good backup was called damaged; a save or restore could keep half of a change; temporary
   files with secrets stayed after a power cut; the wrong Cleanuparr hint ("restart EasyArr").
 - Known, not fixed: init on a full disk stops the whole app if it must write (the reason is only in the Docker
-  log). An uploaded backup that is never restored stays in the state folder until the next upload.
+  log). An uploaded backup that is never restored stays in the state folder until the next upload
+  (fixed on `slow-start`).
   With less than 5 GiB free, Jellyfin 12.4 refuses its own backup (HTTP 500). The EasyArr backup is then made
   without it, and the owner sees that only when they restore.
 - Not checked: a real broken disk, umbrelOS on a full disk, a real loss of power.

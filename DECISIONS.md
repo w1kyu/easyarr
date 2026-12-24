@@ -704,3 +704,21 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** The owner saw that Jellyfin was missing only at a restore, when it was too late. A restore of such a backup on the same device also made the wiring take Jellyfin for new and write its defaults over the owner's settings.
 **Alternatives:** Refuse an incomplete backup (then a nearly full disk means no backup at all). Save the list in `state.json` (it can differ from the file).
 **Trade-off:** Jellyfin gives no reason ("HTTP 500"), so any failure below 5 GiB is shown as low space. The limit is Jellyfin's own (`BackupService.cs`, 12.4) and can change there.
+
+### D-134 — A slow first start: wait 10 minutes, then try a step again (2026-12-24)
+**Decision:** A run waits for its apps until 10 minutes after the start of the run, and at least 3 minutes for each app. If an app stops answering in the middle of a step, EasyArr waits for it again and runs that step once more. An HTML page instead of JSON, 502 and 503 count as "still starting". A wrong key fails at once. Time limits use a clock that does not jump when the server time is corrected. The VPN container gets 5 minutes until it must be healthy (was about 50 seconds).
+**Why:** An old CPU with a USB disk needs 5 to 10 minutes for the first start. The limit was 3 minutes for each app, a wrong server clock ended or stretched it, and an app that restarted made its step fail. Test with Docker: when the VPN container becomes healthy after 75 seconds, the old value stopped the start of all apps ("dependency failed to start").
+**Alternatives:** 10 minutes for each app (several dead apps would add up to an hour). No limit (a dead app would never be named).
+**Trade-off:** An app that is really dead is named after up to 10 minutes, not 3. A step can run twice; this is safe, because every step looks first at what is there.
+
+### D-135 — The server finishes the setup, not the browser (2026-12-24)
+**Decision:** When a run of the Finish step works, the server marks the setup as finished. If EasyArr restarts in the middle of that run, it goes on at the next start. If two browsers press "Connect everything", the second one waits and then runs again with the newest answers. If an answer changed during a run, that run does not finish the setup.
+**Why:** Only the browser marked the setup as finished. With a closed page or a restart, the apps were connected, but the setup stayed open. The second browser got "already running", and its answers were not used.
+**Alternatives:** Lock the setup for one browser (a closed tab would then block the other person).
+**Trade-off:** For two people with different answers, the last saved answer wins. A second browser that closes its page while it waits gets no run of its own.
+
+### D-136 — A settings file that breaks while EasyArr runs is put back (2026-12-24)
+**Decision:** The dashboard keeps the last good text of `state.json` and `secrets.json` in memory. If a file is damaged or missing, EasyArr writes it back and keeps the damaged one as `<file>.broken-while-running`. A file from a newer version is never replaced. At a start only the disk counts (D-120).
+**Why:** With a damaged file every page failed until a restart, and with a removed file the finished setup opened again as new.
+**Alternatives:** Do the full recovery from a backup while EasyArr runs (older data than the memory has).
+**Trade-off:** A correct edit by hand still counts, but to delete a file by hand, stop EasyArr first.
