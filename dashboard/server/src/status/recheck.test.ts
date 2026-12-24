@@ -5,6 +5,14 @@ import { MAX_SEARCHES_PER_CHECK, MissingRecheck, type RecheckDeps } from './rech
 const NOW = Date.parse('2026-11-09T12:00:00Z');
 const hoursAgo = (h: number) => new Date(NOW - h * 3600_000).toISOString();
 
+/** One page of a list, like the apps answer it. */
+const pageOf = (url: string, list: unknown[]) => {
+  const q = new URL(url).searchParams;
+  const size = Number(q.get('pageSize'));
+  const from = (Number(q.get('page') ?? 1) - 1) * size;
+  return { records: list.slice(from, from + size), totalRecords: list.length };
+};
+
 /** Sonarr/Radarr's /queue, /wanted/missing and /command, shaped like v4/v6 answers. */
 function fakeArr(data: {
   radarrMissing?: unknown[];
@@ -23,7 +31,7 @@ function fakeArr(data: {
     if ((init?.headers as Record<string, string>)['x-api-key'] !== `${app}-key`)
       return new Response('', { status: 401 });
     if (url.includes('/queue')) return json({ records: data[`${app}Queue`] ?? [] });
-    if (url.includes('/wanted/missing')) return json({ records: data[`${app}Missing`] ?? [] });
+    if (url.includes('/wanted/missing')) return json(pageOf(url, data[`${app}Missing`] ?? []));
     if (url.endsWith('/command') && init?.method === 'POST') {
       commands.push({ app, body: JSON.parse(String(init.body)) as Record<string, unknown> });
       return json({ id: commands.length });
@@ -165,6 +173,32 @@ describe('MissingRecheck (D-067)', () => {
     const { recheck } = make(arr, { used: async () => new Set(['sonarr']) });
     await recheck.runOnce();
     expect(arr.commands).toEqual([]);
+  });
+
+  it('reaches a film behind 1,500 that are not released yet (D-148)', async () => {
+    const arr = fakeArr({
+      radarrMissing: [
+        ...Array.from({ length: 1500 }, (_, i) => ({
+          id: i + 1,
+          isAvailable: false,
+          lastSearchTime: hoursAgo(1000),
+        })),
+        { id: 9000, isAvailable: true, lastSearchTime: hoursAgo(500) },
+      ],
+    });
+    await expect(make(arr).recheck.runOnce()).resolves.toEqual({ searched: 1 });
+    expect(arr.commands[0]?.body).toEqual({ name: 'MoviesSearch', movieIds: [9000] });
+  });
+
+  it('switched off: the episodes of a season are searched one by one once, not every week', async () => {
+    let now = NOW;
+    const episode = { id: 1, seriesId: 5, seasonNumber: 1, lastSearchTime: hoursAgo(1) };
+    const arr = fakeArr({ sonarrMissing: [episode] });
+    const { recheck } = make(arr, { hours: async () => 0, now: () => now });
+    await expect(recheck.runOnce()).resolves.toEqual({ searched: 1 });
+    episode.lastSearchTime = new Date(now).toISOString();
+    now += 30 * 24 * 3600_000;
+    await expect(recheck.runOnce()).resolves.toBe('off');
   });
 
   it('is rate-limited per check', async () => {

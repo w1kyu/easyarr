@@ -4,6 +4,7 @@ import { stateStore } from '../state/index.js';
 import type { Mutex } from '../state/mutex.js';
 import { NONE_YOU_NEED } from '../wiring/languages.js';
 import type { ProbeDeps } from './collect.js';
+import { missingPages, type App } from './recheck.js';
 
 /**
  * "Why didn't it download?" (owner's item 11, D-068). Every few minutes EasyArr looks at what's
@@ -25,7 +26,6 @@ const APPS = {
   radarr: '/apps/radarr/api/v3',
   sonarr: '/apps/sonarr/api/v3',
 } as const satisfies Partial<Record<ServiceId, string>>;
-type App = keyof typeof APPS;
 
 /** A missing item is looked at once it has been searched and missing for this long. */
 export const STUCK_AFTER_MS = 12 * 3600_000;
@@ -92,7 +92,6 @@ interface Target {
 
 interface Entry {
   item: StuckItem;
-  checkedAt: number;
   target?: Target;
   release?: { guid: string; indexerId: number };
   /** Queue record id (downloadProblem) or Seerr request id (requestFailed). */
@@ -119,7 +118,7 @@ const only = (set: Set<Reason>, allowed: Reason[]) =>
 /** The verdict for one item's search results; null = nothing for the user to do. */
 export function classify(releases: Release[]): { kind: StuckKind; release?: Release } | null {
   if (releases.length === 0) return { kind: 'nothingFound' };
-  // Something acceptable (or merely delayed) exists: Sonarr/Radarr take it themselves.
+  // Something acceptable (or merely delayed) exists: nothing for the user to do.
   if (releases.some((r) => !r.rejected || r.temporarilyRejected)) return null;
   const withReasons = releases.map((r) => ({ r, why: reasonsOf(r) }));
   const offers = withReasons
@@ -234,6 +233,8 @@ class AppHttpError extends Error {
 
 export class StuckFinder {
   private readonly entries = new Map<string, Entry>();
+  /** When each missing item was last asked about, also when there was nothing to show. */
+  private readonly checkedAt = new Map<string, number>();
   private dismissed = new Map<string, number>();
   private dismissedLoaded = false;
   private running = false;
@@ -310,6 +311,7 @@ export class StuckFinder {
         );
       return 'ok';
     }
+    this.checkedAt.delete(id); // ask again soon: the button may not have helped
     try {
       return await this.actInApp(id, e, action);
     } catch (err) {
@@ -399,19 +401,12 @@ export class StuckFinder {
           since: this.entries.get(id)?.item.since ?? new Date(now).toISOString(),
           actions: ACTIONS.downloadProblem,
         },
-        checkedAt: now,
         ref: Number(q['id']),
       });
     }
 
-    const page = await this.call<{ records?: Record<string, unknown>[] }>(
-      app,
-      key,
-      'GET',
-      `/wanted/missing?monitored=true&pageSize=100&${app === 'radarr' ? 'sortKey=movies.lastSearchTime' : 'includeSeries=true&sortKey=episodes.lastSearchTime'}&sortDirection=ascending`,
-    );
     const targets = new Map<string, { target: Target; title: string; since: number }>();
-    for (const m of page.records ?? []) {
+    for await (const m of this.missing(app, key)) {
       if (busy.has(Number(m['id'])) || !m['lastSearchTime']) continue;
       if (app === 'radarr' && m['isAvailable'] === false) continue;
       const since = Date.parse(String(m[app === 'radarr' ? 'added' : 'airDateUtc'] ?? ''));
@@ -473,16 +468,17 @@ export class StuckFinder {
       if (!id.startsWith(`${app}:`)) continue;
       if (id.includes(':queue:') ? !live.has(id) : !wanted.has(id)) this.entries.delete(id);
     }
+    for (const id of this.checkedAt.keys())
+      if (id.startsWith(`${app}:`) && !wanted.has(id)) this.checkedAt.delete(id);
     // Ask about the ones not looked at for the longest time.
     const due = [...wanted.entries()]
-      .filter(([id]) => (this.entries.get(id)?.checkedAt ?? 0) < now - VERDICT_TTL_MS)
+      .filter(([id]) => (this.checkedAt.get(id) ?? 0) < now - VERDICT_TTL_MS)
       .filter(([id]) => (this.dismissed.get(id) ?? 0) < now)
-      .sort(
-        (a, b) =>
-          (this.entries.get(a[0])?.checkedAt ?? 0) - (this.entries.get(b[0])?.checkedAt ?? 0),
-      )
+      .sort((a, b) => (this.checkedAt.get(a[0]) ?? 0) - (this.checkedAt.get(b[0]) ?? 0))
       .slice(0, SEARCHES_PER_CHECK);
     for (const [id, w] of due) {
+      // Noted first: an item whose search always times out must not block the others.
+      this.checkedAt.set(id, this.now());
       const releases = await this.releases(w.target, key);
       const base = {
         id,
@@ -493,6 +489,11 @@ export class StuckFinder {
         actions: [] as StuckAction[],
       };
       const entry = this.store(id, base, w.target, releases);
+      if (releases.some((r) => !r.rejected)) {
+        // Asking only shows the list, and it moves lastSearchTime, so the regular re-search would
+        // never come: have the app search for itself, then it takes the release (D-149).
+        await this.call(app, key, 'POST', '/command', w.target.command);
+      }
       if (entry && (await this.deps.autoAccept()) && entry.release && isFallback(entry.item.kind)) {
         await this.call(app, key, 'POST', '/release', entry.release);
         entry.item = { ...entry.item, kind: 'autoAccepted', actions: ACTIONS.autoAccepted };
@@ -502,6 +503,13 @@ export class StuckFinder {
         );
       }
     }
+  }
+
+  private async *missing(app: App, key: string) {
+    const get = (p: string) =>
+      this.call<{ records?: Record<string, unknown>[] }>(app, key, 'GET', p);
+    const include = app === 'sonarr' ? '&includeSeries=true' : '';
+    for await (const page of missingPages(app, get, include)) yield* page;
   }
 
   /** Classifies search results and remembers the verdict (null: nothing to show). */
@@ -528,7 +536,6 @@ export class StuckFinder {
             }
           : {}),
       },
-      checkedAt: this.now(),
       target,
       ...(r?.guid && r.indexerId !== undefined
         ? { release: { guid: r.guid, indexerId: r.indexerId } }
@@ -586,7 +593,6 @@ export class StuckFinder {
           since: String(r['createdAt'] ?? new Date(this.now()).toISOString()),
           actions: ACTIONS.requestFailed,
         },
-        checkedAt: this.now(),
         ref: Number(r['id']),
       });
     }

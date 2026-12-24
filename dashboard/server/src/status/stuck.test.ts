@@ -169,6 +169,14 @@ const ROOT_FOLDER_ERROR = {
   ],
 };
 
+/** One page of a list, like the apps answer it. */
+const pageOf = (url: string, list: unknown[]) => {
+  const q = new URL(url).searchParams;
+  const size = Number(q.get('pageSize'));
+  const from = (Number(q.get('page') ?? 1) - 1) * size;
+  return { records: list.slice(from, from + size), totalRecords: list.length };
+};
+
 function fakeArr() {
   const calls: string[] = [];
   const posts: { url: string; body: unknown }[] = [];
@@ -194,7 +202,7 @@ function fakeArr() {
     if (url.includes('/queue?'))
       return json({ records: url.includes('radarr') ? data.radarrQueue : [] });
     if (url.includes('/wanted/missing'))
-      return json({ records: url.includes('radarr') ? data.radarrMissing : data.sonarrMissing });
+      return json(pageOf(url, url.includes('radarr') ? data.radarrMissing : data.sonarrMissing));
     if (url.includes('/release?')) return json(data.releases);
     return json({});
   }) as typeof fetch;
@@ -278,6 +286,52 @@ describe('StuckFinder (D-068)', () => {
     expect(await finder.act('radarr:movie:7', 'accept')).toBe('changed');
     expect(posts).toEqual([]);
     expect(finder.list()[0]).toMatchObject({ kind: 'quality' });
+  });
+
+  it('has the app take a release that it accepts, and asks about the item again only after hours (D-149)', async () => {
+    let now = NOW;
+    const { finder, data, posts, calls } = make({ now: () => now });
+    data.radarrMissing = [sintel, { ...sintel, id: 8 }];
+    data.releases = [release()];
+    for (let i = 0; i < 6; i++, now += 10 * 60_000) await finder.runOnce();
+    expect(calls.filter((c) => c.includes('/release?'))).toEqual([
+      expect.stringContaining('movieId=7'),
+      expect.stringContaining('movieId=8'),
+    ]);
+    expect(posts.map((p) => p.body)).toEqual([
+      { name: 'MoviesSearch', movieIds: [7] },
+      { name: 'MoviesSearch', movieIds: [8] },
+    ]);
+    expect(finder.list()).toEqual([]);
+  });
+
+  it('keeps what it found when more than 100 items are missing (D-148)', async () => {
+    let now = NOW;
+    const { finder, data } = make({ now: () => now });
+    data.radarrMissing = Array.from({ length: 1200 }, (_, i) => ({ ...sintel, id: i + 1 }));
+    for (let i = 0; i < 6; i++, now += 10 * 60_000) {
+      await finder.runOnce();
+      // Radarr notes the search, so the item is the last one of the list now.
+      data.radarrMissing.push(...data.radarrMissing.splice(0, 1));
+    }
+    expect(finder.list()).toHaveLength(6);
+  });
+
+  it('an item whose search always fails does not block the next one', async () => {
+    let now = NOW;
+    const { data, calls, fetchImpl } = make();
+    const { finder } = make({
+      now: () => now,
+      fetch: (async (url: string, init?: RequestInit) => {
+        if (url.includes('movieId=7')) throw new Error('The operation was aborted due to timeout');
+        return fetchImpl(url, init);
+      }) as typeof fetch,
+    });
+    data.radarrMissing = [sintel, { ...sintel, id: 8 }];
+    await finder.runOnce();
+    now += 10 * 60_000;
+    await finder.runOnce();
+    expect(calls.filter((c) => c.includes('/release?movieId=8'))).toHaveLength(1);
   });
 
   it('only looks at items searched at least once and missing for a while', async () => {
