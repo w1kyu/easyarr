@@ -23,7 +23,13 @@ import type { z } from 'zod';
 import { hashPassword } from '../auth/password.js';
 import { ApiError, type Issue } from '../http-errors.js';
 import { registerSecrets } from '../logger.js';
-import { secretsStore, stateStore, type Secrets, type State } from '../state/index.js';
+import {
+  saveTogether,
+  secretsStore,
+  stateStore,
+  type Secrets,
+  type State,
+} from '../state/index.js';
 import type { Mutex } from '../state/mutex.js';
 
 export class WizardError extends ApiError {
@@ -79,6 +85,7 @@ export class WizardService {
 
       let stepAnswers: unknown;
       let account = state.account;
+      let secrets: Secrets | undefined;
       switch (id) {
         case 'welcome':
           stepAnswers = parseOrThrow(welcomeAnswersSchema, body);
@@ -104,9 +111,8 @@ export class WizardService {
           let passwordHash = state.account?.passwordHash ?? '';
           if (input.password !== undefined) {
             passwordHash = await hashPassword(input.password);
-            const secrets = secretsStore(this.stateDir);
-            const loaded = await secrets.load();
-            await secrets.save({ ...loaded.value, account: { password: input.password } });
+            const { value: current } = await secretsStore(this.stateDir).load();
+            secrets = { ...current, account: { password: input.password } };
             registerSecrets([input.password]);
           }
           account = {
@@ -137,7 +143,7 @@ export class WizardService {
           break;
         }
         case 'usenet':
-          stepAnswers = await this.saveUsenet(body);
+          ({ answers: stepAnswers, secrets } = await this.usenetStep(body));
           break;
         case 'indexers': {
           const parsed = parseOrThrow(indexersAnswersSchema, body);
@@ -193,7 +199,10 @@ export class WizardService {
           answers: { ...state.wizard.answers, [id]: stepAnswers },
         },
       };
-      await store.save(next);
+      await saveTogether(
+        ...(secrets ? [secretsStore(this.stateDir).change(secrets)] : []),
+        store.change(next),
+      );
       return toView(next, (await secretsStore(this.stateDir).load()).value);
     });
   }
@@ -202,10 +211,9 @@ export class WizardService {
    * Step 6: passwords and API keys go to secrets.json (by entry id), the rest to the answers. A
    * secret left empty keeps the saved one; entries that were removed lose theirs.
    */
-  private async saveUsenet(body: unknown): Promise<unknown> {
+  private async usenetStep(body: unknown): Promise<{ answers: unknown; secrets: Secrets }> {
     const input = parseOrThrow(usenetInputSchema, body);
-    const secrets = secretsStore(this.stateDir);
-    const { value: current } = await secrets.load();
+    const { value: current } = await secretsStore(this.stateDir).load();
     const saved = current.usenet ?? { servers: {}, indexers: {} };
     const servers: Record<string, string> = {};
     const indexers: Record<string, string> = {};
@@ -230,9 +238,11 @@ export class WizardService {
     });
     if (issues.length) throw new WizardError(400, 'invalid', issues);
     registerSecrets([...Object.values(servers), ...Object.values(indexers)]);
-    await secrets.save({ ...current, usenet: { servers, indexers } });
-    // The stored-answers schema strips the password/API key fields.
-    return usenetAnswersSchema.parse(input);
+    return {
+      // The stored-answers schema strips the password/API key fields.
+      answers: usenetAnswersSchema.parse(input),
+      secrets: { ...current, usenet: { servers, indexers } },
+    };
   }
 }
 

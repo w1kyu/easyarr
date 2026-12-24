@@ -469,7 +469,15 @@ function ProviderSetup({
           {result?.ok && outcome}
         </div>
         {/* Errors are role="alert" themselves; inside the live region they would be read twice. */}
-        {test.isError && <ErrorAlert description={t('vpn.error.test')} />}
+        {test.isError && (
+          <ErrorAlert
+            description={
+              test.error instanceof ApiError && test.error.code.startsWith('disk_')
+                ? saveErrorText(test.error)
+                : t('vpn.error.test')
+            }
+          />
+        )}
         {!result?.ok && outcome}
       </div>
     </div>

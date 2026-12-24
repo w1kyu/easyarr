@@ -4,11 +4,12 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { SystemInfo } from '@easyarr/shared';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
 import { verifyPassword } from '../auth/password.js';
 import { createLogger } from '../logger.js';
 import { defaultState, secretsStore, stateStore } from '../state/index.js';
+import { fullDisk } from '../testing/disk.js';
 
 const GIB = 1024 ** 3;
 let dir: string;
@@ -24,6 +25,7 @@ beforeEach(async () => {
   };
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(dir, { recursive: true, force: true });
 });
 
@@ -290,6 +292,27 @@ describe('wizard API', () => {
   };
   const PW = 'sab-secret-pw-1';
   const KEY = 'indexer-secret-key-1';
+
+  it('a full disk saves nothing of a step, not only its password (D-132)', async () => {
+    const app = await make();
+    await finishThrough(app, 'download');
+    expect((await post(app, 'vpn', { mode: 'skipped' })).statusCode).toBe(200);
+    const files = async () => [await readJson('state.json'), await readJson('secrets.json')];
+    const before = await files();
+    fullDisk(/\.state\.json\./);
+    for (const [step, body] of [
+      ['account', { username: 'kevin', password: 'winter-snow8' }],
+      [
+        'usenet',
+        { servers: [{ ...SERVER, password: PW }], indexers: [{ ...INDEXER, apiKey: KEY }] },
+      ],
+    ] as const) {
+      const res = await post(app, step, body);
+      expect(res.statusCode).toBe(507);
+      expect(res.json()).toEqual({ error: 'disk_full' });
+      expect(await files()).toEqual(before);
+    }
+  });
 
   it('step 6: secrets go to secrets.json, never to state or the API; empty keeps the saved one', async () => {
     const app = await make();

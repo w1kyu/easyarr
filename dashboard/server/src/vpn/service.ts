@@ -21,7 +21,13 @@ import type { Logger } from 'pino';
 import { ApiError, type Issue } from '../http-errors.js';
 import { registerSecrets } from '../logger.js';
 import { currentKnown } from '../support/known.js';
-import { secretsStore, stateStore, type State, type VpnTestResult } from '../state/index.js';
+import {
+  saveTogether,
+  secretsStore,
+  stateStore,
+  type State,
+  type VpnTestResult,
+} from '../state/index.js';
 import type { Mutex } from '../state/mutex.js';
 import { diagnoseGluetunLog } from './errors.js';
 import { CONTAINER_EASYARR_DIR, CUSTOM_OVPN_NAME, type VpnFiles } from './files.js';
@@ -126,6 +132,7 @@ export class VpnService {
         customOvpnPath: `${CONTAINER_EASYARR_DIR}/${CUSTOM_OVPN_NAME}`,
         ...(resolvedEndpointIp ? { resolvedEndpointIp } : {}),
       });
+      let customOvpn: string | null = null;
       if (input.provider === 'custom' && input.protocol === 'openvpn' && fields.ovpnConfig) {
         // Gluetun only accepts an IP in `remote` (the kill switch blocks DNS before the tunnel is
         // up), so names are looked up once here, like custom WireGuard endpoints.
@@ -144,9 +151,7 @@ export class VpnService {
             'removed script lines from the custom OpenVPN file (D-103)',
           );
         }
-        await this.opts.files.writeCustomOvpn(cleaned.text);
-      } else {
-        await this.opts.files.removeCustomOvpn();
+        customOvpn = cleaned.text;
       }
       const secretValues: Record<string, string> = {};
       const plainValues: Record<string, string> = {};
@@ -160,8 +165,6 @@ export class VpnService {
       // Taken before writing: the wrapper restarts Gluetun as soon as vpn.env changes, and status()
       // treats a Gluetun started before this moment as still running the old settings.
       const configuredAt = this.now().toISOString();
-      await this.opts.files.writeEnv(serializeVpnEnv(env));
-      await secrets.save({ ...sec, vpn: { fields: secretValues } });
       const vpn: NonNullable<State['vpn']> = {
         provider: input.provider,
         protocol: input.protocol,
@@ -174,7 +177,14 @@ export class VpnService {
         lastTest: null,
       };
       const next = { ...st, vpn };
-      await state.save(next);
+      await saveTogether(
+        ...(customOvpn === null ? [] : [this.opts.files.customOvpn(customOvpn)]),
+        this.opts.files.env(serializeVpnEnv(env)),
+        secrets.change({ ...sec, vpn: { fields: secretValues } }),
+        state.change(next),
+      );
+      // Last: until here the old settings may still need it.
+      if (customOvpn === null) await this.opts.files.removeCustomOvpn();
       this.opts.log?.info(
         {
           provider: input.provider,

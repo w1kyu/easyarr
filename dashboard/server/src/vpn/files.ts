@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { readFileIfExists, writeFileAtomic } from '../fs-util.js';
+import { readFileIfExists, writeFileAtomic, type FileToWrite } from '../fs-util.js';
 
 /**
  * Files shared with the VPN wrapper (vpn/rootfs/easyarr/wrapper.sh) in ${APP_DATA_DIR}/data/vpn,
@@ -38,9 +38,9 @@ export class VpnFiles {
     return path.join(this.dir, name);
   }
 
-  /** Atomic write, chmod 600: a half-written vpn.env would make the wrapper restart Gluetun twice. */
-  async writeEnv(content: string): Promise<void> {
-    await writeFileAtomic(this.file('vpn.env'), content, 0o600);
+  /** For saveTogether() (atomic, chmod 600): a half-written vpn.env would make the wrapper restart Gluetun twice. */
+  env(content: string): FileToWrite {
+    return { file: this.file('vpn.env'), data: content, mode: 0o600 };
   }
 
   async removeEnv(): Promise<void> {
@@ -53,8 +53,8 @@ export class VpnFiles {
     return raw !== undefined && raw.endsWith('\n') && !raw.includes('\0');
   }
 
-  async writeCustomOvpn(content: string): Promise<void> {
-    await writeFileAtomic(this.file(CUSTOM_OVPN_NAME), content, 0o600);
+  customOvpn(content: string): FileToWrite {
+    return { file: this.file(CUSTOM_OVPN_NAME), data: content, mode: 0o600 };
   }
 
   async removeCustomOvpn(): Promise<void> {

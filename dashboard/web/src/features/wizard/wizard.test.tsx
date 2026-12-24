@@ -29,12 +29,12 @@ function fakeServer(info: SystemInfo) {
     vpnConnection: 'connected' as string,
     vpnRunningFor: 5,
     settingsLost: false,
-    diskFull: false,
+    diskError: null as 'disk_full' | 'disk_read_only' | null,
     /** The system check, the VPN configuration and the search sites wait for this. */
     reading: Promise.resolve(),
     /** Saving a VPN configuration waits for this. */
     vpnSaving: Promise.resolve(),
-    vpnTest: 'ok' as 'ok' | 'unreachable' | 'http500',
+    vpnTest: 'ok' as 'ok' | 'unreachable' | 'http500' | 'disk_full',
     prowlarrCount: 0,
     /** Server-sent events the fake wiring run sends. */
     wiringEvents: [] as unknown[],
@@ -117,6 +117,9 @@ function fakeServer(info: SystemInfo) {
           runningFor: db.vpnRunningFor,
         });
       }
+      if (url === '/api/vpn/test' && db.vpnTest === 'disk_full') {
+        return json({ error: 'disk_full' }, 507);
+      }
       if (url === '/api/vpn/test' && db.vpnTest === 'http500') {
         return json({ error: 'internal' }, 500);
       }
@@ -150,7 +153,7 @@ function fakeServer(info: SystemInfo) {
     const step = url.replace('/api/wizard/', '') as keyof WizardAnswers;
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     posts.push({ step, body });
-    if (db.diskFull) return json({ error: 'disk_full' }, 507);
+    if (db.diskError) return json({ error: db.diskError }, 507);
     if (!canOpenWizardStep(step, db.answers, db.completed)) {
       return json({ error: 'previous_steps_incomplete', issues: [] }, 409);
     }
@@ -293,11 +296,14 @@ describe('setup wizard', () => {
     expect(within(notice).getByRole('link').getAttribute('href')).toBe('/restore');
   });
 
-  it('says that the disk is full when a step cannot be saved', async () => {
-    server.db.diskFull = true;
+  it.each([
+    ['disk_full', /Your Umbrel's disk is full/],
+    ['disk_read_only', /Your Umbrel's disk can't be written to right now/],
+  ] as const)('says %s when a step cannot be saved', async (code, text) => {
+    server.db.diskError = code;
     renderAt('/setup');
     fireEvent.click(await screen.findByRole('button', { name: /Start setup/ }));
-    expect(await screen.findByText(/Your Umbrel's disk is full/)).toBeTruthy();
+    expect(await screen.findByText(text)).toBeTruthy();
   });
 
   it('VPN step: pick a provider, connect, see the test result, continue', async () => {
@@ -338,6 +344,7 @@ describe('setup wizard', () => {
   it.each([
     ['unreachable', "Couldn't reach the VPN server"],
     ['http500', "The connection test didn't finish. Check that EasyArr is running and try again."],
+    ['disk_full', /^Your Umbrel's disk is full/],
   ] as const)('VPN step: a failed test (%s) is announced once', async (vpnTest, text) => {
     server.db.completed = ['welcome', 'system', 'account', 'download'];
     server.db.answers = { download: { method: 'torrents' } } as WizardAnswers;

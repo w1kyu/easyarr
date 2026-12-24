@@ -73,6 +73,7 @@
   "wizard.settingsLost.title": "EasyArr lost some of its own settings",
   "wizard.settingsLost.body": "A file with EasyArr's settings was damaged, and there was no automatic backup to go back to. Please answer the questions again. Use the same username and password as before. Your movies, shows and apps are still there. If you downloaded a backup earlier, you can restore it instead.",
   "wizard.error.diskFull": "Your Umbrel's disk is full, so EasyArr couldn't save this. Nothing is lost. Delete something you don't need, then try again.",
+  "wizard.error.diskReadOnly": "Your Umbrel's disk can't be written to right now, so EasyArr couldn't save this. Nothing is lost. Restart your Umbrel, then try again. If it happens again, the disk may be broken.",
   "wizard.error.saveFailed": "Saving didn't work. Please try again.",
   "wizard.error.network": "EasyArr can't be reached right now. Check your connection to the Umbrel and try again.",
   "wizard.error.previousSteps": "Please finish the earlier steps first.",

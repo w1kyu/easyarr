@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { readFileIfExists, writeFileAtomic } from '../fs-util.js';
+import { readFileIfExists, writeFilesAtomic, type FileToWrite } from '../fs-util.js';
 import { DamagedFileError, migrate, type Migration } from './migrations.js';
 
 export interface JsonStoreOptions<T> {
@@ -10,6 +10,16 @@ export interface JsonStoreOptions<T> {
   defaults: () => T;
   /** Called with the document after every load and save (keeps the redactor's list current). */
   onChange?: (value: T) => void;
+}
+
+interface Change extends FileToWrite {
+  saved?: () => void;
+}
+
+/** Saves documents (and files) that belong together: a full disk changes none of them (D-132). */
+export async function saveTogether(...changes: Change[]): Promise<void> {
+  await writeFilesAtomic(changes);
+  for (const c of changes) c.saved?.();
 }
 
 /**
@@ -63,8 +73,17 @@ export class JsonStore<T> {
   }
 
   async save(value: T): Promise<void> {
+    await saveTogether(this.change(value));
+  }
+
+  /** What save() would write, for saveTogether(). */
+  change(value: T): Change {
     const checked = this.opts.schema.parse(value);
-    await writeFileAtomic(this.opts.file, `${JSON.stringify(checked, null, 2)}\n`, 0o600);
-    this.opts.onChange?.(checked);
+    return {
+      file: this.opts.file,
+      data: `${JSON.stringify(checked, null, 2)}\n`,
+      mode: 0o600,
+      saved: () => this.opts.onChange?.(checked),
+    };
   }
 }

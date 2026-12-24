@@ -1,4 +1,5 @@
 import type { FastifyError, FastifyInstance } from 'fastify';
+import { diskProblem } from './fs-util.js';
 
 export interface Issue {
   path: string;
@@ -29,9 +30,8 @@ export function useApiErrorHandler(app: FastifyInstance): void {
       return reply.code(status).send({ error: 'bad_request', message: err.message });
     }
     app.log.error({ err }, 'request failed');
-    if ((err as NodeJS.ErrnoException).code === 'ENOSPC') {
-      return reply.code(507).send({ error: 'disk_full' });
-    }
+    const disk = diskProblem(err);
+    if (disk) return reply.code(507).send({ error: disk });
     return reply.code(500).send({ error: 'internal' });
   });
 }

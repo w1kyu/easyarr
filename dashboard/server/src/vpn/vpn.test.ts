@@ -3,10 +3,11 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp, type Services } from '../app.js';
 import { secretsStore } from '../state/index.js';
 import { Mutex } from '../state/mutex.js';
+import { fullDisk } from '../testing/disk.js';
 import { countHealthRestarts, diagnoseGluetunLog } from './errors.js';
 import { VpnFiles } from './files.js';
 import { GluetunClient } from './gluetun.js';
@@ -60,6 +61,7 @@ beforeEach(async () => {
   homeIp = await fakeServer(() => ({ body: { ip: home } }));
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   gluetun.server.close();
   homeIp.server.close();
   await fs.rm(dir, { recursive: true, force: true });
@@ -170,6 +172,27 @@ describe('VPN settings API', () => {
     const secrets = JSON.parse(await fs.readFile(path.join(dir, 'secrets.json'), 'utf8'));
     expect(secrets.vpn).toEqual({ fields: { wgPrivateKey: KEY } });
     expect((await get(app, '/api/vpn/config')).config.savedSecrets).toEqual(['wgPrivateKey']);
+  });
+
+  it('a full disk keeps the old settings complete, with the file of a custom VPN (D-132)', async () => {
+    const app = await make();
+    const custom = await postJson(app, '/api/vpn/config', {
+      provider: 'custom',
+      protocol: 'openvpn',
+      fields: { ovpnConfig: 'client\nremote 198.51.100.9 1194\n' },
+    });
+    expect(custom.statusCode).toBe(200);
+    const files = async () => [
+      await vpnFile('vpn.env'),
+      await vpnFile('custom/client.ovpn'),
+      await fs.readFile(path.join(dir, 'secrets.json'), 'utf8'),
+      await fs.readFile(path.join(dir, 'state.json'), 'utf8'),
+    ];
+    const before = await files();
+    fullDisk(/\.state\.json\./);
+    const res = await postJson(app, '/api/vpn/config', proton());
+    expect(res.statusCode).toBe(507);
+    expect(await files()).toEqual(before);
   });
 
   it('keeps a saved key when the field is left empty; a new provider needs its own', async () => {
