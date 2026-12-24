@@ -163,7 +163,11 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   now removed after 24 hours; the VPN container had only about 50 seconds to become healthy.
 - Known, not fixed: after a restart EasyArr tries the wiring 3 times, then only "Repair connections" helps.
   While the install time lies in the future (wrong clock), automatic backups are not cleaned up.
-- Not checked: umbrelOS, a real slow device, the real VPN container on a slow device.
+- Tested with the real Docker stack: the VPN container ready after 75 seconds, Lidarr after 5.5 minutes, and
+  a dashboard restart in the middle of the setup. The wiring went on by itself, a second run and two runs at
+  once changed nothing, and nothing was there twice.
+- Not checked: umbrelOS, a real slow device, a finished setup on the real stack (Recyclarr could not download
+  its guides there, as in CI; the end of the setup is tested with fakes).
 - No owner test needed.
 
 ### 2026-12-24 — An incomplete backup says so (Claude Code on oni)
