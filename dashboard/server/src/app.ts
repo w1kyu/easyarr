@@ -239,6 +239,9 @@ export async function buildApp({
     ...(logger ? { loggerInstance: logger as FastifyBaseLogger } : { logger: false }),
     logController: new LogController({ disableRequestLogging: true }),
     trustProxy: true,
+    // Fastify's default is no limit: half-sent requests of phones that vanished would pile up for
+    // months. An hour is enough for a big backup over a slow connection.
+    requestTimeout: 3600_000,
   });
   const systemInfo = collect ?? (() => collectSystemInfo({ dataDir: config.dataDir }));
   const svc = services ?? createServices(config, logger, undefined, systemInfo);

@@ -75,6 +75,8 @@ export async function startServer(config: ServeConfig): Promise<void> {
     services.backup?.stop();
     allowlist.stop();
     startup?.stop();
+    // A phone that vanished in the middle of a request or with an app open never ends its connection.
+    setTimeout(() => process.exit(0), 3_000).unref();
     await app.close();
     process.exit(0);
   };
