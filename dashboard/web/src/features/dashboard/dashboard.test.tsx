@@ -123,3 +123,18 @@ it('offers the request page only when there are movies or shows to ask for', asy
   open({ services: [app('radarr', true)] }, () => undefined);
   await screen.findByTestId('tile-request');
 });
+
+it('says that the download app does not answer, also when only the unused one does', async () => {
+  const downloads = { items: [], more: 0, active: 0, speedBps: 0 };
+  open(
+    {
+      services: [
+        { id: 'qbittorrent', state: 'down', version: null, used: true },
+        { id: 'sabnzbd', state: 'ok', version: null, used: false },
+      ],
+      downloads: { ...downloads, reachable: { qbittorrent: false, sabnzbd: true } },
+    },
+    () => undefined,
+  );
+  expect((await screen.findByTestId('downloads')).textContent).toContain("aren't answering");
+});

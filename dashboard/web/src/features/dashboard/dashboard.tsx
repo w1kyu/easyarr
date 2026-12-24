@@ -396,7 +396,11 @@ const DOWNLOAD_STATUS: Record<DownloadItem['state'], Status> = {
 function Downloads({ view }: { view: StatusView }) {
   const { t } = useTranslation();
   const { items, more, reachable } = view.downloads;
-  const unreachable = !reachable.qbittorrent && !reachable.sabnzbd;
+  // The unused download app answers too, but nothing ever downloads there.
+  const unused = new Set(view.services.filter((s) => !s.used).map((s) => s.id));
+  const unreachable = (['qbittorrent', 'sabnzbd'] as const).every(
+    (id) => unused.has(id) || !reachable[id],
+  );
   return (
     <section aria-labelledby="downloads-title" data-testid="downloads">
       <SectionTitle id="downloads-title">{t('dash.downloads.title')}</SectionTitle>
