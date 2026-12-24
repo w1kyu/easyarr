@@ -70,4 +70,6 @@ export interface VpnConfigView {
   /** Secret fields that have a saved value (shown as "saved — leave empty to keep"). */
   savedSecrets: VpnFieldId[];
   lastTest: VpnTestView | null;
+  /** As in VpnStatusView; stays true with new settings, until their test passes. */
+  blocked: boolean;
 }

@@ -32,6 +32,7 @@ const config: VpnConfigView = {
     portForwarding: { mode: 'off', port: null, state: 'off' },
     problemLine: null,
   },
+  blocked: false,
 };
 const failed = () => Response.json({ error: 'internal' }, { status: 500 });
 

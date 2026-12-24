@@ -127,6 +127,7 @@ function fakeServer(info: SystemInfo) {
           fields: {},
           savedSecrets: ['wgPrivateKey'],
           lastTest: null,
+          blocked: db.vpn?.['blocked'] ?? false,
         };
         return json({ config: db.vpn });
       }
@@ -159,7 +160,7 @@ function fakeServer(info: SystemInfo) {
         });
       }
       if (url === '/api/vpn/test') {
-        if (db.vpn) db.vpn['lastTest'] = vpnTestOk;
+        if (db.vpn) Object.assign(db.vpn, { lastTest: vpnTestOk, blocked: false });
         return json(vpnTestOk);
       }
     }
@@ -503,6 +504,7 @@ describe('setup wizard', () => {
       fields: {},
       savedSecrets: ['openvpnUser', 'openvpnPassword'],
       lastTest: vpnTestOk,
+      blocked: false,
     };
     server.db.prowlarrCount = 1;
     let loaded = () => {};
@@ -856,7 +858,9 @@ describe('setup wizard', () => {
       freePlan: false,
       fields: {},
       savedSecrets: ['wgConfig'],
-      lastTest: { ...vpnTestOk, ok: false, code: 'homeIpVisible', homeIpHidden: false },
+      // New settings after a test that saw the home address: not tested yet, still stopped.
+      lastTest: null,
+      blocked: true,
     };
     server.db.answers.vpn = { mode: 'skipped' };
     renderAt('/setup/vpn');
@@ -877,6 +881,12 @@ describe('setup wizard', () => {
     cleanup();
 
     // Also when the VPN passed before and a later test saw the home address.
+    server.db.vpn['lastTest'] = {
+      ...vpnTestOk,
+      ok: false,
+      code: 'homeIpVisible',
+      homeIpHidden: false,
+    };
     server.db.answers.vpn = { mode: 'configured' };
     server.db.wiringEvents = [{ type: 'end', ok: true, changes: 0 }];
     renderAt('/setup/finish');

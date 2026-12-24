@@ -37,6 +37,9 @@ guide section.
       the VPN's country, **"Your home IP is hidden"** and port forwarding as the guide says.
 - [ ] VPN (**Also works**, e.g. NordVPN, Surfshark): connects; port forwarding shows as off.
 - [ ] VPN (**Custom**, a WireGuard file from your provider): connects.
+- [ ] A VPN that exits at home (for example a WireGuard server on your own router): the test fails and
+      a running download stops. After a test with a real VPN passes, it goes on. Do this on x86 and on
+      ARM: it needs the kernel module `xt_owner`.
 - [ ] A wrong VPN key gives a plain error with a fix, not a crash or a spinner that never ends.
 - [ ] Download method, search sites, Usenet (if you have it) and language steps save and go on.
 - [ ] **Connect everything**: every line turns green (Recyclarr may need a minute). No step fails.

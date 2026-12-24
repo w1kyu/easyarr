@@ -253,7 +253,7 @@ export function Tour({ view }: { view: WizardView }) {
   const requests = SERVICES.find((s) => s.id === 'jellyseerr')?.publishedPort ?? 39055;
   const jellyfin = SERVICES.find((s) => s.id === 'jellyfin')?.publishedPort ?? 39096;
   const vpnSkipped = view.answers.vpn?.mode === 'skipped';
-  const exposed = useVpnConfig().data?.config?.lastTest?.homeIpHidden === false;
+  const exposed = useVpnConfig().data?.config?.blocked === true;
   const indexersLater = view.answers.indexers?.mode === 'later';
   const steps = [
     asksForVideos(view)

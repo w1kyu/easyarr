@@ -498,7 +498,8 @@ describe('VPN test + wizard step 5', () => {
     await writeWrapperStatus('running', nowMs);
     home = gl.ip;
     await postJson(app, '/api/vpn/test');
-    await postJson(app, '/api/vpn/config', proton());
+    const saved = (await postJson(app, '/api/vpn/config', proton())).json();
+    expect(saved.config).toMatchObject({ lastTest: null, blocked: true });
     expect(await isBlocked()).toBe(true);
     home = 'not an ip';
     expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({
@@ -529,6 +530,27 @@ describe('VPN test + wizard step 5', () => {
     gl.ip = '185.159.157.10';
     expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({ ok: true });
     expect(await isBlocked()).toBe(false);
+  });
+
+  it('two tests at once: the older one does not start downloads that the newer one stopped', async () => {
+    const app = await make();
+    await postJson(app, '/api/vpn/config', proton());
+    await writeWrapperStatus('running', nowMs);
+    const real = fetch;
+    let newer: ReturnType<typeof postJson> | undefined;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const res = await real(url, init);
+      if (newer || !String(url).startsWith(homeIp.url)) return res;
+      // The older test has its answer (another address); the newer one gets time to overtake it.
+      home = gl.ip;
+      newer = postJson(app, '/api/vpn/test');
+      await Promise.race([newer, new Promise((r) => setTimeout(r, 500))]);
+      return res;
+    });
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({ ok: true });
+    expect((await newer)?.json()).toMatchObject({ code: 'homeIpVisible' });
+    expect(await isBlocked()).toBe(true);
+    expect((await get(app, '/api/vpn/config')).config.blocked).toBe(true);
   });
 
   it('home IP unknown → still ok, marked as not checked', async () => {

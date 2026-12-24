@@ -124,7 +124,8 @@ stop_gluetun() {
 sync_block() {
   if [ -e "$BLOCK_FILE" ]; then
     [ "$BLOCKED" = yes ] && return 0
-    apply_block || return 1
+    # Tried every second: the loop below says once that it failed.
+    apply_block 2>/dev/null || return 1
     BLOCKED=yes
     log "a VPN test saw the home address: app traffic blocked until a test passes"
   elif [ "$BLOCKED" != no ]; then

@@ -29,7 +29,7 @@ import {
   type State,
   type VpnTestResult,
 } from '../state/index.js';
-import type { Mutex } from '../state/mutex.js';
+import { Mutex } from '../state/mutex.js';
 import { diagnoseGluetunLog } from './errors.js';
 import { CONTAINER_EASYARR_DIR, CUSTOM_OVPN_NAME, type VpnFiles } from './files.js';
 import type { GluetunClient } from './gluetun.js';
@@ -76,6 +76,8 @@ const defaultResolve = async (host: string) => (await lookup(host, { family: 4 }
 export class VpnService {
   private readonly now: () => Date;
 
+  private readonly testing = new Mutex();
+
   constructor(private readonly opts: VpnServiceOptions) {
     this.now = opts.now ?? (() => new Date());
   }
@@ -90,7 +92,7 @@ export class VpnService {
 
   async configView(): Promise<VpnConfigView | null> {
     const { state, secrets } = await this.load();
-    return toConfigView(state, secrets.vpn?.fields ?? {});
+    return toConfigView(state, secrets.vpn?.fields ?? {}, await this.opts.files.isBlocked());
   }
 
   /**
@@ -201,7 +203,7 @@ export class VpnService {
         },
         'VPN settings saved',
       );
-      return toConfigView(next, secretValues) as VpnConfigView;
+      return toConfigView(next, secretValues, await this.opts.files.isBlocked()) as VpnConfigView;
     });
   }
 
@@ -350,12 +352,16 @@ export class VpnService {
 
   /**
    * POST /api/vpn/test (SPEC §9.1 step 4): connected? VPN IP + country, home IP hidden, port
-   * forwarding. Waits a little if the connection is still being set up.
+   * forwarding. Waits a little if the connection is still being set up. One at a time: an older
+   * test that ends last must not start the downloads that a newer one stopped.
    */
-  async test(): Promise<VpnTestView> {
+  test(): Promise<VpnTestView> {
+    return this.testing.run(() => this.runTest());
+  }
+
+  private async runTest(): Promise<VpnTestView> {
     const { state } = await this.load();
     if (!state.vpn) throw new VpnError(409, 'not_configured');
-    const deadline = performance.now() + (this.opts.testWaitMs ?? 25_000);
     let status = await this.statusFor(state);
     // Blocked, or a leak found before: only a test that sees another address takes that back.
     const leaked = status.blocked || state.vpn.lastTest?.homeIpHidden === false;
@@ -366,6 +372,7 @@ export class VpnService {
       await this.opts.files.requestReload();
       status = await this.statusFor(state, reloadedAt);
     }
+    const deadline = performance.now() + (this.opts.testWaitMs ?? (reloadedAt ? 60_000 : 25_000));
     while (status.connection === 'connecting' && performance.now() < deadline) {
       await new Promise((r) => setTimeout(r, this.opts.pollMs ?? 2000));
       status = await this.statusFor(state, reloadedAt);
@@ -463,7 +470,11 @@ function secretish(env: Record<string, string>, value: string): boolean {
   );
 }
 
-function toConfigView(state: State, secretFields: Record<string, string>): VpnConfigView | null {
+function toConfigView(
+  state: State,
+  secretFields: Record<string, string>,
+  blocked: boolean,
+): VpnConfigView | null {
   const st = state.vpn;
   if (!st) return null;
   const t = st.lastTest;
@@ -493,6 +504,7 @@ function toConfigView(state: State, secretFields: Record<string, string>): VpnCo
           problemLine: null,
         }
       : null,
+    blocked,
   };
 }
 

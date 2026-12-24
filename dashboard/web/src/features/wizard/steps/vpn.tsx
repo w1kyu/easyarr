@@ -34,9 +34,9 @@ export function VpnStep({ formId, onSaved, inSettings = false }: StepFormProps) 
   const opener = useRef<HTMLElement | null>(null);
   const last = tested === undefined ? (config.data?.config?.lastTest ?? null) : tested;
   const passed = last?.ok === true;
-  // Connected, but the test saw the home address: skipping does not stop that VPN (D-147). Nor does
-  // picking another provider (tested = null): the saved VPN runs until new settings are saved.
-  const exposed = (last ?? config.data?.config?.lastTest)?.homeIpHidden === false;
+  // A test saw the home address: downloads stay stopped, also after picking another provider or
+  // saving new settings (tested = null), until a test passes (D-156).
+  const exposed = tested ? tested.homeIpHidden === false : config.data?.config?.blocked === true;
 
   const submit = async () => {
     // Loading failed: the button says "Try again", and does no more than that.
