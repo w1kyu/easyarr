@@ -699,10 +699,11 @@ describe('restoring', () => {
     )(() => undefined);
     const { ledger, applied: after, historyLost } = (await stateStore(b).load()).value.wiring;
     // Without these, the wiring writes its defaults over the user's qBittorrent and Cleanuparr.
+    // Restored apps come last: the order tells Cleanuparr which library is new here (D-140).
     expect(after).toEqual([
-      'sonarr.hardlinks',
       'qbittorrent.preferences',
       'cleanuparr.queueCleaner',
+      'sonarr.hardlinks',
     ]);
     expect(historyLost).toBe(true);
     expect(ledger.map((e) => e.key)).toEqual([

@@ -611,10 +611,11 @@ export class BackupService {
           ...here.ledger.filter((e) => untouched(e.service)),
         ],
         applied: [
+          // First, so that a library which only the backup has counts as added later (D-140).
+          ...here.applied.filter((k) => untouched(appliedService(k))),
           ...st.wiring.applied.filter((k) =>
             restoredNative.has(appliedService(k) as NativeBackupService),
           ),
-          ...here.applied.filter((k) => untouched(appliedService(k))),
         ],
         ...(here.historyLost ? { historyLost: true } : {}),
         lastRun: null,
