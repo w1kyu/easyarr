@@ -360,6 +360,19 @@ function level(v: unknown): LogLine['level'] {
   return 'info';
 }
 
+/** The names of the user's search sites; the apps know them as "Name (Prowlarr)". */
+export async function searchSiteNames(deps: ProbeDeps): Promise<string[]> {
+  const keys = await deps.keys();
+  const lists = await Promise.all(
+    (Object.keys(SERVARR_API) as ServiceId[]).map(async (id) => {
+      const url = `${deps.url(id)}${SERVARR_API[id] ?? ''}/indexer`;
+      return arr((await get(deps, url, { 'x-api-key': keys[id] ?? '' }))?.body);
+    }),
+  );
+  const names = lists.flat().map((i) => str(obj(i)['name'])?.replace(/ \(Prowlarr\)$/, '') ?? '');
+  return [...new Set(names)];
+}
+
 /** The newest log lines a service shows in its own UI (Servarr log table, qBittorrent log). */
 export async function serviceLog(
   source: Exclude<LogSource, 'vpn' | 'easyarr'>,

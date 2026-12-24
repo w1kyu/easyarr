@@ -43,6 +43,8 @@ export interface DiagnosticsDeps {
   systemInfo(): Promise<SystemInfo>;
   status(): Promise<StatusView>;
   log(source: LogSource): Promise<LogView>;
+  /** The names of the user's search sites in Prowlarr and the apps. */
+  searchSites(): Promise<string[]>;
   now?: () => Date;
 }
 
@@ -106,7 +108,19 @@ export class DiagnosticsService {
   }
 
   private async known(): Promise<KnownValue[]> {
-    return knownWithExtras(await this.deps.state(), await this.deps.secrets());
+    const [state, secrets, sites] = await Promise.all([
+      this.deps.state(),
+      this.deps.secrets(),
+      this.deps.searchSites().catch((): string[] => []),
+    ]);
+    const usenet = parseWizardAnswers(state.wizard.answers).usenet?.indexers ?? [];
+    return [
+      ...knownWithExtras(state, secrets),
+      ...[...sites, ...usenet.map((i) => i.name)].map((value) => ({
+        value,
+        type: 'host' as const,
+      })),
+    ];
   }
 
   /** The structured summary, already redacted. */

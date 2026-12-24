@@ -51,6 +51,8 @@ export interface RedactOptions {
 export const MIN_SECRET_LENGTH = 6;
 /** Usernames are masked as whole words from this length on. */
 const MIN_USERNAME_LENGTH = 3;
+/** Hosts, and the names of search sites ("YTS"). */
+const MIN_HOST_LENGTH = 3;
 
 // --- keys of structured data ----------------------------------------------------------------------
 
@@ -321,7 +323,7 @@ function maskKnown(text: string, known: readonly KnownValue[]): string {
         redacted(type),
       );
     } else if (type === 'host') {
-      if (v.length < 4) continue;
+      if (v.length < MIN_HOST_LENGTH) continue;
       out = out.replace(
         new RegExp(`(?<![A-Za-z0-9-])${escapeRe(v)}(?![A-Za-z0-9-])`, 'gi'),
         redacted(type),

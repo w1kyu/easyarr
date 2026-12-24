@@ -386,6 +386,7 @@ export async function buildApp({
       systemInfo,
       status: () => status.view(),
       log: (source) => status.log(source),
+      searchSites: () => status.searchSites(),
     }),
   });
 

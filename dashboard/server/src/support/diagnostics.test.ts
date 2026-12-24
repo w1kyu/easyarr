@@ -222,6 +222,7 @@ function service(over: Partial<ConstructorParameters<typeof DiagnosticsService>[
     }),
     status: async () => status,
     log: async (s) => nastyLines(s),
+    searchSites: async () => ['1337x', 'YTS', 'My Tracker'],
     now: () => new Date('2026-11-01T10:15:00Z'),
     ...over,
   });
@@ -277,6 +278,23 @@ describe('diagnostics bundle', () => {
     // The markers say what was there.
     expect(file(files, 'logs/sonarr.log')).toContain('[REDACTED:apikey]');
     expect(file(files, 'logs/sonarr.log')).toContain('[REDACTED:host]');
+  });
+
+  it('hides the names of the search sites', async () => {
+    // Sonarr's DownloadService, EasyArr's own indexer check, Prowlarr.
+    const lines = [
+      'Report sent to qBittorrent. Indexer 1337x (Prowlarr). Sintel.2010.1080p',
+      'paused search sites work again, resumed {"app":"prowlarr","indexers":["YTS","My Tracker"]}',
+      'Unable to connect to NZBgeek',
+    ].map((message) => ({ time: null, level: 'info' as const, message }));
+    const svc = service({ log: async (source) => ({ source, available: true, lines }) });
+    const log = file(unzipSync((await svc.bundle()).zip), 'logs/sonarr.log');
+    for (const site of ['1337x', 'YTS', 'My Tracker', 'NZBgeek']) expect(log).not.toContain(site);
+    expect(log).toContain('Indexer [REDACTED:host]');
+    const { prompt } = await svc.aiPrompt({ area: 'dashboard' });
+    expect(prompt).not.toContain('1337x');
+    // Without an answer of the apps the file still comes.
+    await service({ searchSites: () => Promise.reject(new Error('down')) }).bundle();
   });
 
   it('keeps LAN addresses unless asked to hide them', async () => {

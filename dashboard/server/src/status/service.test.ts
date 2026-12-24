@@ -695,6 +695,14 @@ describe('StatusService', () => {
     expect(await hanging.svc.log('cleanuparr')).toEqual(none('cleanuparr'));
   });
 
+  it('lists the names of the search sites in Prowlarr and the apps once', async () => {
+    const { svc, world } = setup();
+    world.arr.prowlarr.c['indexer']?.items.push({ id: 1, name: 'YTS' }, { id: 2, name: 'Nyaa' });
+    world.arr.radarr.c['indexer']?.items.push({ id: 1, name: 'YTS (Prowlarr)' });
+    world.arr.sonarr.handle = () => [503, ''];
+    expect(await svc.searchSites()).toEqual(['YTS', 'Nyaa']);
+  });
+
   it('log viewer: a service that does not answer is "unavailable", not an error', async () => {
     const world = new World();
     world.qbittorrent = () => undefined;

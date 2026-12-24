@@ -33,6 +33,7 @@ import {
   probeService,
   qbittorrentQueue,
   sabnzbdQueue,
+  searchSiteNames,
   serviceLog,
   type Probe,
   type ProbeDeps,
@@ -172,6 +173,7 @@ export class StatusService {
   private readonly latest: Cached<string | null>;
   private readonly official: Cached<boolean>;
   private readonly recent: Cached<StatusView['recent']>;
+  private readonly sites: Cached<string[]>;
   private readonly subtitles: Cached<Awaited<ReturnType<typeof bazarrMissingSubtitles>>>;
 
   constructor(private readonly opts: StatusServiceOptions) {
@@ -180,6 +182,7 @@ export class StatusService {
     this.latest = new Cached(6 * 3600_000, opts.latestVersion ?? (async () => null), this.now);
     this.official = new Cached(10 * 60_000, opts.officialJellyfin ?? (async () => false), this.now);
     this.recent = new Cached(60_000, () => jellyfinRecent(opts), this.now, 5_000);
+    this.sites = new Cached(60_000, () => searchSiteNames(opts), this.now);
     this.subtitles = new Cached(
       10 * 60_000,
       async () => {
@@ -343,6 +346,11 @@ export class StatusService {
 
   async image(id: string) {
     return jellyfinImage(this.opts, id);
+  }
+
+  /** The names of the search sites, for the support file. */
+  searchSites(): Promise<string[]> {
+    return this.sites.get();
   }
 
   /** Redacted log lines for the advanced mode's log viewer. */
