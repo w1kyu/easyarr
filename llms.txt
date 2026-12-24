@@ -144,7 +144,7 @@ curious.
 
 ![How a request travels through EasyArr: request, search, download through the VPN, sort, watch](https://github.com/w1kyu/easyarr/blob/main/docs/images/how-it-works.svg)
 
-1. **You ask for something** (a movie, a show or an album) on the request page.
+1. **You ask for something:** a movie or a show on the request page, an album in Lidarr.
 2. **EasyArr's helpers look for it.** Sonarr (shows), Radarr (movies) and Lidarr (music) ask your
    search sites where to get it. Prowlarr manages those sites.
 3. **It gets downloaded** with qBittorrent ([torrents](https://github.com/w1kyu/easyarr/blob/main/docs/torrents-101.md)) or SABnzbd
@@ -2102,7 +2102,8 @@ is wrong. See [Tests fail?](https://github.com/w1kyu/easyarr/blob/main/docs/usen
 
 ### I can't sign in to Jellyfin or Jellyseerr
 
-Use the username and password you chose in the setup's **Account** step. The username is **not**
+Use the username and password from the setup's **Account** step. If you changed the password later in
+**Settings → Account**, use the new one. The username is **not**
 "EasyArr": it's the name you typed in that step. EasyArr shows it under the **Watch** and
 **Request** tiles on the home screen, and in **Settings → Account**.
 

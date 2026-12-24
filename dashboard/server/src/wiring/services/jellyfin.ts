@@ -59,7 +59,7 @@ export type BrandingOptions = z.infer<typeof brandingSchema>;
  * Shown under Jellyfin's sign-in form (Markdown). The page is public, so it names no username.
  * Written into Jellyfin, not the dashboard: English like the rest of Jellyfin's setup by EasyArr.
  */
-export const JELLYFIN_LOGIN_HINT = `Sign in with the **username and password you chose in the ${APP_NAME} setup**. You can find your username in ${APP_NAME} → Settings → Account.`;
+export const JELLYFIN_LOGIN_HINT = `Sign in with your **${APP_NAME} username and password**. You can find your username in ${APP_NAME} → Settings → Account.`;
 
 export type JellyfinCollection = 'movies' | 'tvshows' | 'music';
 

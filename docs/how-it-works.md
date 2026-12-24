@@ -8,7 +8,7 @@ curious.
 
 ![How a request travels through EasyArr: request, search, download through the VPN, sort, watch](images/how-it-works.svg)
 
-1. **You ask for something** (a movie, a show or an album) on the request page.
+1. **You ask for something:** a movie or a show on the request page, an album in Lidarr.
 2. **EasyArr's helpers look for it.** Sonarr (shows), Radarr (movies) and Lidarr (music) ask your
    search sites where to get it. Prowlarr manages those sites.
 3. **It gets downloaded** with qBittorrent ([torrents](torrents-101.md)) or SABnzbd

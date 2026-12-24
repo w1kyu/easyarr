@@ -172,7 +172,8 @@ is wrong. See [Tests fail?](usenet-101.md#tests-fail)
 
 ### I can't sign in to Jellyfin or Jellyseerr
 
-Use the username and password you chose in the setup's **Account** step. The username is **not**
+Use the username and password from the setup's **Account** step. If you changed the password later in
+**Settings → Account**, use the new one. The username is **not**
 "EasyArr": it's the name you typed in that step. EasyArr shows it under the **Watch** and
 **Request** tiles on the home screen, and in **Settings → Account**.
 

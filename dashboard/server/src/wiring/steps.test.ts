@@ -1565,9 +1565,7 @@ describe('wiring steps', () => {
     await run();
     expect(w.jf.branding).toEqual({
       SplashscreenEnabled: false,
-      LoginDisclaimer: expect.stringContaining(
-        'username and password you chose in the EasyArr setup',
-      ),
+      LoginDisclaimer: expect.stringContaining('your **EasyArr username and password**'),
     });
     // The user clears or rewrites it: EasyArr never puts it back, not even on repair.
     w.jf.branding = { SplashscreenEnabled: true, LoginDisclaimer: 'Family server' };
