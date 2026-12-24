@@ -335,6 +335,16 @@ describe('StatusService', () => {
     expect(probes()).toBe(first * 2);
   });
 
+  it('does not keep an old answer when the clock goes back', async () => {
+    const { svc, world, tick } = setup();
+    await svc.view();
+    const probes = () => world.calls.filter((c) => c.endsWith('/system/status')).length;
+    const first = probes();
+    tick(-3 * 3600_000);
+    await svc.view();
+    expect(probes()).toBe(first * 2);
+  });
+
   it("log viewer: VPN log still shows Gluetun's lines after hours of status checks", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'easyarr-vpnlog-'));
     try {

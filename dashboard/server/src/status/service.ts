@@ -102,7 +102,8 @@ class Cached<T> {
   ) {}
   async get(): Promise<T> {
     const ttl = this.value?.v === null ? this.nullTtlMs : this.ttlMs;
-    if (this.value && this.now() - this.value.at < ttl) return this.value.v;
+    // abs: after the clock went back, an old answer must not stay until the clock is there again.
+    if (this.value && Math.abs(this.now() - this.value.at) < ttl) return this.value.v;
     this.pending ??= this.load().then(
       (v) => {
         this.value = { at: this.now(), v };

@@ -35,7 +35,7 @@ async function until<T>(
   w: Waits,
 ): Promise<T> {
   const sleep = w.sleep ?? realSleep;
-  const deadline = Date.now() + (w.timeoutMs ?? 5 * 60_000);
+  const deadline = performance.now() + (w.timeoutMs ?? 5 * 60_000);
   let last: unknown;
   for (;;) {
     try {
@@ -46,7 +46,7 @@ async function until<T>(
       if (err instanceof ServiceError && err.code === 'rejected') throw err;
       last = err;
     }
-    if (Date.now() > deadline) {
+    if (performance.now() > deadline) {
       throw new ServiceError(
         service,
         'unreachable',

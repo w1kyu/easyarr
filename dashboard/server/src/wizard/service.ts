@@ -131,10 +131,8 @@ export class WizardService {
           // (SPEC §8 step 5); "skipped" keeps the kill switch closed.
           const parsed = parseOrThrow(vpnAnswersSchema, body);
           const test = state.vpn?.lastTest;
-          if (
-            parsed.mode === 'configured' &&
-            !(test?.ok && test.at >= (state.vpn?.configuredAt ?? ''))
-          ) {
+          // Saving new settings clears lastTest, so a test always belongs to the current ones.
+          if (parsed.mode === 'configured' && !test?.ok) {
             throw new WizardError(400, 'invalid', [
               { path: 'mode', message: 'wizard.error.vpnNotTested' },
             ]);

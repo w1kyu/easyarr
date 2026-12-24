@@ -438,6 +438,17 @@ describe('VPN test + wizard step 5', () => {
     expect((await postJson(app, '/api/wizard/vpn', { mode: 'configured' })).statusCode).toBe(400);
   });
 
+  it('works when the clock goes back after the settings were saved', async () => {
+    const app = await make();
+    await wizardToVpnStep(app);
+    await postJson(app, '/api/vpn/config', proton());
+    nowMs -= 3 * 3600_000;
+    await writeWrapperStatus('running', nowMs);
+    expect((await get(app, '/api/vpn/status')).connection).toBe('connected');
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({ ok: true });
+    expect((await postJson(app, '/api/wizard/vpn', { mode: 'configured' })).statusCode).toBe(200);
+  });
+
   it('fails loudly when the "VPN" shows the home IP', async () => {
     const app = await make();
     await postJson(app, '/api/vpn/config', proton());

@@ -253,7 +253,8 @@ export class VpnService {
 
     // The wrapper picks up new settings within a second; until then status.json (and the log)
     // still describe the old settings, e.g. the crash that made the user fix their password.
-    if (wrapper.since < configuredAt - 1) {
+    // Saved "in the future": the clock went back since then, so the two times say nothing.
+    if (wrapper.since < configuredAt - 1 && nowSec >= configuredAt - 1) {
       if (nowSec - configuredAt > 30) {
         return { ...base, connection: 'error', problem: { code: 'vpnContainer', line: null } };
       }
@@ -343,9 +344,9 @@ export class VpnService {
   async test(): Promise<VpnTestView> {
     const { state } = await this.load();
     if (!state.vpn) throw new VpnError(409, 'not_configured');
-    const deadline = Date.now() + (this.opts.testWaitMs ?? 25_000);
+    const deadline = performance.now() + (this.opts.testWaitMs ?? 25_000);
     let status = await this.statusFor(state);
-    while (status.connection === 'connecting' && Date.now() < deadline) {
+    while (status.connection === 'connecting' && performance.now() < deadline) {
       await new Promise((r) => setTimeout(r, this.opts.pollMs ?? 2000));
       status = await this.statusFor(state);
     }
