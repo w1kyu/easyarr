@@ -110,7 +110,7 @@ export function Dashboard() {
       {setMode.isError && <ErrorAlert description={errorText(setMode.error)} />}
 
       <WarningsBanner warnings={view.warnings} />
-      <StuckList items={view.stuck} />
+      <StuckList items={view.stuck} more={view.stuckMore} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <BigTile
@@ -391,7 +391,7 @@ const DOWNLOAD_STATUS: Record<DownloadItem['state'], Status> = {
 
 function Downloads({ view }: { view: StatusView }) {
   const { t } = useTranslation();
-  const { items, reachable } = view.downloads;
+  const { items, more, reachable } = view.downloads;
   const unreachable = !reachable.qbittorrent && !reachable.sabnzbd;
   return (
     <section aria-labelledby="downloads-title" data-testid="downloads">
@@ -432,6 +432,11 @@ function Downloads({ view }: { view: StatusView }) {
                 </p>
               </li>
             ))}
+            {more > 0 && (
+              <li className="px-3 py-3 text-13 text-white/65">
+                {t('dash.downloads.more', { count: more })}
+              </li>
+            )}
           </ul>
         )}
       </GlassPanel>

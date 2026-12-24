@@ -126,7 +126,10 @@ export interface StatusView {
   services: ServiceStatus[];
   vpn: VpnStatusView;
   downloads: {
+    /** At most HOME_DOWNLOADS, the running ones first when there are more (D-151). */
     items: DownloadItem[];
+    /** How many more there are. */
+    more: number;
     /** Combined download speed in bytes/s. */
     speedBps: number;
     /** Which download clients answered (a client that didn't is not "empty"). */
@@ -136,9 +139,15 @@ export interface StatusView {
   /** null = Jellyfin not reachable or not set up yet. */
   recent: RecentItem[] | null;
   warnings: StatusWarning[];
-  /** Requests that need the user's OK or attention (item 11). */
+  /** Requests that need the user's OK or attention (item 11), at most HOME_STUCK (D-151). */
   stuck: StuckItem[];
+  /** How many more there are. */
+  stuckMore: number;
 }
+
+/** Longest lists on the home screen: every poll sends them, and a phone must show them (D-151). */
+export const HOME_DOWNLOADS = 50;
+export const HOME_STUCK = 20;
 
 /** Disk warning threshold (SPEC §12: less than 10 % free). */
 export const DISK_WARNING_FREE_SHARE = 0.1;

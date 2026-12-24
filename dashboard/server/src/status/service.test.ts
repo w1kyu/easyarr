@@ -111,6 +111,31 @@ describe('StatusService', () => {
     expect(v.downloads.reachable).toEqual({ qbittorrent: true, sabnzbd: true });
   });
 
+  it('sends short lists for Home and says how many more there are (D-151)', async () => {
+    const stuck = Array.from({ length: 5000 }, (_, i) => ({
+      id: `radarr:movie:${i}`,
+      kind: i === 4999 ? ('downloadProblem' as const) : ('nothingFound' as const),
+      type: 'movie' as const,
+      title: 'x',
+      since: '2026-11-09T10:00:00Z',
+      actions: [],
+    }));
+    const { svc, world } = setup({ stuck: () => stuck });
+    world.qbt.torrents = Array.from({ length: 500 }, (_, i) => ({
+      hash: `h${i}`,
+      name: 'x',
+      state: i === 499 ? 'downloading' : 'queuedDL',
+      dlspeed: i === 499 ? 7 : 0,
+    }));
+    const v = await svc.view();
+    expect(v.downloads).toMatchObject({ more: 450, speedBps: 7 });
+    expect(v.downloads.items).toHaveLength(50);
+    expect(v.downloads.items.at(-1)?.id).toBe('h499');
+    expect([v.stuck.length, v.stuckMore]).toEqual([20, 4980]);
+    // The one that waits for the user is not hidden behind the ones EasyArr keeps looking for.
+    expect(v.stuck.at(-1)?.id).toBe('radarr:movie:4999');
+  });
+
   it('shows recently added items from Jellyfin, and proxies their posters', async () => {
     const { svc, world } = setup();
     const id = 'f'.repeat(32);

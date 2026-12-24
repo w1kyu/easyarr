@@ -4,6 +4,8 @@ import {
   compareVersions,
   DISK_WARNING_FREE_SHARE,
   GITHUB_OWNER,
+  HOME_DOWNLOADS,
+  HOME_STUCK,
   parseWizardAnswers,
   redactText,
   savedUsenetSecret,
@@ -134,6 +136,18 @@ export function usedServices(state: State): Set<ServiceId> {
   return used;
 }
 
+/** The first `limit` items; when there are more, the ones with the lowest `rank` stay. */
+function shorten<T>(items: T[], limit: number, rank: (item: T) => number): T[] {
+  if (items.length <= limit) return items;
+  const kept = new Set([...items].sort((a, b) => rank(a) - rank(b)).slice(0, limit));
+  return items.filter((i) => kept.has(i));
+}
+
+const downloadRank = (i: DownloadItem) =>
+  i.state === 'downloading' ? 0 : i.state === 'error' ? 1 : 2;
+/** EasyArr keeps looking for these by itself; the others wait for the user. */
+const stuckRank = (i: StuckItem) => (i.kind === 'nothingFound' || i.kind === 'noSeeders' ? 1 : 0);
+
 /** Every secret value EasyArr knows, for masking inside log text. */
 export function secretValues(s: Secrets): string[] {
   return [
@@ -212,7 +226,10 @@ export class StatusService {
         used: used.has(s.id),
       };
     });
-    const items: DownloadItem[] = [...(qbit ?? []), ...(sab ?? [])];
+    const all: DownloadItem[] = [...(qbit ?? []), ...(sab ?? [])];
+    const items = shorten(all, HOME_DOWNLOADS, downloadRank);
+    const allStuck = this.opts.stuck?.() ?? [];
+    const stuck = shorten(allStuck, HOME_STUCK, stuckRank);
     const refused = SERVICES.filter((s) => used.has(s.id) && probes[s.id]?.keyRefused);
     const warnings = this.warnings(state, secrets, services, vpn, disk, latest, official);
     if (refused.length > 0) {
@@ -241,13 +258,15 @@ export class StatusService {
       vpn,
       downloads: {
         items,
-        speedBps: items.reduce((n, i) => n + i.speedBps, 0),
+        more: all.length - items.length,
+        speedBps: all.reduce((n, i) => n + i.speedBps, 0),
         reachable: { qbittorrent: qbit !== null, sabnzbd: sab !== null },
       },
       disk,
       recent,
       warnings,
-      stuck: this.opts.stuck?.() ?? [],
+      stuck,
+      stuckMore: allStuck.length - stuck.length,
     };
   }
 

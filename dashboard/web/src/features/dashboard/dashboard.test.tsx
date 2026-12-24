@@ -38,10 +38,16 @@ function open(over: Partial<StatusView>, answer: (url: string) => Response | und
       problem: null,
     },
     disk: null,
-    downloads: { items: [], speedBps: 0, reachable: { qbittorrent: true, sabnzbd: true } },
+    downloads: {
+      items: [],
+      more: 0,
+      speedBps: 0,
+      reachable: { qbittorrent: true, sabnzbd: true },
+    },
     recent: [],
     warnings: [],
     stuck: [],
+    stuckMore: 0,
     ...over,
   };
   vi.stubGlobal(

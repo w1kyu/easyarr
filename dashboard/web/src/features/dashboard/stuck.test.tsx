@@ -17,7 +17,7 @@ const item = (over: Partial<StuckItem>): StuckItem => ({
   ...over,
 });
 
-function renderList(items: StuckItem[]) {
+function renderList(items: StuckItem[], more = 0) {
   const posts: { url: string; body: unknown }[] = [];
   vi.stubGlobal(
     'fetch',
@@ -30,7 +30,7 @@ function renderList(items: StuckItem[]) {
   );
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <StuckList items={items} />
+      <StuckList items={items} more={more} />
     </QueryClientProvider>,
   );
   return posts;
@@ -42,6 +42,12 @@ afterEach(() => {
 });
 
 describe('Needs your attention (D-068)', () => {
+  it('counts the ones that are not in the list (D-151)', () => {
+    renderList([item({})], 4980);
+    expect(screen.getByTestId('stuck-count').textContent).toBe('4981');
+    expect(screen.getByText(/^And 4980 more\./)).toBeTruthy();
+  });
+
   it('says why in plain words and only acts on a click', async () => {
     const posts = renderList([
       item({}),

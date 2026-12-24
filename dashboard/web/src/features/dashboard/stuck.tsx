@@ -15,7 +15,7 @@ import { STATUS_QUERY_KEY } from './status-api';
  * "Needs your OK" (owner's item 11, D-068): requests that haven't arrived, why, and a button.
  * Shown in Simple mode too; nothing here happens without a click.
  */
-export function StuckList({ items }: { items: StuckItem[] }) {
+export function StuckList({ items, more }: { items: StuckItem[]; more: number }) {
   const { t } = useTranslation();
   // Takes the focus after an action, so it stays on the page when the last item goes (D-131).
   const box = useRef<HTMLElement>(null);
@@ -62,16 +62,21 @@ export function StuckList({ items }: { items: StuckItem[] }) {
               className="ms-2 inline-grid min-w-6 place-items-center rounded-full bg-amber-400 px-1.5 text-12 font-bold text-black"
               data-testid="stuck-count"
             >
-              {items.length}
+              {items.length + more}
             </span>
           </h2>
-          <p className="text-13 text-white/70">{t('stuck.subtitle', { count: items.length })}</p>
+          <p className="text-13 text-white/70">
+            {t('stuck.subtitle', { count: items.length + more })}
+          </p>
         </div>
       </div>
       <GlassPanel className="flex flex-col divide-y divide-white/8 p-2">
         {items.map((item) => (
           <StuckRow key={item.id} item={item} box={box} />
         ))}
+        {more > 0 && (
+          <p className="px-3 py-3 text-13 text-white/65">{t('stuck.more', { count: more })}</p>
+        )}
       </GlassPanel>
     </section>
   );

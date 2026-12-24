@@ -194,11 +194,12 @@ const status: StatusView = {
     portForwarding: { mode: 'auto', port: 51413, state: 'active' },
     problem: null,
   },
-  downloads: { items: [], speedBps: 0, reachable: { qbittorrent: true, sabnzbd: true } },
+  downloads: { items: [], more: 0, speedBps: 0, reachable: { qbittorrent: true, sabnzbd: true } },
   disk: { freeBytes: 1e12, totalBytes: 6e12 },
   recent: null,
   warnings: [{ code: 'serviceDown', services: ['radarr'] }],
   stuck: [],
+  stuckMore: 0,
 };
 
 function service(over: Partial<ConstructorParameters<typeof DiagnosticsService>[0]> = {}) {
