@@ -66,7 +66,9 @@ username is the exception: it stays as you choose it here.
 8. **What do you want?** Choose movies, shows and/or music, your languages and a quality. The
    default (**Balanced**) suits most people, see [Quality presets](quality-presets.md).
 9. **Connect everything.** Press **Connect everything**. EasyArr now sets up every app with your
-   answers and shows each step as it goes. This takes a minute or two.
+   answers and shows each step as it goes. This takes a minute or two. On a
+   slow server it can take 10 minutes right after the install. You can close the page: EasyArr goes on
+   by itself.
 
 When it's done, you see a short "what now" tour. Press **Go to my dashboard**.
 

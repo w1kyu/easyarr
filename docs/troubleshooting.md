@@ -24,8 +24,8 @@ out without the VPN.
 
 ### Connecting the apps (Finish step) didn't work
 
-1. Wait two minutes and press **Try again**. Right after an install or update, some apps need a moment
-   before they answer.
+1. Wait five minutes and press **Try again**. EasyArr already waits up to 10 minutes for apps that
+   are still starting. A very slow server can need longer after an install or update.
 2. If the same line keeps failing, press **Get help with AI** next to it.
 3. If you need to, press **Finish anyway**. You can repair the connections later in
    **Settings** → **Advanced** → **Repair connections**.
@@ -35,9 +35,9 @@ out without the VPN.
 ### "Not answering: …"
 
 An app isn't responding. Most of the time it's still starting (right after an update or a restart
-of your Umbrel, this can take a few minutes).
+of your Umbrel, this can take a few minutes, on a slow server 10 minutes).
 
-1. Wait five minutes.
+1. Wait 10 minutes.
 2. Still there? Restart EasyArr: on your Umbrel's home screen, right-click (or long-press) the
    EasyArr icon → **Restart**.
 3. Still there after a restart? Use **Get help with AI**.
