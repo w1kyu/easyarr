@@ -164,6 +164,16 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
     const send = (e: WiringEvent) => {
       if (!res.writableEnded) res.write(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`);
     };
+    // A browser that waits shows the steps of the run it waits for. Not its end: its own run follows.
+    let followed = opts.engine.events;
+    let sent = 0;
+    const follow = () => {
+      const { events } = opts.engine;
+      if (events !== followed) sent = 0;
+      followed = events;
+      for (const e of events.slice(sent)) if (e.type !== 'end') send(e);
+      sent = events.length;
+    };
     // Comments keep idle connections open while a step waits for a slow service.
     const keepAlive = setInterval(() => {
       if (!res.writableEnded) res.write(': keep-alive\n\n');
@@ -188,7 +198,7 @@ export async function wiringRoutes(app: FastifyInstance, opts: WiringRoutesOptio
             forget();
             done = await runUnlessTaken(mode, send);
           }
-        }
+        } else follow();
         if (!done) await sleep(500);
       }
     } catch (err) {

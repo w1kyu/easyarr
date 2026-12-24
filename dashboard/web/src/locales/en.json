@@ -371,7 +371,7 @@
   "wizard.library.title": "What do you want?",
   "wizard.library.intro": "Choose what you want to collect, your language and how much disk space to use. You can change all of this later.",
   "wizard.finish.title": "Connect everything",
-  "wizard.finish.intro": "EasyArr now connects all the apps with your answers. This takes a minute or two, on a slow server up to 10 minutes. You can watch every step.",
+  "wizard.finish.intro": "EasyArr connects all the apps with your answers. This takes a minute or two, on a slow server up to 10 minutes. You can watch every step.",
   "wizard.error.tooLong": "This is too long.",
   "wizard.error.usenetHostRequired": "Enter the server address from your provider.",
   "wizard.error.usenetHostInvalid": "Enter only the server name, like news.example.com — no https:// and no slashes.",

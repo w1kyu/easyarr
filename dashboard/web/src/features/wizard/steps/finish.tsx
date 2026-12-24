@@ -1,5 +1,5 @@
 import { getService, SERVICES, type WizardView } from '@easyarr/shared';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ApiError } from '~/lib/api';
+import { api, ApiError } from '~/lib/api';
 import { useSaveErrorText, useSaveStep, type StepFormProps } from '../wizard-api';
 
 type Phase = 'idle' | 'running' | 'ok' | 'failed';
@@ -62,20 +62,31 @@ export function FinishStep({ formId, view, onSaved }: StepFormProps) {
   const save = useSaveStep('finish');
   const errorText = useSaveErrorText();
   const run = useWiringRun();
+  const { start: startRun } = run;
   const current = usePhase();
   const [confirmAnyway, setConfirmAnyway] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  // A fresh visit always starts at the summary.
-  useEffect(() => {
-    setPhase('idle');
-    return () => setPhase('idle');
-  }, []);
-
-  const start = async () => {
+  const start = useCallback(async () => {
     setPhase('running');
-    const end = await run.start('run');
+    const end = await startRun('run');
     setPhase(end?.ok ? 'ok' : 'failed');
-  };
+  }, [startRun]);
+
+  // A fresh visit starts at the summary, or in the run that goes on (a reload, or another tab).
+  useEffect(() => {
+    let left = false;
+    setPhase('idle');
+    api.wiring().then(
+      ({ running }) => {
+        if (running && !left && phase === 'idle') void start();
+      },
+      () => undefined,
+    );
+    return () => {
+      left = true;
+      setPhase('idle');
+    };
+  }, [start]);
 
   const finish = (result: 'ok' | 'problems') =>
     save.mutate(

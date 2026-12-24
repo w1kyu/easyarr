@@ -50,6 +50,7 @@ function fakeServer(info: SystemInfo) {
     prowlarrCount: 0,
     /** Server-sent events the fake wiring run sends. */
     wiringEvents: [] as unknown[],
+    wiringRunning: false,
     secrets: { servers: [] as string[], indexers: [] as string[] },
   };
   const posts: { step: string; body: unknown }[] = [];
@@ -96,6 +97,9 @@ function fakeServer(info: SystemInfo) {
         prompt: '[Context]\nI use EasyArr.\n[Question]\nWhat I was trying to do: ____',
         truncated: false,
       });
+    }
+    if (url === '/api/wiring') {
+      return json({ running: db.wiringRunning, lastRun: null, ledger: [] });
     }
     if (url === '/api/wiring/run') {
       const sse = db.wiringEvents.map((e) => `event: x\ndata: ${JSON.stringify(e)}\n\n`).join('');
@@ -771,6 +775,19 @@ describe('setup wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: /Go to my dashboard/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(server.posts.at(-1)).toEqual({ step: 'finish', body: { result: 'ok' } });
+  });
+
+  it('Finish: a reload during a run shows its steps again, without a press', async () => {
+    finishedSteps();
+    server.db.wiringRunning = true;
+    server.db.wiringEvents = [
+      { type: 'start', mode: 'run', steps: [{ id: 'sonarr.connect', service: 'sonarr' }] },
+      { type: 'step', step: 'sonarr.connect', service: 'sonarr', state: 'failed' },
+      { type: 'end', ok: false, changes: 0 },
+    ];
+    renderAt('/setup/finish');
+    expect(await screen.findByTestId('wiring-step-sonarr.connect')).toBeTruthy();
+    expect(screen.queryByTestId('finish-summary')).toBeNull();
   });
 
   it('Finish with Music only: the tour names Lidarr, not the request page', async () => {

@@ -444,6 +444,8 @@ export class WiringEngine {
   private running = false;
   /** One run at a time, and none during a backup or restore (D-098). */
   readonly gate: ActivityGate;
+  /** Everything the newest run has said so far, for a browser that comes later. A new list per run. */
+  events: WiringEvent[] = [];
 
   constructor(private readonly opts: EngineOptions) {
     this.gate = opts.gate ?? new ActivityGate();
@@ -475,9 +477,14 @@ export class WiringEngine {
   private async runSteps(
     mode: WiringMode,
     plan: WiringPlan,
-    emit: (e: WiringEvent) => void,
+    tell: (e: WiringEvent) => void,
   ): Promise<{ ok: boolean; changes: number }> {
     this.running = true;
+    const events: WiringEvent[] = (this.events = []);
+    const emit = (e: WiringEvent) => {
+      events.push(e);
+      tell(e);
+    };
     const now = this.opts.now ?? (() => new Date());
     try {
       const steps = this.stepsFor(plan);

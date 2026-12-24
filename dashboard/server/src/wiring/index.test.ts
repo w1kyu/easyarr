@@ -169,6 +169,30 @@ describe('the end of a setup (D-135)', () => {
   }, 20_000);
 });
 
+describe('a browser that comes during a run', () => {
+  it('sees the steps of that run while it waits', async () => {
+    const { app, start, step, waiting } = await readyToFinish();
+    const url = await app.listen({ port: 0, host: '127.0.0.1' });
+    try {
+      const first = start();
+      await vi.waitFor(() => expect(waiting).toHaveLength(1));
+      const res = await fetch(`${url}/api/wiring/run`, { method: 'POST' });
+      const reader = res.body?.getReader();
+      let seen = '';
+      while (!seen.includes('"state":"running"')) {
+        seen += new TextDecoder().decode((await reader?.read())?.value);
+      }
+      expect(seen).toContain('"type":"start"');
+      expect(waiting).toHaveLength(1);
+      await step(1);
+      expect((await first).body).toContain('"type":"end"');
+      await step(2);
+    } finally {
+      await app.close();
+    }
+  }, 20_000);
+});
+
 describe('an answer that changes during a run (D-144)', () => {
   it('reaches the apps although the browsers that wait are closed, and only once', async () => {
     const { app, engine, start, step, answer, used, waiting, wizard } = await readyToFinish();
