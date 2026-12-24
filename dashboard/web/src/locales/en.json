@@ -582,7 +582,7 @@
   "dash.downloads.title": "Downloads",
   "dash.downloads.empty": "Nothing is downloading right now. New downloads show up here.",
   "dash.downloads.unreachable": "The download apps aren't answering right now. If the VPN is down, they wait until it's back.",
-  "dash.downloads.oneUnreachable": "{{service}} isn't answering right now, so its downloads can't be shown.",
+  "dash.downloads.oneUnreachable": "{{service}} isn't answering right now, so its downloads can't be shown. If the VPN is down, it waits until it's back.",
   "dash.downloads.more_one": "And {{count}} more. Your download app shows all of them.",
   "dash.downloads.more_other": "And {{count}} more. Your download app shows all of them.",
   "dash.downloads.eta": "about {{eta}} left",

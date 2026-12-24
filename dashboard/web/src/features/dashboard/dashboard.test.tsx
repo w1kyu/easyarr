@@ -136,7 +136,9 @@ it('says that the download app does not answer, also when only the unused one do
     },
     () => undefined,
   );
-  expect((await screen.findByTestId('downloads')).textContent).toContain("aren't answering");
+  expect((await screen.findByTestId('downloads')).textContent).toContain(
+    "qBittorrent isn't answering",
+  );
 });
 
 it('names the download app that does not answer instead of "Nothing downloading"', async () => {

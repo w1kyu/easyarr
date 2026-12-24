@@ -393,14 +393,11 @@ const DOWNLOAD_STATUS: Record<DownloadItem['state'], Status> = {
   error: 'error',
 };
 
-/** The unused download app answers too, but nothing ever downloads there. */
-const usedDownloaders = (view: StatusView) =>
-  (['qbittorrent', 'sabnzbd'] as const).filter(
-    (id) => view.services.find((s) => s.id === id)?.used !== false,
-  );
-/** Download apps that do not answer: what they download is not known. */
+/** Download apps in use that do not answer: what they download is not known. (Nothing downloads in an unused one.) */
 const silentDownloaders = (view: StatusView) =>
-  usedDownloaders(view).filter((id) => !view.downloads.reachable[id]);
+  (['qbittorrent', 'sabnzbd'] as const).filter(
+    (id) => view.services.find((s) => s.id === id)?.used !== false && !view.downloads.reachable[id],
+  );
 
 function Downloads({ view }: { view: StatusView }) {
   const { t } = useTranslation();
@@ -408,7 +405,7 @@ function Downloads({ view }: { view: StatusView }) {
   const silent = silentDownloaders(view);
   const [first, second] = silent;
   const oneSilent =
-    first && !second && usedDownloaders(view).length > 1
+    first && !second
       ? t('dash.downloads.oneUnreachable', { service: getService(first).name })
       : null;
   return (
