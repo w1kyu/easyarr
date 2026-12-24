@@ -45,6 +45,16 @@ const LQ_TRASH_IDS = {
 } as const;
 
 /**
+ * The guide's "[Optional] Language Profiles" group. Recyclarr adds it to Sonarr's profiles by
+ * default, and its "Language: Not Original" (-10000) refuses every dub, whatever the user chose.
+ * EasyArr ranks the languages itself (D-066, D-145). Radarr's group is not a default (yet).
+ */
+const LANGUAGE_GROUP_TRASH_ID = {
+  radarr: '13856622cf7a6c9925d3a83f8812d679',
+  sonarr: '74aff4168620ed49dcc67e92b2c2a5b4',
+} as const;
+
+/**
  * Whole-season packs (owner's item 9, D-067). Sonarr already searches season by season when a show
  * is added or requested (Seerr starts a SeriesSearch → SeasonSearch per season) and prefers a pack
  * over single episodes, but only when quality and score are equal (DownloadDecisionComparer:
@@ -155,6 +165,7 @@ export function recyclarrConfig(
           : {}),
       },
     ],
+    custom_format_groups: { skip: [LANGUAGE_GROUP_TRASH_ID[app]] },
     // An explicit score beats the guide's (Recyclarr sync-plan-phase.md "Score Resolution").
     custom_formats: [
       { trash_ids: [...LQ_TRASH_IDS[app]], assign_scores_to: [{ name, score: LQ_SCORE }] },

@@ -30,6 +30,7 @@ interface Instance {
     upgrade?: { allowed: boolean; until_quality: string };
   }[];
   quality_definition: { type: string; qualities: { name: string; min: number }[] };
+  custom_format_groups: { skip: string[] };
   custom_formats: { trash_ids: string[]; assign_scores_to: { name: string; score: number }[] }[];
 }
 
@@ -108,6 +109,12 @@ describe('recyclarrConfig', () => {
       '9c11cd3f07101cdba90a2d81cf0e56b4',
       'e2315f990da2e2cbfc9fa5b7a6fcfe48',
     ]);
+  });
+
+  it('leaves the guide group that refuses every dub out (EasyArr ranks the languages)', () => {
+    const { sonarr, radarr } = load('balanced');
+    expect(sonarr.custom_format_groups.skip).toEqual(['74aff4168620ed49dcc67e92b2c2a5b4']);
+    expect(radarr.custom_format_groups.skip).toEqual(['13856622cf7a6c9925d3a83f8812d679']);
   });
 
   it('balanced movies: Bluray and WEB 1080p rank equally, so the score decides', () => {

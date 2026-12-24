@@ -768,3 +768,7 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** The page says "You can close this page". But the answer of a closed second browser was saved and never used, and the first browser could finish the setup with it unused.
 **Alternatives:** Start a run after every saved answer during a run (runs with half of the answers).
 **Trade-off:** The note has no passwords or keys. One that changes during a run is used at the next run, without a message.
+
+### D-145 — The TRaSH group "[Optional] Language Profiles" is left out (2026-12-24)
+**Decision:** The Recyclarr config skips this custom-format group for Sonarr and Radarr (`custom_format_groups.skip`).
+**Why:** The guide made the group a default for Sonarr's WEB profiles (TRaSH-Guides `docs/json/sonarr/cf-groups/optional-language-profiles.json`, `default: true`). Recyclarr 8 then adds "Language: Not Original" with −10000, so Sonarr refused every dub, also when the user put that language first. Found with the real apps: a German-only release of an English show scored −4000 (minimum −20); after the repair 6000, the same as in Radarr. EasyArr ranks the languages itself (D-066). Radarr's group is not a default today, but the guide can change that at any time. Recyclarr sets the score of the left-over format to 0 (`reset_unmatched_scores`), so existing installs are repaired by the first start after the update. An ID that the guide no longer has is only a warning.
