@@ -44,6 +44,8 @@ export interface StatusServiceOptions extends ProbeDeps {
   secrets(): Promise<Secrets>;
   vpn(): Promise<VpnStatusView>;
   disk(): Promise<{ freeBytes: number; totalBytes: number } | null>;
+  /** Is the disk full or read-only (D-132)? */
+  diskTrouble?: () => Promise<'diskReadOnly' | 'diskFull' | null>;
   /** Last lines of Gluetun's log. */
   vpnLog(): Promise<string[]>;
   /** EasyArr's own recent log lines (already redacted when written). */
@@ -182,13 +184,14 @@ export class StatusService {
   }
 
   async view(): Promise<StatusView> {
-    const [state, secrets, probes, vpn, disk, qbit, sab, recent, latest, official, subs] =
+    const [state, secrets, probes, vpn, disk, trouble, qbit, sab, recent, latest, official, subs] =
       await Promise.all([
         this.opts.state(),
         this.opts.secrets(),
         this.probes.get(),
         this.opts.vpn(),
         this.opts.disk(),
+        this.opts.diskTrouble?.() ?? null,
         qbittorrentQueue(this.opts),
         sabnzbdQueue(this.opts),
         this.recent.get().catch(() => null),
@@ -210,6 +213,12 @@ export class StatusService {
     });
     const items: DownloadItem[] = [...(qbit ?? []), ...(sab ?? [])];
     const warnings = this.warnings(state, secrets, services, vpn, disk, latest, official);
+    // First: it is the cause of most other problems. "Almost full" says nothing new then.
+    if (trouble) {
+      warnings.unshift({ code: trouble });
+      const low = warnings.findIndex((w) => w.code === 'diskLow');
+      if (low > 0 && trouble === 'diskFull') warnings.splice(low, 1);
+    }
     // Must-have subtitles Bazarr hasn't found yet (D-066): it keeps looking, the user should know.
     if (subs && subs.count > 0) {
       warnings.push({

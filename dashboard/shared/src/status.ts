@@ -48,6 +48,8 @@ export interface RecentItem {
 export const STATUS_WARNING_CODES = [
   'vpnNotConfigured',
   'vpnDown',
+  'diskFull',
+  'diskReadOnly',
   'diskLow',
   'serviceDown',
   'officialJellyfin',

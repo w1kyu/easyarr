@@ -20,7 +20,7 @@ import {
   usedServices,
 } from './status/service.js';
 import { Mutex } from './state/mutex.js';
-import { collectSystemInfo, diskSpace } from './system/check.js';
+import { collectSystemInfo, diskSpace, diskTrouble } from './system/check.js';
 import { VPN_LOG_MAX_BYTES, VpnFiles } from './vpn/files.js';
 import { GluetunClient } from './vpn/gluetun.js';
 import { proxyRoutes } from './proxy/routes.js';
@@ -347,6 +347,11 @@ export async function buildApp({
     secrets: async () => (await secretsStore(config.stateDir).load()).value,
     vpn: () => svc.vpn.status(),
     disk: () => diskSpace(config.dataDir),
+    diskTrouble: () =>
+      diskTrouble(
+        [config.stateDir, ...(config.backupsDir ? [config.backupsDir] : [])],
+        config.dataDir,
+      ),
     vpnLog: () => vpnFiles.readLogTail(VPN_LOG_MAX_BYTES),
     ...(logBuffer ? { ownLog: () => logBuffer.lines() } : {}),
     indexerHealth: () => svc.indexers?.last() ?? null,

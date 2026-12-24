@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { GpuKind, SystemInfo } from '@easyarr/shared';
+import { diskProblem } from '../fs-util.js';
 
 export interface CollectOptions {
   /** EasyArr's media folder (the /data mount); free space is measured here. */
@@ -52,6 +53,28 @@ export async function diskSpace(
   } catch {
     return null;
   }
+}
+
+/** With less than this, saves fail or are about to. */
+const FULL_BELOW_BYTES = 10_000_000;
+
+/**
+ * Can EasyArr save its files at all (D-132)? Asks only, writes nothing. `mediaDir` is mounted
+ * read-only in the dashboard on purpose, so it only counts for the free space.
+ */
+export async function diskTrouble(
+  writableDirs: readonly string[],
+  mediaDir: string,
+): Promise<'diskReadOnly' | 'diskFull' | null> {
+  for (const dir of writableDirs) {
+    const err = await fs.access(dir, fs.constants.W_OK).catch((e: unknown) => e);
+    if (diskProblem(err) === 'disk_read_only') return 'diskReadOnly';
+  }
+  for (const dir of [...writableDirs, mediaDir]) {
+    const space = await diskSpace(dir);
+    if (space && space.totalBytes > 0 && space.freeBytes < FULL_BELOW_BYTES) return 'diskFull';
+  }
+  return null;
 }
 
 /** Raw facts for wizard step 2. Verdicts are computed by `evaluateSystem` in @easyarr/shared. */

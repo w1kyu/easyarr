@@ -1,14 +1,16 @@
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { collectSystemInfo, detectGpu, diskSpace } from './check.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readOnlyDisk } from '../testing/disk.js';
+import { collectSystemInfo, detectGpu, diskSpace, diskTrouble } from './check.js';
 
 let dev: string;
 beforeEach(async () => {
   dev = await fs.mkdtemp(path.join(os.tmpdir(), 'easyarr-dev-'));
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(dev, { recursive: true, force: true });
 });
 
@@ -62,5 +64,30 @@ describe('diskSpace / collectSystemInfo', () => {
     expect(info.totalMemoryBytes).toBe(os.totalmem());
     expect(info.disk).not.toBeNull();
     expect(info.gpu.kind).toBe('none');
+  });
+});
+
+describe('diskTrouble (D-132)', () => {
+  const free = (blocks: number) =>
+    vi
+      .spyOn(fs, 'statfs')
+      .mockResolvedValue({ bavail: blocks, blocks: 1_000_000, bsize: 4096 } as never);
+
+  it('knows a full disk and a read-only one, and writes nothing to find out', async () => {
+    free(500_000);
+    expect(await diskTrouble([dev], dev)).toBeNull();
+    free(0);
+    expect(await diskTrouble([dev], dev)).toBe('diskFull');
+    readOnlyDisk(dev);
+    expect(await diskTrouble([dev], dev)).toBe('diskReadOnly');
+    expect(await fs.readdir(dev)).toEqual([]);
+  });
+
+  it('the media folder is read-only in the dashboard on purpose', async () => {
+    free(500_000);
+    const media = path.join(dev, 'media');
+    await fs.mkdir(media);
+    readOnlyDisk(media);
+    expect(await diskTrouble([dev], media)).toBeNull();
   });
 });

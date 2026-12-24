@@ -13,6 +13,8 @@ const ACTION: Record<
 > = {
   vpnNotConfigured: { to: '/settings/vpn', label: 'dash.warning.action.vpn' },
   vpnDown: { to: '/settings/vpn', label: 'dash.warning.action.vpn' },
+  diskFull: null,
+  diskReadOnly: null,
   diskLow: null,
   serviceDown: { to: '/settings/advanced', label: 'dash.warning.action.repair' },
   officialJellyfin: { to: '/help/two-jellyfins', label: 'dash.warning.action.learn' },
@@ -30,6 +32,8 @@ const AI_HELP = new Set<StatusWarning['code']>([
   'serviceDown',
   'wiringProblems',
   'indexersDown',
+  'diskFull',
+  'diskReadOnly',
   'diskLow',
 ]);
 

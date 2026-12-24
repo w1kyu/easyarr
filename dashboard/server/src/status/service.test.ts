@@ -185,6 +185,19 @@ describe('StatusService', () => {
     ]);
   });
 
+  it('says first that the disk is full or read-only (D-132)', async () => {
+    const disk = async () => ({ freeBytes: 0, totalBytes: 1000 });
+    const vpn = async () => ({ ...connected, connection: 'error' as const });
+    const full = setup({ disk, vpn, diskTrouble: async () => 'diskFull' as const });
+    // Not "almost full" next to it.
+    expect((await full.svc.view()).warnings).toEqual([{ code: 'diskFull' }, { code: 'vpnDown' }]);
+    const readOnly = setup({ disk, diskTrouble: async () => 'diskReadOnly' as const });
+    expect((await readOnly.svc.view()).warnings).toEqual([
+      { code: 'diskReadOnly' },
+      { code: 'diskLow', freePercent: 0 },
+    ]);
+  });
+
   it('says for a week that the settings came from a backup (D-120)', async () => {
     const backup = '2026-11-02T04:00:00.000Z';
     const recovered = { at: new Date(1_000_000).toISOString(), backup };
