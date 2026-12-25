@@ -19,7 +19,8 @@ const shots = !!process.env['DOCS_SHOTS'];
 export default defineConfig({
   testDir: '.',
   fullyParallel: false,
-  workers: 1,
+  // Each project has a dashboard of its own, so they run at the same time. The stack has only one.
+  workers: external ? 1 : 1 + FLOWS.length,
   // No retries: tests build on each other and the server keeps its state, so a retry can't pass.
   retries: 0,
   forbidOnly: !!process.env['CI'],
