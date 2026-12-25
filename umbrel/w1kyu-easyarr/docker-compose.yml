@@ -16,7 +16,7 @@ services:
 
   # One-shot (SPEC §7.4): /data tree, API keys, minimal service configs. Idempotent (D-031).
   init:
-    image: ghcr.io/w1kyu/easyarr:sha-00902fd@sha256:a677ad78abb557355b56315574dce53fd9f84c0a9aa26632f51fe1f7a16e3c58
+    image: ghcr.io/w1kyu/easyarr:sha-9e0c97a@sha256:27fcce0c461f80f02cd632dce73c5897eaffe6493f70c4183cdae6617d6d2e1b
     user: '0:0'
     command: ['init']
     restart: on-failure
@@ -30,7 +30,7 @@ services:
 
   # Dashboard + setup wizard.
   dashboard:
-    image: ghcr.io/w1kyu/easyarr:sha-00902fd@sha256:a677ad78abb557355b56315574dce53fd9f84c0a9aa26632f51fe1f7a16e3c58
+    image: ghcr.io/w1kyu/easyarr:sha-9e0c97a@sha256:27fcce0c461f80f02cd632dce73c5897eaffe6493f70c4183cdae6617d6d2e1b
     restart: on-failure
     depends_on:
       init:
@@ -59,7 +59,7 @@ services:
 
   # Owns the network namespace for every download/search service (SPEC §5).
   vpn:
-    image: ghcr.io/w1kyu/easyarr-vpn:sha-00902fd@sha256:2fb678e749d2e97d5b576a616d10e42eefd579a67e48a62b1549420716788e9b
+    image: ghcr.io/w1kyu/easyarr-vpn:sha-9e0c97a@sha256:5ded4f099228d3894bcf6d3df86ceaf12000b4dc707f82a474e4ecfa5bce7941
     restart: on-failure
     # The apps that share this network also get this hostname. Without it, they get the random
     # container ID, and Bazarr can't start or save its settings when that ID looks like a number

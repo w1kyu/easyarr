@@ -27,6 +27,9 @@ images + set `0.1.0` (remove preview banner) → wait for `Umbrel app` → tag `
 2026-12-12: **v0.1.0 released** (release commit d523f18, pins sha-00902fd, store synced by hand
 58bf615, `Release` workflow green, not a pre-release). Owner still: `STORE_PUSH_TOKEN`, Renovate app,
 update their Umbrel to 0.1.0 and run the release checklist on it.
+2026-12-25: **v0.2.0 release** (pins sha-9e0c97a): all branches below that say "not pushed" are in it (D-131 – D-157).
+Leak, wiring, backup and update tests passed on real services before the push. Owner still:
+`STORE_PUSH_TOKEN`, Renovate app, update their Umbrel to 0.2.0 and run the release checklist on it.
 
 ## Phase status
 | Phase | Title | Status | Notes |

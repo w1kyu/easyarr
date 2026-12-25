@@ -5,7 +5,7 @@ storage:
 category: media
 name: EasyArr
 icon: https://raw.githubusercontent.com/w1kyu/easyarr/main/assets/icon.svg
-version: '0.1.0'
+version: '0.2.0'
 tagline: Your own Netflix-style media setup, wired up for you
 description: >-
   EasyArr sets up a complete media automation stack on your Umbrel and connects everything for
@@ -24,10 +24,35 @@ description: >-
 
   Jellyfin opens on port 39096 and the request page on port 39055 of your Umbrel.
 releaseNotes: >-
-  First full release (0.1.0). Tightened VPN firewall updates, custom OpenVPN file cleaning,
-  backup validation, and secret redaction across logs and diagnostics. Also fixed setup error
-  messages, Cleanuparr search setup when adding movies or TV shows later, and in-app VPN guide
-  links.
+  Easier to run, and much harder to break. New: change your EasyArr password in Settings → Account,
+  see, add and remove search sites in Settings → Search sites, read the logs of Bazarr, Jellyseerr and
+  Cleanuparr, and set your time zone in Umbrel's app settings.
+
+
+  Your answers now reach every app. When you change languages, quality, a library or a Usenet server
+  later, Sonarr, Radarr, Lidarr, Bazarr, Jellyfin and Jellyseerr follow. Dubbed versions are no longer
+  refused in Sonarr. EasyArr searches again for all missing items and sends a failed request again.
+  If the setup is interrupted, EasyArr finishes it by itself, also on a slow server.
+
+
+  Home tells you more: when a VPN test saw your home address, when the disk is full, and when an app
+  is missing from a backup. EasyArr repairs settings files that a power cut damaged. Backups and
+  restores are more reliable. The pages work better on phones, with the keyboard and with screen
+  readers. Support files hide more private details.
+
+
+  When a VPN test sees your home address, downloads and searches now stop until a test passes.
+
+
+  The request page is now always set up by EasyArr. EasyArr checks that the request page uses your
+  own Jellyfin. If it can't confirm this for an older setup, it leaves the page alone and tells you
+  what to do.
+
+
+  Good to know: after the update, EasyArr starts all apps again and applies your answers. This takes
+  a few minutes. If you changed scores in the "EasyArr (…)" quality profiles by hand, they go
+  back to EasyArr's values. Profiles you made yourself stay. We recommend a backup before you update
+  (Settings → Backups → Download backup).
 
 developer: w1kyu
 website: https://github.com/w1kyu/easyarr
