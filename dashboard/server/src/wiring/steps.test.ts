@@ -322,13 +322,18 @@ describe('wiring steps', () => {
     expect(world.keys['jellyseerr']).toBe('seerr-key');
   });
 
-  it.each(['music', 'movies'] as const)(
-    "never sends the password to somebody else's media server through Seerr (D-155): %s",
-    async (library) => {
+  it.each([
+    ['music', false],
+    ['movies', false],
+    ['music', true],
+    ['movies', true],
+  ] as const)(
+    "never sends the password to somebody else's media server through Seerr (D-155): %s, passes codes on: %s",
+    async (library, relays) => {
       const world = new World();
       const { run } = setup(world);
       const libraries = { movies: library === 'movies', tv: false, music: library === 'music' };
-      Object.assign(world.seerr, { type: 2, initialized: true, foreign: true });
+      Object.assign(world.seerr, { type: 2, initialized: true, foreign: true, relays });
       world.seerr.jellyfin['ip'] = '192.168.1.9';
       for (const mode of ['run', 'repair'] as const)
         expect((await run(mode, { ...everything, libraries })).failed).toMatchObject([
@@ -342,6 +347,28 @@ describe('wiring steps', () => {
       expect(world.calls).not.toContain('POST jellyseerr/api/v1/auth/jellyfin');
     },
   );
+
+  it('does not trust a Seerr that was reset and then linked by somebody else (D-155)', async () => {
+    const { world, run } = setup();
+    await run();
+    Object.assign(world.seerr, { install: 'install-2', apiKey: 'new-key' });
+    Object.assign(world.seerr, { foreign: true, relays: true });
+    expect((await run()).failed).toMatchObject([
+      { step: 'jellyseerr.setup', error: { details: ['jellyseerr_other_server'] } },
+    ]);
+    expect(world.seerr.passwords).toEqual([]);
+  });
+
+  it('an install from before the record gets it while its key works (D-155)', async () => {
+    const { world, run } = setup();
+    await run();
+    delete world.keys['jellyseerr-install'];
+    expect((await run()).failed).toEqual([]);
+    expect(world.keys['jellyseerr-install']).toBe('install-1');
+    world.seerr.apiKey = 'made-again';
+    expect((await run()).failed).toEqual([]);
+    expect(world.keys['jellyseerr']).toBe('made-again');
+  });
 
   it('does not sign in to a Seerr it cannot check, and says why (D-155)', async () => {
     const { world, run } = setup();

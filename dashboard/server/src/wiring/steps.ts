@@ -34,7 +34,9 @@ import { SabnzbdApi } from './services/sabnzbd.js';
 import {
   JELLYFIN,
   MEDIA_SERVER_NOT_CONFIGURED,
+  linkedToOwn,
   requireOwnJellyfin,
+  SEERR_INSTALL,
   SeerrClient,
 } from './services/seerr.js';
 import { usenetIndexerPreset, usenetProviderPreset } from '@easyarr/shared';
@@ -1087,13 +1089,23 @@ export function buildSteps(deps: StepDeps): {
 
   const seerrKey = async (ctx: StepContext): Promise<string> => {
     const s = seerr();
-    const stored = (await deps.keys())['jellyseerr'];
+    const keys = await deps.keys();
+    const stored = keys['jellyseerr'];
     const pub = await s.publicSettings();
-    if (stored && pub.mediaServerType !== MEDIA_SERVER_NOT_CONFIGURED && (await s.keyWorks(stored)))
+    const remember = () => deps.saveKey(SEERR_INSTALL, pub.vapidPublic ?? '');
+    if (
+      stored &&
+      pub.mediaServerType !== MEDIA_SERVER_NOT_CONFIGURED &&
+      (await s.keyWorks(stored))
+    ) {
+      // Installs from before D-155's record, and restored ones.
+      if (keys[SEERR_INSTALL] !== pub.vapidPublic && (await linkedToOwn(s, stored)))
+        await remember();
       return stored;
+    }
     const { username, password } = await deps.account();
     const firstRun = pub.mediaServerType === MEDIA_SERVER_NOT_CONFIGURED;
-    if (!firstRun) await requireOwnJellyfin(s, jellyfin());
+    if (!firstRun) await requireOwnJellyfin(s, jellyfin(), keys);
     // 403 when Seerr was set up already: EasyArr's account is not an administrator there.
     const explain = (err: unknown) =>
       !firstRun && err instanceof ServiceError && err.status === 403
@@ -1115,7 +1127,10 @@ export function buildSteps(deps: StepDeps): {
     } catch (err) {
       throw explain(err);
     }
-    if (firstRun) ctx.changed();
+    if (firstRun) {
+      await remember();
+      ctx.changed();
+    }
     // Seen in CI right after Seerr's very first sign-in (fresh Seerr after a restore): Seerr
     // refused the new admin's session, sometimes also the session of a sign-in 2 s later. Probably
     // the session that was not saved yet (D-128, fixed). Up to 4 more sign-ins, ~37 s in total.

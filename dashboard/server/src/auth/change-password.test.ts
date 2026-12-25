@@ -42,14 +42,14 @@ beforeEach(async () => {
     sessions: ['tv', 'phone'],
   });
   Object.assign(world.seerr, { type: 2, initialized: true });
-  world.seerr.jellyfin = { ip: 'jellyfin', port: 8096, apiKey: 'jf-key-2' };
+  world.seerr.jellyfin = { ip: 'w1kyu-easyarr_jellyfin_1', port: 8096, apiKey: 'jf-key-2' };
   await stateStore(dir).save({
     ...defaultState(),
     account: { username: 'owner', passwordHash: await hashPassword(OLD), updatedAt: 'x' },
   });
   await secretsStore(dir).save({
     ...defaultSecrets(),
-    apiKeys: { jellyfin: 'jf-key-1' },
+    apiKeys: { jellyfin: 'jf-key-1', jellyseerr: 'seerr-key' },
     account: { password: OLD },
   });
 });
@@ -192,8 +192,14 @@ describe('change the account password (#1)', () => {
   });
 
   it.each([
-    ["Seerr uses somebody else's Jellyfin", () => (world.seerr.foreign = true)],
-    ['Quick Connect is off, so EasyArr cannot check', () => (world.jf.quickConnect = false)],
+    [
+      "Seerr uses somebody else's Jellyfin",
+      () => {
+        Object.assign(world.seerr, { foreign: true, relays: true });
+        world.seerr.jellyfin['ip'] = '192.168.1.9';
+      },
+    ],
+    ['EasyArr has no working key and did not link it', () => (world.seerr.apiKey = 'other')],
   ])('no test sign-in on the request page when %s (D-155)', async (_, change) => {
     change();
     expect(await start().change(form)).toEqual({ ...allDone, jellyseerr: 'skipped' });

@@ -580,6 +580,10 @@ export class World {
     log: [] as Json[],
     /** Linked to somebody else's Jellyfin: `passwords` = what that server got to see. */
     foreign: false,
+    /** That server passes Quick Connect codes on to EasyArr's Jellyfin. */
+    relays: false,
+    /** `vapidPublic`: one per install. */
+    install: 'install-1',
     passwords: [] as unknown[],
     /** How many sessions Seerr refuses after the first sign-in (seen after a restore, CI). */
     refuseSessions: 0,
@@ -1037,11 +1041,22 @@ export class World {
   jellyseerr: Handler = (m, path, q, body, h) => {
     const b = body as Json;
     if (path === '/api/v1/settings/public')
-      return [200, { initialized: this.seerr.initialized, mediaServerType: this.seerr.type }];
+      return [
+        200,
+        {
+          initialized: this.seerr.initialized,
+          mediaServerType: this.seerr.type,
+          vapidPublic: this.seerr.install,
+        },
+      ];
     if (path === '/api/v1/auth/jellyfin/quickconnect/initiate' && m === 'POST') {
       if (this.seerr.type !== 2)
         return [403, { message: 'Quick Connect is only supported by Jellyfin.' }];
-      if (this.seerr.foreign) return [200, { code: '654321', secret: 'foreign-secret' }];
+      if (this.seerr.foreign)
+        return [
+          200,
+          { code: '654321', secret: this.seerr.relays ? 'own-secret' : 'foreign-secret' },
+        ];
       return this.jf.quickConnect && this.seerr.jellyfin['ip'] !== ''
         ? [200, { code: '123456', secret: 'own-secret' }]
         : [500, { message: 'Failed to initiate quick connect.' }];

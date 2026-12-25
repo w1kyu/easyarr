@@ -1,3 +1,4 @@
+import { containerName } from '@easyarr/shared';
 import { z } from 'zod';
 import { HttpClient, ServiceError } from '../http.js';
 import type { JellyfinClient } from './jellyfin.js';
@@ -13,6 +14,8 @@ export const JELLYFIN = 2;
 const publicSettingsSchema = z.object({
   initialized: z.boolean(),
   mediaServerType: z.number(),
+  /** Made once per install of Seerr; a reset makes a new one. */
+  vapidPublic: z.string().optional(),
 });
 
 const librarySchema = z.object({
@@ -110,7 +113,12 @@ export class SeerrClient {
         serverType: JELLYFIN,
       });
     }
-    const res = await this.http.raw('/api/v1/auth/jellyfin', { method: 'POST', body });
+    // Long: EasyArr can't tell later whether a first sign-in without an answer was its own (D-155).
+    const res = await this.http.raw('/api/v1/auth/jellyfin', {
+      method: 'POST',
+      body,
+      timeoutMs: 60_000,
+    });
     if (!res.ok) {
       const text = await this.http.network('POST /api/v1/auth/jellyfin', () => res.text());
       let message = text.slice(0, 200);
@@ -273,15 +281,31 @@ export class SeerrClient {
   }
 }
 
+/** In EasyArr's stored keys: the Seerr install that EasyArr itself linked to its Jellyfin. */
+export const SEERR_INSTALL = 'jellyseerr-install';
+
+/** Whether the settings of Seerr name EasyArr's Jellyfin (needs a working API key). */
+export const linkedToOwn = async (seerr: SeerrClient, apiKey: string) =>
+  (await seerr.jellyfinSettings(apiKey)).ip === containerName('jellyfin');
+
 /**
  * Call this before a sign-in to a Seerr that is set up already. Seerr passes the password on to the
- * media server it is linked to, and that can be somebody else's. Only the Jellyfin that made a
- * Quick Connect code knows it, so this check needs no password and no session (D-155).
+ * media server it is linked to, and that can be somebody else's (D-155). Two checks without the
+ * password: EasyArr's own records say who linked this Seerr, and only the Jellyfin that made a
+ * Quick Connect code knows it. The second alone is not enough: a server can pass codes on.
  */
 export async function requireOwnJellyfin(
   seerr: SeerrClient,
   jellyfin: JellyfinClient,
+  keys: Record<string, string>,
 ): Promise<void> {
+  const key = keys['jellyseerr'];
+  if (key && (await seerr.keyWorks(key))) {
+    if (await linkedToOwn(seerr, key)) return;
+    throw otherServer();
+  }
+  const install = (await seerr.publicSettings()).vapidPublic;
+  if (!install || install !== keys[SEERR_INSTALL]) throw otherServer();
   try {
     if (await jellyfin.knowsQuickConnect(await seerr.quickConnectSecret())) return;
   } catch (err) {
@@ -298,11 +322,14 @@ export async function requireOwnJellyfin(
         ['jellyseerr_quick_connect_off'],
       );
   }
-  throw new ServiceError(
+  throw otherServer();
+}
+
+const otherServer = () =>
+  new ServiceError(
     'jellyseerr',
     'rejected',
-    "Jellyseerr was set up with a media server that isn't EasyArr's Jellyfin",
+    "Jellyseerr was not set up by EasyArr, or uses a media server that isn't EasyArr's Jellyfin",
     undefined,
     ['jellyseerr_other_server'],
   );
-}

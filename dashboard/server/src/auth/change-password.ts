@@ -174,7 +174,7 @@ export class AccountPassword {
     // Seerr stores no password, only the Jellyfin token of the last sign-in, which the change ended.
     const seerr = new SeerrClient(url('jellyseerr'), this.opts.fetch);
     try {
-      await requireOwnJellyfin(seerr, jellyfin);
+      await requireOwnJellyfin(seerr, jellyfin, secrets.apiKeys);
       await seerr.loginWithJellyfin(username, password, null);
     } catch (err) {
       log?.warn({ code: errorCode(err) }, 'password change: Seerr sign-in failed');

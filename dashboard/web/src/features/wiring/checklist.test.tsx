@@ -56,7 +56,11 @@ it("Cleanuparr's lost password: says what helps, and that is not a restart (D-13
 
 it.each([
   ['jellyseerr_other_admin', 'auth', /Somebody else set up the request page.*tick Admin/],
-  ['jellyseerr_other_server', 'rejected', /another media server.*didn't send your password/],
+  [
+    'jellyseerr_other_server',
+    'rejected',
+    /not set up by EasyArr.*another media server.*didn't send your password/,
+  ],
   ['jellyseerr_quick_connect_off', 'rejected', /tick "Enable Quick Connect on this server"/],
 ] as const)(
   'a request page that is set up already: %s says what helps (D-155)',
