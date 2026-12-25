@@ -165,6 +165,10 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-25 — Faster CI (Claude Code)
+- Branch `faster-ci` (D-158): e2e projects at the same time, no cancelled runs on main, time limits, headless Chromium only.
+- Nothing in the apps changed. No owner test.
+
 ### 2026-12-24 — The pages as an owner sees them (Claude Code on oni)
 - Branch `page-look` (on top of `ea-rel-base`), not pushed (D-157). Every wizard step, Home, Settings, backups, help
   and dialog with the fake apps: 360, 390, 768 and 1440 px, 200 % text, two tabs, reloads, server stopped, signed out.

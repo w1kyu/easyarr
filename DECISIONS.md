@@ -838,3 +838,9 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** With such a VPN, "Skip for now" left qBittorrent downloading under the home address (D-147). The file is outside every app, so no app and no click in qBittorrent can start the traffic again. EasyArr does not touch the torrents: one that was paused by hand stays paused. Gluetun looks up its address only when it connects, and home addresses change. So while downloads are stopped, a test of a connection older than 10 minutes connects again first; otherwise a test could pass with an old address.
 **Alternatives:** Pause everything in qBittorrent and SABnzbd through their APIs (a click or a new torrent from Sonarr starts it again, and the person's own pauses get mixed up). Keep Gluetun off (then no test can ever pass).
 **Trade-off:** Searches stop too, because all apps behind the VPN share its network, as when the VPN is down. The rule tells the apps from Gluetun by the user: every app behind the VPN must run as a user other than root (checked for all 11). It needs the kernel module `xt_owner`. Names that the apps look up still go to Gluetun's DNS, through the VPN. qBittorrent can still count data for some seconds that it had already received.
+
+### D-158 — CI never cancels a run on main, and the browser tests run at the same time (2026-12-25)
+**Decision:** `ci.yml` and `umbrel-app.yml` cancel an old run only on a pull request. Each commit on main keeps its own run. The four e2e projects run at the same time, because each has its own dashboard. Every job in these two workflows has a time limit.
+**Why:** The release workflow needs a green run for the exact commit. A quick second push to main cancelled that run.
+**Alternatives:** Start the cancelled run again by hand before a release.
+**Trade-off:** Several quick pushes to main use more runners at once. They are free for a public repository.
