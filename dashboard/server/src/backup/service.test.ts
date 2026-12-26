@@ -438,6 +438,57 @@ describe('creating backups', () => {
     ]);
   });
 
+  describe('the newest complete backup (D-159)', () => {
+    /** One automatic backup a day from 9 Nov, `keep` = 2. true = complete, false = without Sonarr's. */
+    async function nightly(days: boolean[], before?: (day: number) => void) {
+      const a = path.join(root, 'a');
+      await finishedInstall(a);
+      let now = new Date('2026-11-08T04:00:00Z');
+      const { svc, native } = service(a, { now: () => now });
+      const settings = { enabled: true, hour: 4, minute: 0, keep: 2, timeZone: 'UTC' };
+      await svc.saveSettings(settings);
+      for (const [i, complete] of days.entries()) {
+        now = new Date(Date.UTC(2026, 10, 9 + i, 4));
+        if (complete) native.failCreate.clear();
+        else native.failCreate.add('sonarr');
+        before?.(9 + i);
+        await svc.runAutomatic();
+        const name = `easyarr-backup-${now.toISOString().slice(0, 10)}-0400.easyarr`;
+        await fs.utimes(path.join(a, 'backups', name), now, now);
+      }
+      const left = async () => (await svc.files()).map((f) => Number(f.name.slice(23, 25)));
+      return { svc, settings, left };
+    }
+
+    it('stays, next to the newest N, however many incomplete ones follow', async () => {
+      const { svc, settings, left } = await nightly([true, true, false, false, false, false]);
+      expect(await left()).toEqual([14, 13, 10]);
+      // A smaller N in the settings cleans up by the same rule.
+      await svc.saveSettings({ ...settings, keep: 1 });
+      expect(await left()).toEqual([14, 10]);
+      // By hand it can go.
+      await svc.deleteFile('easyarr-backup-2026-11-10-0400.easyarr');
+      expect(await left()).toEqual([14]);
+    });
+
+    it('goes like any other when a newer complete one exists', async () => {
+      const { left } = await nightly([true, false, false, true]);
+      expect(await left()).toEqual([12, 11]);
+    });
+
+    it('is not deleted while it cannot be read', async () => {
+      const { left } = await nightly([true, false, false, false], (day) => {
+        if (day !== 12) return;
+        const open = fs.open.bind(fs);
+        vi.spyOn(fs, 'open').mockImplementation(async (file, ...rest) => {
+          if (String(file).endsWith('2026-11-09-0400.easyarr')) throw new Error('EIO: i/o error');
+          return open(file, ...rest);
+        });
+      });
+      expect(await left()).toEqual([12, 11, 9]);
+    });
+  });
+
   it.each([
     // Berlin skips 02:00–03:00 on 28 March 2027 and has it twice on 31 October 2027.
     ['summer time begins', '2027-03-27T12:00:00Z', 3, ['27-1300', '28-0300', '29-0230']],

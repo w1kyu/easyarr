@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Automatic backups (SPEC §11): daily at 04:00 in the user's time zone, keep the last 7. */
+/** Automatic backups (SPEC §11): daily at 04:00 in the user's time zone, keep the last 7 and the newest complete one (D-159). */
 export const BACKUP_DEFAULTS = { enabled: true, hour: 4, minute: 0, keep: 7 } as const;
 
 export const backupSettingsSchema = z.object({

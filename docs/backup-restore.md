@@ -50,6 +50,10 @@ at any time of the day. The first automatic backup
 comes on the day after you install EasyArr or restore a backup onto a new install. Automatic
 backups from an earlier install of EasyArr stay in the folder until you delete them.
 
+EasyArr always keeps the newest [complete](#this-backup-is-not-complete) automatic backup. If none of
+the newest 7 is complete, the last complete one stays as an extra file until there is a newer complete one.
+You can still delete it yourself.
+
 If a power cut damages EasyArr's own settings file, EasyArr goes back to the newest automatic backup
 by itself at the next start and tells you on the home screen.
 
