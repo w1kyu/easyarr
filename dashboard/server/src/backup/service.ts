@@ -137,7 +137,8 @@ const errorView = (err: unknown) => ({
 /**
  * Backup & restore (SPEC §11, D-015, D-069 – D-071).
  * - Create: EasyArr's state + secrets (state replay, always works) + the services' own backups.
- * - Automatic: once a day at the chosen local time, keep the newest N, in EasyArr/backups.
+ * - Automatic: once a day at the chosen local time, keep the newest N and always the newest complete
+ *   one (D-159), in EasyArr/backups.
  * - Restore: state → native backups → VPN → connection keys → wiring check, streamed as events.
  */
 export class BackupService {
@@ -262,6 +263,7 @@ export class BackupService {
    * Keeps the newest `keep` automatic backups of this install. Files the user put there by other
    * names stay, and so do automatic backups older than this install: after an uninstall the
    * backups folder in Home survives, and those files are the only copy of the old setup (D-089).
+   * The newest complete one (nothing skipped) stays too, on top of `keep` if it is older (D-159).
    * `made`: just written, so it stays, even when a wrong clock dated an older file later.
    */
   private async prune(made?: string): Promise<void> {
@@ -270,8 +272,16 @@ export class BackupService {
     const auto = (await this.files()).filter(
       (f) => AUTO_NAME.test(f.name) && f.createdAt >= state.createdAt && f.name !== made,
     );
-    for (const f of auto.slice(made ? keep - 1 : keep)) {
-      await fs.unlink(path.join(this.opts.backupsDir, f.name)).catch(() => undefined);
+    const names = [...(made ? [made] : []), ...auto.map((f) => f.name)];
+    let completeKept = false;
+    for (const [i, name] of names.entries()) {
+      if (!completeKept) {
+        // A file that can't be read right now stays: it may be the last complete one.
+        const manifest = await this.peek(name).catch(() => undefined);
+        completeKept = manifest?.skipped.length === 0;
+        if (completeKept || manifest === undefined) continue;
+      }
+      if (i >= keep) await fs.unlink(this.filePath(name)).catch(() => undefined);
     }
   }
 

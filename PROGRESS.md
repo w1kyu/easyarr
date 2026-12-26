@@ -165,6 +165,12 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-26 — The last complete backup stays (Claude Code)
+- Branch `fix/keep-last-complete-backup` (D-159). Changes the "Known, not fixed" note of 2026-12-24.
+- Fixed: "keep the newest N" also counted incomplete backups, so N incomplete ones in a row deleted the last
+  complete one. Now the newest complete automatic backup always stays, as an extra file if it is older than those N.
+- Not checked: umbrelOS. No owner test needed. Next: it goes out with the next release.
+
 ### 2026-12-25 — Faster CI (Claude Code)
 - Branch `faster-ci` (D-158): e2e projects at the same time, no cancelled runs on main, time limits, headless Chromium only.
 - Nothing in the apps changed. No owner test.

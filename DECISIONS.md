@@ -844,3 +844,9 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** The release workflow needs a green run for the exact commit. A quick second push to main cancelled that run.
 **Alternatives:** Start the cancelled run again by hand before a release.
 **Trade-off:** Several quick pushes to main use more runners at once. They are free for a public repository.
+
+### D-159 — The newest complete automatic backup always stays (2026-12-26)
+**Decision:** Changes the rotation of D-089. The newest N automatic backups of this install stay as before. If none of them is complete, the newest complete one stays too, as an extra file, so there are at most N + 1, not counting files that cannot be read. It goes as soon as a newer complete one exists and it is no longer among the newest N. Complete means that `skipped` in the file's manifest is empty, as in D-133. Every backup since format 1 has this field, so older files need no special rule. A file without a readable manifest counts as not complete. If reading a file fails (disk error), the rotation leaves it alone. Deleting by hand is not limited.
+**Why:** The owner wants the last complete backup to stay. An app that fails every night (for example Jellyfin with too little free space) pushed it out after N days, and then no backup had that app's history.
+**Alternatives:** Count the complete one as one of the N (then it pushes out a newer backup, which holds newer answers and the other apps' history). Do not count incomplete ones at all (then they pile up without a limit).
+**Trade-off:** One more file on the disk while the newest backups are incomplete.
