@@ -1833,6 +1833,8 @@ time, the backup comes at the first chance: later the same day, or after two day
 at any time of the day. The first automatic backup
 comes on the day after you install EasyArr or restore a backup onto a new install. Automatic
 backups from an earlier install of EasyArr stay in the folder until you delete them.
+If you copy a downloaded backup into this folder, EasyArr leaves it there. It does not count
+towards the limit or take the place of an automatic backup during recovery.
 
 EasyArr always keeps the newest [complete](#this-backup-is-not-complete) automatic backup. If none of
 the newest 7 is complete, the last complete one stays as an extra file until there is a newer complete one.
@@ -1884,10 +1886,13 @@ install, or later from **Settings → Backups**.
    EasyArr tests the VPN and connects all apps again. This takes a few minutes.
 5. When it says **Your setup is back**, you're done.
 
-Restoring replaces EasyArr's current settings with the ones in the backup.
+Restoring replaces EasyArr's current settings with the ones in the backup. If the backup has
+no VPN, the old VPN disconnects. Set one up in **Settings → VPN** before downloading.
 
 ### If something didn't work
 
+- **"The backup changed"** means another tab uploaded a different file or someone replaced the
+  file in Files. EasyArr stopped before restoring anything. Reload the page and check the file again.
 - **"That password doesn't open this backup"**: check the password (upper and lower case count).
 - **"This backup file is damaged"**: the file was cut off or changed, for example by an
   incomplete download. Try another copy.

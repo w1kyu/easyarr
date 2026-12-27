@@ -850,3 +850,23 @@ browsers in different time zones: the first non-UTC one wins until someone saves
 **Why:** The owner wants the last complete backup to stay. An app that fails every night (for example Jellyfin with too little free space) pushed it out after N days, and then no backup had that app's history.
 **Alternatives:** Count the complete one as one of the N (then it pushes out a newer backup, which holds newer answers and the other apps' history). Do not count incomplete ones at all (then they pile up without a limit).
 **Trade-off:** One more file on the disk while the newest backups are incomplete.
+
+### D-160 — A VPN test belongs to one connection request (2026-12-27)
+**Decision:** Each save or reconnect writes a new id in `reload`. The wrapper echoes the id in its status after it stops the previous Gluetun process. The dashboard waits for a match and discards a test if the id changes before the result is saved. A save already requests a reload, even with identical settings, so a restore needs only one request.
+**Why:** Two saves can share a second. A test could accept the old connection's address and lift the block of D-156 before the new settings took effect.
+**Trade-off:** Ship the dashboard and VPN wrapper together. An old wrapper cannot acknowledge a new request.
+
+### D-161 — Restore only the file the user checked (2026-12-27)
+**Decision:** The summary includes the SHA-256 of the whole backup. A restore must supply it. EasyArr checks it against the same bytes it opens, before the first change. If the backup has no VPN, the restore removes the previous tunnel settings under the settings lock. The block of D-156 stays.
+**Why:** A second tab could replace the one upload between preview and confirmation. A restore without a VPN left the old tunnel running while the dashboard said that no VPN was set up.
+**Trade-off:** A restore page left open during an update must be reloaded.
+
+### D-162 — Downloads stay out of automatic backup rotation and recovery (2026-12-27)
+**Decision:** Read the manifest's kind before counting or deleting files and before startup recovery. Publish each automatic backup with a hard link to its finished temporary file. If the name is taken, add a suffix.
+**Why:** A download copied into Files has the same name as an automatic backup. It could displace the last complete automatic backup, be deleted or overwritten, or supply settings at startup.
+**Trade-off:** Rotation reads the first 16 KiB of each candidate, even after finding a complete backup.
+
+### D-163 — Keep individual Usenet fields that the user edited (2026-12-27)
+**Decision:** When a visible field in SABnzbd or Prowlarr differs from what EasyArr wrote, leave that field out of future write records. Keep following the other fields as in D-139.
+**Why:** If the wizard happened to match a manual edit, EasyArr recorded the edit as its own and overwrote it at the next change.
+**Trade-off:** Manage that field in the app from then on. Passwords and keys are still hidden by the apps, so changes to those answers still apply.
