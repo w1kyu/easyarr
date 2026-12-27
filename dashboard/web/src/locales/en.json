@@ -893,6 +893,7 @@
   "backup.error.disk_read_only": "Your Umbrel's disk can't be written to right now, so EasyArr couldn't save this. Nothing is lost. Restart your Umbrel, then try again. If it happens again, the disk may be broken.",
   "backup.error.restore_stopped": "The restore stopped before the end, because EasyArr couldn't save its settings. Make sure that your Umbrel's disk has free space, and restart your Umbrel. Then restore the same backup again.",
   "backup.error.no_upload": "Choose the backup file again.",
+  "backup.error.backup_changed": "The backup changed after you opened it. Nothing was restored. Reload the page and check the file again.",
   "backup.error.not_found": "That backup doesn't exist anymore.",
   "backup.error.restore_running": "A restore is already running.",
   "backup.error.backup_running": "A backup is being made right now. Try again in a minute.",

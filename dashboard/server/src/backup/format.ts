@@ -30,7 +30,7 @@ export const BACKUP_FORMAT_VERSION = 1;
 export const BACKUP_EXTENSION = '.easyarr';
 
 /** Files we write for automatic backups (and prune). Downloads are never stored. */
-export const AUTO_NAME = /^easyarr-backup-\d{4}-\d{2}-\d{2}-\d{4}\.easyarr$/;
+export const AUTO_NAME = /^easyarr-backup-\d{4}-\d{2}-\d{2}-\d{4}(?:-auto-[a-f0-9]{8})?\.easyarr$/;
 
 export const STATE_FILE = 'easyarr/state.json';
 export const SECRETS_FILE = 'easyarr/secrets.json';

@@ -384,12 +384,16 @@ describe('init', () => {
     });
 
     /** What the automatic backup writes (backup/service.ts). */
-    async function backup(day: number, files: { state: string; secrets: string }) {
+    async function backup(
+      day: number,
+      files: { state: string; secrets: string },
+      kind: 'automatic' | 'manual' = 'automatic',
+    ) {
       const createdAt = new Date(Date.UTC(2026, 10, day, 4));
       const data = await writeBackup({
         createdAt,
         app: { name: 'EasyArr', version: '0.1.0' },
-        kind: 'automatic',
+        kind,
         parts: ['easyarr'],
         skipped: [],
         files: [
@@ -416,6 +420,8 @@ describe('init', () => {
       const other = JSON.parse(good.secrets) as { apiKeys: Record<string, string> };
       other.apiKeys['gluetun'] = 'f'.repeat(32);
       await backup(4, { ...good, secrets: JSON.stringify(other) });
+      // A downloaded backup copied into Files has the same name pattern.
+      await backup(5, good, 'manual');
 
       for (const [name, before] of [
         ['state.json', good.state],

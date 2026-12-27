@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
@@ -18,7 +19,7 @@ import {
   type VpnConfigInput,
 } from '@easyarr/shared';
 import type { Logger } from 'pino';
-import { diskProblem, writeFileAtomic } from '../fs-util.js';
+import { diskProblem, writeFileAtomic, writeFilesAtomic } from '../fs-util.js';
 import { ApiError } from '../http-errors.js';
 import { registerSecrets } from '../logger.js';
 import { secretValues, usedServices } from '../status/service.js';
@@ -70,9 +71,8 @@ export interface NativeOps {
 }
 
 export interface VpnOps {
+  clearSettingsFiles(): Promise<void>;
   save(input: VpnConfigInput, lastTest?: VpnTestResult | null): Promise<unknown>;
-  /** Restart the tunnel even if the settings file didn't change (same VPN as before). */
-  reconnect(): Promise<void>;
   test(): Promise<{ ok: boolean }>;
 }
 
@@ -96,6 +96,7 @@ export interface BackupServiceOptions {
 }
 
 const nativeFile = (id: string) => `native/${id}.zip`;
+const backupId = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 
 /** "jellyfin.languages:de" → "jellyfin", "sonarr.hardlinks" → "sonarr". */
 const appliedService = (key: string) => key.split(/[.:]/)[0] ?? key;
@@ -274,14 +275,19 @@ export class BackupService {
     );
     const names = [...(made ? [made] : []), ...auto.map((f) => f.name)];
     let completeKept = false;
-    for (const [i, name] of names.entries()) {
-      if (!completeKept) {
-        // A file that can't be read right now stays: it may be the last complete one.
-        const manifest = await this.peek(name).catch(() => undefined);
-        completeKept = manifest?.skipped.length === 0;
-        if (completeKept || manifest === undefined) continue;
+    let count = 0;
+    for (const name of names) {
+      // Downloads use the same names. A copy in Files must neither displace nor be
+      // deleted as an automatic backup. Copying can also change an old file's mtime.
+      const manifest = await this.peek(name).catch(() => undefined);
+      if (manifest === undefined || manifest?.kind === 'manual') continue;
+      if (name !== made && manifest && manifest.createdAt < state.createdAt) continue;
+      count++;
+      if (!completeKept && manifest?.skipped.length === 0) {
+        completeKept = true;
+        continue;
       }
-      if (i >= keep) await fs.unlink(this.filePath(name)).catch(() => undefined);
+      if (count > keep) await fs.unlink(this.filePath(name)).catch(() => undefined);
     }
   }
 
@@ -378,8 +384,18 @@ export class BackupService {
     let result: { ok: boolean; error: string | null };
     try {
       const { name, data } = await this.create('automatic');
-      await writeFileAtomic(path.join(this.opts.backupsDir, name), data);
-      await this.prune(name);
+      const publish = (file: string) =>
+        writeFilesAtomic([{ file: this.filePath(file), data, createOnly: true }]);
+      let made = name;
+      try {
+        await publish(made);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+        // A download or an older install may already have used this minute.
+        made = name.replace(/\.easyarr$/, `-auto-${randomBytes(4).toString('hex')}.easyarr`);
+        await publish(made);
+      }
+      await this.prune(made);
       result = { ok: true, error: null };
     } catch (err) {
       // Another job took the gate since due(): no failure, the timer tries again in a minute.
@@ -472,7 +488,8 @@ export class BackupService {
     });
     await writeFileAtomic(file, data);
     // Nothing to unlock without a password: show what's inside right away.
-    return manifest.encrypted ? this.summaryFrom(manifest, null) : this.inspect({ kind: 'upload' });
+    const state = manifest.encrypted ? null : (await this.open(data)).state;
+    return this.summaryFrom(data, manifest, state);
   }
 
   /** An upload that nobody restored for a day: it is big, and it can hold passwords. */
@@ -503,8 +520,7 @@ export class BackupService {
   }
 
   /** Opens + validates a backup, including the state/secrets inside (migrated to this version). */
-  private async open(source: RestoreSource, password?: string) {
-    const data = await this.sourceData(source);
+  private async open(data: Buffer, password?: string) {
     let opened;
     try {
       opened = await readBackup(data, { password });
@@ -538,10 +554,11 @@ export class BackupService {
     }
   }
 
-  private summaryFrom(manifest: BackupManifest, state: State | null): RestoreSummary {
+  private summaryFrom(data: Buffer, manifest: BackupManifest, state: State | null): RestoreSummary {
     const answers = state ? parseWizardAnswers(state.wizard.answers) : null;
     const libs = answers?.library?.libraries ?? { movies: true, tv: true, music: true };
     return {
+      backupId: backupId(data),
       createdAt: manifest.createdAt,
       appVersion: manifest.app.version,
       kind: manifest.kind,
@@ -566,18 +583,23 @@ export class BackupService {
   async inspect(source: RestoreSource, password?: string): Promise<RestoreSummary> {
     const data = await this.sourceData(source);
     const manifest = this.manifestOf(data);
-    if (manifest.encrypted && !password) return this.summaryFrom(manifest, null);
-    const { state } = await this.open(source, password);
-    return this.summaryFrom(manifest, state);
+    if (manifest.encrypted && !password) return this.summaryFrom(data, manifest, null);
+    const { state } = await this.open(data, password);
+    return this.summaryFrom(data, manifest, state);
   }
 
   /** The restore itself (SPEC §11): see the class comment for the order. */
   async prepareRestore(
     source: RestoreSource,
     password: string | undefined,
+    confirmedId?: string,
   ): Promise<(emit: (e: RestoreEvent) => void) => Promise<{ ok: boolean }>> {
-    // Validate first, so a bad file or password answers as a plain 400 before streaming starts.
-    const backup = await this.open(source, password);
+    // Another tab can replace the upload, and Files can replace a named backup.
+    // Compare and open the same bytes before starting the stream or changing anything.
+    const data = await this.sourceData(source);
+    if (confirmedId !== undefined && confirmedId !== backupId(data))
+      throw new ApiError(409, 'backup_changed');
+    const backup = await this.open(data, password);
     this.refuseWhileBusy();
     return (emit) => this.exclusive('restore', (ticket) => this.runRestore(backup, emit, ticket));
   }
@@ -677,8 +699,8 @@ export class BackupService {
         ok: true,
         error: null,
       };
-      await this.opts.lock.run(() =>
-        saveTogether(
+      await this.opts.lock.run(async () => {
+        await saveTogether(
           secretsFile.change(secrets),
           stateFile.change(
             prune({
@@ -690,11 +712,20 @@ export class BackupService {
               stuckDismissed: currentState.stuckDismissed ?? {},
             }),
           ),
-        ),
-      );
+        );
+        // The wrapper follows its own files, not state.json. Retire the old connection
+        // before restoring any apps, still under the lock that serialises VPN saves.
+        if (!backup.state.vpn) {
+          try {
+            await this.opts.vpn.clearSettingsFiles();
+          } catch {
+            throw new ApiError(409, 'restore_stopped');
+          }
+        }
+      });
       step('easyarr', 'done');
     } catch (err) {
-      // Nothing has changed yet: the page says why, not "the restore finished with problems".
+      // Stop before restoring any apps.
       emit({ type: 'step', step: 'easyarr', state: 'failed' });
       throw err;
     }
@@ -771,9 +802,6 @@ export class BackupService {
         };
         // A VPN that showed the home address must not download before a test passes (D-156).
         await this.opts.vpn.save(settings, lastTest?.homeIpHidden === false ? lastTest : null);
-        // The VPN container restarts only when its settings change; restoring the same VPN
-        // wouldn't, and the test would wait for a restart that never comes.
-        await this.opts.vpn.reconnect();
         const test = await this.opts.vpn.test();
         if (test.ok) step('vpn', 'done');
         else {

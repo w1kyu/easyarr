@@ -8,6 +8,7 @@ import { liveRegions } from '~/test/live-regions';
 import { RestorePage } from './restore-page';
 
 const summary: RestoreSummary = {
+  backupId: 'a'.repeat(64),
   createdAt: '2026-12-21T03:00:00Z',
   appVersion: '0.1.0',
   kind: 'automatic',

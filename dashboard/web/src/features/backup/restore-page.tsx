@@ -137,7 +137,7 @@ export function RestorePage() {
   };
 
   const start = async () => {
-    if (!source) return;
+    if (!source || !summary) return;
     setConfirm(false);
     setError(null);
     setRows([]);
@@ -170,7 +170,10 @@ export function RestorePage() {
       }
     };
     try {
-      await runRestore({ source, ...(password ? { password } : {}) }, onEvent);
+      await runRestore(
+        { source, backupId: summary.backupId, ...(password ? { password } : {}) },
+        onEvent,
+      );
     } catch (err) {
       // The restore goes on without this page: keep its steps instead of offering a new start.
       if (!started) setRows(null);
