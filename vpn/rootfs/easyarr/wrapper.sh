@@ -143,7 +143,10 @@ else
 fi
 
 while [ "$STOPPING" = 0 ]; do
-  fp=$(fingerprint "$ENV_FILE" "$RELOAD_FILE")
+  # Read once. A save during shutdown must cause another reload, never an early acknowledgement.
+  reload=$(head -c 36 "$RELOAD_FILE" 2>/dev/null)
+  case "$reload" in *[!0-9a-f-]*) reload='' ;; esac
+  fp="$(fingerprint "$ENV_FILE" "$RELOAD_FILE"):$reload"
   now=$(date +%s)
   if ! sync_block; then
     # Without the block the apps could use the tunnel: keep Gluetun off, try again every second.
@@ -160,6 +163,8 @@ while [ "$STOPPING" = 0 ]; do
     [ -n "$LAST_FP" ] && log "VPN settings changed, reloading"
     LAST_FP=$fp
     stop_gluetun
+    # shellcheck disable=SC2034 # read by write_status (lib.sh)
+    RELOAD_ID=$reload
     CRASHES=0
     RETRY_AT=0
     if [ -f "$ENV_FILE" ]; then

@@ -173,7 +173,7 @@ export class VpnService {
 
       // Taken before writing: the wrapper restarts Gluetun as soon as vpn.env changes, and status()
       // treats a Gluetun started before this moment as still running the old settings.
-      const configuredAt = this.now().toISOString();
+      const configured = this.now();
       const vpn: NonNullable<State['vpn']> = {
         provider: input.provider,
         protocol: input.protocol,
@@ -182,7 +182,7 @@ export class VpnService {
         forwardedPort: input.portForwarding ? input.forwardedPort : null,
         freePlan: input.freePlan,
         fields: plainValues,
-        configuredAt,
+        configuredAt: configured.toISOString(),
         lastTest,
       };
       const next = { ...st, vpn };
@@ -190,6 +190,7 @@ export class VpnService {
         ...(lastTest?.homeIpHidden === false ? [this.opts.files.block()] : []),
         ...(customOvpn === null ? [] : [this.opts.files.customOvpn(customOvpn)]),
         this.opts.files.env(serializeVpnEnv(env)),
+        this.opts.files.reload(configured.getTime()),
         secrets.change({ ...sec, vpn: { fields: secretValues } }),
         state.change(next),
       );
@@ -205,6 +206,12 @@ export class VpnService {
       );
       return toConfigView(next, secretValues, await this.opts.files.isBlocked()) as VpnConfigView;
     });
+  }
+
+  /** Restore with no VPN. Keep any block from a failed home address test. */
+  async clearSettingsFiles(): Promise<void> {
+    await this.opts.files.removeEnv();
+    await this.opts.files.removeCustomOvpn();
   }
 
   /** Writes a missing or damaged vpn.env again. Without it the VPN stays off (and traffic blocked). */
@@ -267,8 +274,14 @@ export class VpnService {
     // The wrapper picks up new settings within a second; until then status.json (and the log)
     // still describe the old settings, e.g. the crash that made the user fix their password.
     // Saved "in the future": the clock went back since then, so the two times say nothing.
-    if (wrapper.since < configuredAt - 1 && nowSec >= configuredAt - 1) {
-      if (nowSec - configuredAt > 30) {
+    const requested = await this.opts.files.reloadId();
+    const pending = (wrapper.reloadId ?? '') !== requested;
+    if (pending || (wrapper.since < configuredAt - 1 && nowSec >= configuredAt - 1)) {
+      // An explicit reconnect may be much later than the last save.
+      const requestedAt = Math.floor(parseInt(requested, 10) / 1000);
+      const since =
+        pending && requestedAt <= nowSec ? Math.max(configuredAt, requestedAt) : configuredAt;
+      if (nowSec - since > 30) {
         return { ...base, connection: 'error', problem: { code: 'vpnContainer', line: null } };
       }
       return { ...base, connection: 'connecting' };
@@ -362,6 +375,7 @@ export class VpnService {
   private async runTest(): Promise<VpnTestView> {
     const { state } = await this.load();
     if (!state.vpn) throw new VpnError(409, 'not_configured');
+    let reloadId = await this.opts.files.reloadId();
     let status = await this.statusFor(state);
     // Blocked, or a leak found before: only a test that sees another address takes that back.
     const leaked = status.blocked || state.vpn.lastTest?.homeIpHidden === false;
@@ -370,6 +384,7 @@ export class VpnService {
       // Home addresses change: compared with the address of days ago, every VPN looks fine.
       reloadedAt = this.now().getTime();
       await this.opts.files.requestReload();
+      reloadId = await this.opts.files.reloadId();
       status = await this.statusFor(state, reloadedAt);
     }
     const deadline = performance.now() + (this.opts.testWaitMs ?? (reloadedAt ? 60_000 : 25_000));
@@ -409,8 +424,12 @@ export class VpnService {
     await this.opts.lock.run(async () => {
       const store = stateStore(this.opts.stateDir);
       const { value } = await store.load();
-      // Only record it for the settings that were tested.
-      if (value.vpn && value.vpn.configuredAt === state.vpn?.configuredAt) {
+      // Another save or reconnect during the test invalidates its answer, even in the same millisecond.
+      if (
+        value.vpn &&
+        value.vpn.configuredAt === state.vpn?.configuredAt &&
+        reloadId === (await this.opts.files.reloadId())
+      ) {
         const lastTest: VpnTestResult = {
           ok: result.ok,
           at: result.at,
@@ -424,7 +443,7 @@ export class VpnService {
         if (result.homeIpHidden === false) await writeFilesAtomic([this.opts.files.block()]);
         await store.save({ ...value, vpn: { ...value.vpn, lastTest } });
         if (result.homeIpHidden === true) await this.opts.files.unblock();
-      }
+      } else throw new VpnError(409, 'vpn_changed');
     });
     this.opts.log?.info({ ok: result.ok, code: result.code }, 'VPN test finished');
     return result;

@@ -481,7 +481,11 @@ function ProviderSetup({
             description={
               test.error instanceof ApiError && test.error.code.startsWith('disk_')
                 ? saveErrorText(test.error)
-                : t('vpn.error.test')
+                : t(
+                    test.error instanceof ApiError && test.error.code === 'vpn_changed'
+                      ? 'vpn.error.changed'
+                      : 'vpn.error.test',
+                  )
             }
           />
         )}

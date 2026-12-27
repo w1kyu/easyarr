@@ -80,8 +80,9 @@ write_status() {
   _tmp="$_file.tmp.$$"
   _since=${6:-$(date +%s)}
   {
-    printf '{"state":"%s","since":%s,"pid":%s,"exitCode":%s,"restarts":%s,"retryAt":%s,"configFingerprint":"%s"}\n' \
+    printf '{"state":"%s","since":%s,"pid":%s,"exitCode":%s,"restarts":%s,"retryAt":%s,"reloadId":"%s","configFingerprint":"%s"}\n' \
       "$2" "$_since" "${GLUETUN_PID:-null}" "${3:-null}" "${4:-0}" "${5:-null}" \
+      "${RELOAD_ID:-}" \
       "$(printf '%s' "${CONFIG_FP:-}" | cksum | cut -d' ' -f1)"
   } >"$_tmp" && chmod 644 "$_tmp" && mv -f "$_tmp" "$_file"
 }
