@@ -1755,6 +1755,17 @@ describe('wiring steps', () => {
       expect(r.notes).toEqual([{ code, name: 'EasyArr – NZBgeek' }]);
     });
 
+    it('keeps manual edits even after the wizard briefly matches them', async () => {
+      const t = await wired();
+      t.server()['connections'] = 8;
+      t.indexer()['name'] = 'EasyArr – Geek';
+      for (const plan of [changed, usenetPlan])
+        expect((await t.run('run', plan)).failed).toEqual([]);
+      expect(t.server()).toMatchObject({ port: news.port, connections: 8 });
+      expect(t.indexer()['name']).toBe('EasyArr – Geek');
+      expect(fieldOf(t.indexer(), 'apiPath')).toBe(geek.apiPath);
+    });
+
     it('keeps what the user changed in the app', async () => {
       const t = await wired();
       Object.assign(t.server(), { connections: 5, priority: 1, quota: '500 G' });

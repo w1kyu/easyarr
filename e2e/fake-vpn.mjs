@@ -41,7 +41,7 @@ export async function startFakeVpn(vpnDir) {
     );
   status('unconfigured');
 
-  const apply = (env) => {
+  const apply = (env, reloadId) => {
     state.env = env;
     state.portForwarding = /^VPN_PORT_FORWARDING=on$/m.test(env);
     const ts = new Date().toISOString();
@@ -51,14 +51,14 @@ export async function startFakeVpn(vpnDir) {
         path.join(dir, 'gluetun.log'),
         `${ts} INFO [openvpn] OpenVPN 2.6.14\n${ts} ERROR [openvpn] AUTH: Received control message: AUTH_FAILED\n`,
       );
-      status('crashed', { exitCode: 1 });
+      status('crashed', { exitCode: 1, reloadId });
     } else {
       state.connected = true;
       writeFileSync(
         path.join(dir, 'gluetun.log'),
         `${ts} INFO [ip getter] Public IP address is ${FAKE_VPN_IP}\n`,
       );
-      status('running');
+      status('running', { reloadId });
     }
   };
   const timer = setInterval(() => {
@@ -79,7 +79,7 @@ export async function startFakeVpn(vpnDir) {
       state.key = key;
       // Like the real wrapper: a short gap while Gluetun restarts.
       status('stopping');
-      setTimeout(() => apply(env), 600);
+      setTimeout(() => apply(env, reload?.trim()), 600);
     }
   }, 200);
 

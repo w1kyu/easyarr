@@ -1,7 +1,8 @@
+import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { readFileIfExists, writeFileAtomic, type FileToWrite } from '../fs-util.js';
+import { readFileIfExists, writeFilesAtomic, type FileToWrite } from '../fs-util.js';
 
 /**
  * Files shared with the VPN wrapper (vpn/rootfs/easyarr/wrapper.sh) in ${APP_DATA_DIR}/data/vpn,
@@ -17,6 +18,7 @@ export const wrapperStatusSchema = z.object({
   exitCode: z.number().nullable(),
   restarts: z.number(),
   retryAt: z.number().nullable(),
+  reloadId: z.string().optional(),
 });
 export type WrapperStatus = z.infer<typeof wrapperStatusSchema>;
 
@@ -77,9 +79,18 @@ export class VpnFiles {
     await fs.rm(this.file('blocked'), { force: true });
   }
 
-  /** Ask the wrapper to restart Gluetun with the current settings. */
+  /** The wrapper echoes this id only after it has stopped the previous connection. */
+  reload(at = Date.now()): FileToWrite {
+    const id = `${at}-${randomBytes(8).toString('hex')}`;
+    return { file: this.file('reload'), data: `${id}\n`, mode: 0o600 };
+  }
+
+  async reloadId(): Promise<string> {
+    return (await readFileIfExists(this.file('reload')))?.trim() ?? '';
+  }
+
   async requestReload(): Promise<void> {
-    await writeFileAtomic(this.file('reload'), `${Date.now()}\n`, 0o600);
+    await writeFilesAtomic([this.reload()]);
   }
 
   async readStatus(): Promise<WrapperStatus | null> {

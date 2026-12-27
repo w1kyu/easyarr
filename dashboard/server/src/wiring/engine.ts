@@ -206,14 +206,21 @@ export class StepContext {
   ): Promise<void> {
     const entry = this.entry(key);
     if (!entry || entry.adopted) return;
-    const note = JSON.stringify(desired);
     const written = entry.written ?? [];
-    if (written.length === 1 && written[0] === note) return;
     const before = written.map((w) => JSON.parse(w) as Record<string, string>);
-    const changed = Object.keys(desired).filter((k) => {
-      if (before.every((w) => w[k] === desired[k]) || current[k] === desired[k]) return false;
-      return current[k] === undefined || before.some((w) => w[k] === current[k]);
-    });
+    // A user's edit can happen to match today's answer. Never claim we wrote it, even
+    // when another field in the same request really does change.
+    const tracked = Object.fromEntries(
+      Object.entries(desired).filter(
+        ([k]) =>
+          !before.length || current[k] === undefined || before.some((w) => w[k] === current[k]),
+      ),
+    );
+    const note = JSON.stringify(tracked);
+    if (written.length === 1 && written[0] === note) return;
+    const changed = Object.keys(tracked).filter(
+      (k) => before.some((w) => w[k] !== desired[k]) && current[k] !== desired[k],
+    );
     // An earlier write that got no answer has landed: the app has the values noted for it.
     const landed =
       before.findIndex((w) => Object.keys(current).every((k) => w[k] === current[k])) > 0;

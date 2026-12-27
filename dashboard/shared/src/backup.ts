@@ -29,9 +29,12 @@ export const restoreSourceSchema = z.discriminatedUnion('kind', [
 ]);
 export type RestoreSource = z.infer<typeof restoreSourceSchema>;
 
-export const restoreRequestSchema = z.object({
+export const inspectRequestSchema = z.object({
   source: restoreSourceSchema,
   password: z.string().max(256).optional(),
+});
+export const restoreRequestSchema = inspectRequestSchema.extend({
+  backupId: z.string().regex(/^[a-f0-9]{64}$/),
 });
 export type RestoreRequest = z.infer<typeof restoreRequestSchema>;
 
@@ -75,6 +78,8 @@ export interface BackupSettingsView extends BackupSettings {
 
 /** What the restore screen shows before the user confirms. */
 export interface RestoreSummary {
+  /** Identifies the exact file shown on the confirmation screen. */
+  backupId: string;
   createdAt: string;
   appVersion: string;
   kind: 'manual' | 'automatic';

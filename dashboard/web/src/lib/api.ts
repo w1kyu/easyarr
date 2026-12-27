@@ -4,6 +4,7 @@ import {
   type BackupSettings,
   type BackupSettingsView,
   type RestoreEvent,
+  type RestoreRequest,
   type RestoreSource,
   type RestoreSummary,
   type LogSource,
@@ -192,7 +193,7 @@ export type RestoreStreamEvent = RestoreEvent | { type: 'error'; error: string }
 
 /** Starts a restore and streams its progress (SPEC §11). Bad file/password → ApiError before any event. */
 export async function runRestore(
-  body: { source: RestoreSource; password?: string },
+  body: RestoreRequest,
   onEvent: (e: RestoreStreamEvent) => void,
 ): Promise<void> {
   const res = await send('/api/backup/restore', {

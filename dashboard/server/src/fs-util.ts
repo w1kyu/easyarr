@@ -6,6 +6,8 @@ export interface FileToWrite {
   file: string;
   data: string | Uint8Array;
   mode?: number;
+  /** Publish only if the name is still free (automatic backups in Files). */
+  createOnly?: boolean;
 }
 
 /**
@@ -26,9 +28,9 @@ export function writeFileAtomic(
  * shortcut: a power loss between two renames still leaves a mix, use a journal if that is ever seen.
  */
 export async function writeFilesAtomic(files: readonly FileToWrite[]): Promise<void> {
-  const staged: { tmp: string; file: string }[] = [];
+  const staged: { tmp: string; file: string; createOnly: boolean }[] = [];
   try {
-    for (const { file, data, mode = 0o600 } of files) {
+    for (const { file, data, mode = 0o600, createOnly = false } of files) {
       const dir = path.dirname(file);
       await fs.mkdir(dir, { recursive: true });
       const tmp = path.join(
@@ -36,7 +38,7 @@ export async function writeFilesAtomic(files: readonly FileToWrite[]): Promise<v
         `.${path.basename(file)}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`,
       );
       const handle = await fs.open(tmp, 'w', mode);
-      staged.push({ tmp, file });
+      staged.push({ tmp, file, createOnly });
       try {
         await handle.writeFile(data, 'utf8');
         await handle.sync();
@@ -45,7 +47,12 @@ export async function writeFilesAtomic(files: readonly FileToWrite[]): Promise<v
       }
       await fs.chmod(tmp, mode);
     }
-    for (const { tmp, file } of staged) await fs.rename(tmp, file);
+    for (const { tmp, file, createOnly } of staged) {
+      if (createOnly) {
+        await fs.link(tmp, file);
+        await fs.unlink(tmp);
+      } else await fs.rename(tmp, file);
+    }
   } catch (err) {
     for (const { tmp } of staged) await fs.rm(tmp, { force: true }).catch(() => undefined);
     throw err;

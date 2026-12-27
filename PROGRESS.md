@@ -30,6 +30,7 @@ update their Umbrel to 0.1.0 and run the release checklist on it.
 2026-12-25: **v0.2.0 release** (pins sha-9e0c97a): all branches below that say "not pushed" are in it (D-131 – D-157).
 Leak, wiring, backup and update tests passed on real services before the push. Owner still:
 `STORE_PUSH_TOKEN`, Renovate app, update their Umbrel to 0.2.0 and run the release checklist on it.
+2026-12-27: **Post-release checks** (D-160 – D-163). The next release needs matching dashboard and VPN images.
 
 ## Phase status
 | Phase | Title | Status | Notes |
@@ -165,6 +166,15 @@ Filed as GitHub issues on 2026-12-08. Add new ideas as issues, not here.
   "w1kyu Apps" shows in the umbrelOS menu.
 
 ## Session log
+### 2026-12-27 — Restore, VPN tests and Usenet settings (Codex)
+- Fixed five problems found after v0.2.0. Tests could lift a VPN block using the old connection.
+  A restore could use another tab's upload or leave the old VPN active when the backup had none.
+  Files treated downloads like automatic backups, and the wiring could overwrite manual Usenet edits.
+- Reproduced each in the dashboard tests. The restore API now checks the file id from the preview.
+  A saved VPN asks the wrapper for a new connection even when the settings are the same.
+- Next release: pin both images together. Owner check on the real Umbrel as part of the release checklist:
+  after a blocked test, change VPN settings twice quickly. Only the last connection's test may resume downloads.
+
 ### 2026-12-26 — The last complete backup stays (Claude Code)
 - Branch `fix/keep-last-complete-backup` (D-159). Changes the "Known, not fixed" note of 2026-12-24.
 - Fixed: "keep the newest N" also counted incomplete backups, so N incomplete ones in a row deleted the last

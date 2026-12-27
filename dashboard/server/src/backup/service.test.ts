@@ -54,6 +54,7 @@ class FakeNative implements NativeOps {
 }
 
 class FakeVpn {
+  async clearSettingsFiles() {}
   saved: VpnConfigInput[] = [];
   testOk = true;
   lastTest: unknown;
@@ -61,10 +62,6 @@ class FakeVpn {
     this.saved.push(input);
     this.lastTest = lastTest;
     return {};
-  }
-  reconnects = 0;
-  async reconnect() {
-    this.reconnects += 1;
   }
   async test() {
     return { ok: this.testOk };
@@ -476,6 +473,27 @@ describe('creating backups', () => {
       expect(await left()).toEqual([12, 11]);
     });
 
+    it('never counts or deletes a downloaded backup copied into Files under its original name', async () => {
+      const { svc, settings, left } = await nightly([true, false, false]);
+      const a = path.join(root, 'a');
+      const { svc: next } = service(a, {
+        now: () => new Date('2026-11-12T04:00:00Z'),
+      });
+      const { name, data } = await next.create('manual', 'a long password');
+      const copy = path.join(a, 'backups', name);
+      await fs.writeFile(copy, data);
+      await svc.saveSettings({ ...settings, keep: 1 });
+      expect(await left()).toEqual([12, 11, 9]);
+      await fs.utimes(copy, new Date('2026-11-05'), new Date('2026-11-05'));
+      await svc.saveSettings(settings);
+      expect(await fs.readFile(copy)).toEqual(data);
+      // The clock came back to the same minute. Writing the next file must also leave the copy alone.
+      await next.runAutomatic();
+      expect((await fs.readFile(copy)).equals(data)).toBe(true);
+      expect((await next.view()).lastAuto?.ok).toBe(true);
+      expect((await next.view()).newestAuto?.createdAt).toBe('2026-11-12T04:00:00.000Z');
+    });
+
     it('is not deleted while it cannot be read', async () => {
       const { left } = await nightly([true, false, false, false], (day) => {
         if (day !== 12) return;
@@ -702,7 +720,6 @@ describe('restoring', () => {
         fields: { wgAddresses: '10.64.0.2/32', wgPrivateKey: 'private-key-AAAA' },
       },
     ]);
-    expect(vpn.reconnects).toBe(1);
     expect(vpn.lastTest).toBeNull();
     expect(wiring.plans[0]).toMatchObject({
       torrents: true,

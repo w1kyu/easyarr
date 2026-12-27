@@ -106,7 +106,7 @@ const postJson = (app: App, url: string, payload: unknown = {}) =>
   app.inject({ method: 'POST', url, payload: payload as object });
 const get = async (app: App, url: string) => (await app.inject({ method: 'GET', url })).json();
 const vpnFile = (name: string) => fs.readFile(path.join(vpnDir, 'easyarr', name), 'utf8');
-const writeWrapperStatus = (state: string, sinceMs = nowMs, extra = {}) =>
+const writeWrapperStatus = async (state: string, sinceMs = nowMs, extra = {}) =>
   fs.writeFile(
     path.join(vpnDir, 'easyarr', 'status.json'),
     JSON.stringify({
@@ -117,6 +117,7 @@ const writeWrapperStatus = (state: string, sinceMs = nowMs, extra = {}) =>
       restarts: 0,
       retryAt: null,
       configFingerprint: 'x',
+      reloadId: await new VpnFiles(vpnDir).reloadId(),
       ...extra,
     }),
   );
@@ -287,7 +288,7 @@ describe('VPN settings API', () => {
     expect((await postJson(app, '/api/vpn/reconnect')).statusCode).toBe(409);
     await postJson(app, '/api/vpn/config', proton());
     expect((await postJson(app, '/api/vpn/reconnect')).statusCode).toBe(200);
-    expect(await vpnFile('reload')).toMatch(/^\d+\n$/);
+    expect(await vpnFile('reload')).toMatch(/^\d+-[a-f0-9]{16}\n$/);
   });
 });
 
@@ -451,6 +452,38 @@ describe('VPN test + wizard step 5', () => {
 
   const isBlocked = () => new VpnFiles(vpnDir).isBlocked();
 
+  it('never clears the block with a connection from before a quick settings change', async () => {
+    const app = await make();
+    await postJson(app, '/api/vpn/config', proton());
+    await writeWrapperStatus('running');
+    await fs.writeFile(path.join(vpnDir, 'easyarr', 'blocked'), '');
+    // The wrapper checks once a second. Its previous connection still answers.
+    nowMs += 800;
+    await postJson(app, '/api/vpn/config', proton({ locations: ['Switzerland'] }));
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({ ok: false });
+    expect(await isBlocked()).toBe(true);
+    await writeWrapperStatus('running', nowMs);
+    expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({ ok: true });
+    expect(await isBlocked()).toBe(false);
+  });
+
+  it('discards a successful test if a save crossed the home address lookup', async () => {
+    const app = await make();
+    await postJson(app, '/api/vpn/config', proton());
+    await writeWrapperStatus('running');
+    await fs.writeFile(path.join(vpnDir, 'easyarr', 'blocked'), '');
+    const real = fetch;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (String(url).startsWith(homeIp.url)) {
+        await postJson(app, '/api/vpn/config', proton({ locations: ['Switzerland'] }));
+      }
+      return real(url, init);
+    });
+    expect((await postJson(app, '/api/vpn/test')).statusCode).toBe(409);
+    expect(await isBlocked()).toBe(true);
+    expect((await get(app, '/api/vpn/config')).config.lastTest).toBeNull();
+  });
+
   it('fails loudly when the "VPN" shows the home IP, and stops downloads (D-156)', async () => {
     const svc = services();
     const app = await make(svc);
@@ -501,6 +534,7 @@ describe('VPN test + wizard step 5', () => {
     const saved = (await postJson(app, '/api/vpn/config', proton())).json();
     expect(saved.config).toMatchObject({ lastTest: null, blocked: true });
     expect(await isBlocked()).toBe(true);
+    await writeWrapperStatus('running', nowMs);
     home = 'not an ip';
     expect((await postJson(app, '/api/vpn/test')).json()).toMatchObject({
       ok: false,

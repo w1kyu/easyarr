@@ -44,8 +44,8 @@ class HangingNative implements NativeOps {
 }
 
 const fakeVpn = {
+  clearSettingsFiles: async () => undefined,
   save: async () => ({}),
-  reconnect: async () => undefined,
   test: async () => ({ ok: true }),
 };
 

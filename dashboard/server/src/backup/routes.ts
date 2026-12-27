@@ -3,6 +3,7 @@ import {
   backupFileNameSchema,
   backupSettingsSchema,
   createBackupSchema,
+  inspectRequestSchema,
   restoreRequestSchema,
   type RestoreEvent,
 } from '@easyarr/shared';
@@ -85,14 +86,14 @@ export async function backupRoutes(app: FastifyInstance, opts: { backup: BackupS
   });
 
   app.post('/api/backup/inspect', async (request) => {
-    const { source, password } = parse(restoreRequestSchema, request.body);
+    const { source, password } = parse(inspectRequestSchema, request.body);
     return svc.inspect(source, password);
   });
 
   // Streamed like the wiring (server-sent events over a POST: starting it changes things).
   app.post('/api/backup/restore', async (request, reply) => {
-    const { source, password } = parse(restoreRequestSchema, request.body);
-    const run = await svc.prepareRestore(source, password);
+    const { source, password, backupId } = parse(restoreRequestSchema, request.body);
+    const run = await svc.prepareRestore(source, password, backupId);
     reply.hijack();
     const res = reply.raw;
     res.writeHead(200, {

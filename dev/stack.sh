@@ -524,8 +524,10 @@ same() { [[ "$1" == "$2" ]]; }
 
 # Restores the uploaded backup (password Backup-Pass-2026) and prints each step.
 run_restore() { # <stream file>
+  local id
+  id="$(sha256sum "$(dirname "$1")/backup.easyarr" | cut -d' ' -f1)"
   curl -sS -N -m 1800 -X POST -H 'content-type: application/json' \
-    -d '{"source":{"kind":"upload"},"password":"Backup-Pass-2026"}' \
+    -d '{"source":{"kind":"upload"},"backupId":"'"$id"'","password":"Backup-Pass-2026"}' \
     http://localhost:39000/api/backup/restore >"$1"
   python3 - "$1" <<'PY'
 import json, sys

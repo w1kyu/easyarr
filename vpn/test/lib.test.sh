@@ -108,10 +108,10 @@ eq "retry due" "$(due 1060 1060)" yes
 eq "retry due after the clock was set back" "$(due 1000 9000)" yes
 
 # --- write_status -----------------------------------------------------------------------------------
-GLUETUN_PID=123 CONFIG_FP=x write_status "$T/status.json" crashed 2 3 1700000000
+GLUETUN_PID=123 CONFIG_FP=x RELOAD_ID=abc-123 write_status "$T/status.json" crashed 2 3 1700000000
 json=$(cat "$T/status.json")
 case $json in
-  '{"state":"crashed","since":'*',"pid":123,"exitCode":2,"restarts":3,"retryAt":1700000000,"configFingerprint":"'*'"}') pass "status.json shape" ;;
+  '{"state":"crashed","since":'*',"pid":123,"exitCode":2,"restarts":3,"retryAt":1700000000,"reloadId":"abc-123","configFingerprint":"'*'"}') pass "status.json shape" ;;
   *) fail "status.json shape" "$json" ;;
 esac
 GLUETUN_PID='' write_status "$T/status.json" unconfigured

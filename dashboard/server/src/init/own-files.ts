@@ -109,6 +109,7 @@ async function newestBackup(
   for (const name of names.sort().reverse()) {
     try {
       const { manifest, files } = await readBackup(await fs.readFile(path.join(dir, name)));
+      if (manifest.kind !== 'automatic') continue;
       const text = (file: string) => files.get(file)?.toString('utf8') ?? '';
       const secrets = secretsStore(dir).parse(text(SECRETS_FILE)).value;
       // Backups of an earlier install stay in this folder after an uninstall (D-089).

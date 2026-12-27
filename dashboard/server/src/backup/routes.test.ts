@@ -32,6 +32,60 @@ const make = () =>
   });
 
 describe('/api/backup', () => {
+  it('refuses to restore a different upload from the one the user checked', async () => {
+    const app = await make();
+    const post = (url: string, payload: object) => app.inject({ method: 'POST', url, payload });
+    const upload = async () => {
+      const backup = await post('/api/backup', {});
+      return app.inject({
+        method: 'POST',
+        url: '/api/backup/upload',
+        headers: { 'content-type': 'application/octet-stream', 'x-easyarr-upload': '1' },
+        payload: backup.rawPayload,
+      });
+    };
+    const first = await upload();
+    expect(first.json().setup).toMatchObject({ finished: false });
+    expect((await post('/api/wizard/welcome', { started: true })).statusCode).toBe(200);
+    const second = await upload();
+    expect(second.statusCode).toBe(200);
+    const restore = await post('/api/backup/restore', {
+      source: { kind: 'upload' },
+      backupId: first.json().backupId,
+    });
+    expect(restore.statusCode).toBe(409);
+    expect(restore.json()).toMatchObject({ error: 'backup_changed' });
+  });
+
+  it('removes the old tunnel settings when a backup has no VPN', async () => {
+    const app = await make();
+    const post = (url: string, payload: object) => app.inject({ method: 'POST', url, payload });
+    const backup = await post('/api/backup', {});
+    const up = await app.inject({
+      method: 'POST',
+      url: '/api/backup/upload',
+      headers: { 'content-type': 'application/octet-stream', 'x-easyarr-upload': '1' },
+      payload: backup.rawPayload,
+    });
+    const vpn = path.join(dir, 'state', 'vpn', 'easyarr');
+    const config = await post('/api/vpn/config', {
+      provider: 'custom',
+      protocol: 'openvpn',
+      fields: { ovpnConfig: 'client\nremote 198.51.100.9 1194\n' },
+    });
+    expect(config.statusCode).toBe(200);
+    await fs.writeFile(path.join(vpn, 'blocked'), '');
+    const restore = await post('/api/backup/restore', {
+      source: { kind: 'upload' },
+      backupId: up.json().backupId,
+    });
+    expect(restore.body).toContain('vpn_skipped');
+    expect((await app.inject('/api/vpn/config')).json()).toEqual({ config: null });
+    expect(await fs.readdir(vpn)).not.toContain('vpn.env');
+    expect(await fs.readdir(path.join(vpn, 'custom'))).not.toContain('client.ovpn');
+    expect(await fs.readdir(vpn)).toContain('blocked');
+  });
+
   it('deletes a stored backup with the request the web app sends (no body, no content type)', async () => {
     const app = await make();
     const name = 'easyarr-auto-2026-12-01-0300.easyarr';
@@ -126,13 +180,14 @@ describe('/api/backup', () => {
     expect(refused.json()).toEqual({ error: 'disk_read_only' });
     vi.restoreAllMocks();
 
-    expect((await upload()).statusCode).toBe(200);
+    const uploaded = await upload();
+    expect(uploaded.statusCode).toBe(200);
     fullDisk();
     const res = await app.inject({
       method: 'POST',
       url: '/api/backup/restore',
       headers: json,
-      payload: { source: { kind: 'upload' } },
+      payload: { source: { kind: 'upload' }, backupId: uploaded.json().backupId },
     });
     expect(res.body).toContain('event: error\ndata: {"error":"disk_full"}');
   });
